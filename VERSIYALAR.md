@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.9.49 — 2026-12-01
+
+Kassalar: routerga kirmasdan ulash — qo'shimcha doimiy IP usuli router orqali ham ishlaydi
+
 ## 3.9.48 — 2026-12-01
 
 Kassa va server Ethernet kabel bilan: router orqali (IP zahiralash) yoki to'g'ridan-to'g'ri kabel; Kassalar sahifasida tarmoq kartalari va router ko'rsatmasi
