@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from django.test import SimpleTestCase
 from django.test import RequestFactory
 from config.sinov import KirganTest
 from config.kassalar import KassaForm
@@ -88,3 +89,36 @@ class KassaSettingsTests(KirganTest):
         from config import kassalar
         with patch.object(kassalar, 'ip_manzillar', return_value=['192.168.1.21']), patch.object(kassalar, 'doimiy_manzil', return_value='http://192.168.1.21:5555'):
             self.assertContains(self.client.get(reverse('kassalar')), 'http://192.168.1.21:5555')
+
+
+class KassaYangilashXatosiTests(SimpleTestCase):
+    """2-kassa yordamchisida «Dasturni yangilash» xatolari o'zbekcha chiqadi."""
+    URL = 'http://192.168.1.10:5555'
+
+    def xato(self, exc):
+        from kassa_yordamchi.tray import yangilash_xatosi
+        return yangilash_xatosi(exc, self.URL)
+
+    def test_ulanib_bolmasa_manzil_soraladi(self):
+        import urllib.error
+        # Rasmdagi aynan shu xato: [WinError 10060] (Windows'da TimeoutError)
+        for sabab in (OSError(10060, 'A connection attempt failed'), ConnectionRefusedError(10061, 'refused')):
+            matn, sorash = self.xato(urllib.error.URLError(sabab))
+            self.assertTrue(sorash)
+            self.assertIn('Serverga ulanib bo‘lmadi (192.168.1.10:5555)', matn)
+            self.assertNotIn('urlopen', matn)
+
+    def test_kalit_yoq(self):
+        import urllib.error
+        matn, sorash = self.xato(urllib.error.HTTPError(self.URL, 401, 'x', {}, None))
+        self.assertFalse(sorash)
+        self.assertIn('kaliti', matn)
+
+    def test_javob_kechiksa_manzil_soralmaydi(self):
+        import urllib.error
+        matn, sorash = self.xato(TimeoutError('timed out'))
+        self.assertFalse(sorash)
+        self.assertIn('javob bermadi', matn)
+
+    def test_boshqa_xato_ozgarmaydi(self):
+        self.assertEqual(self.xato(ValueError('Fayl tekshiruvi o‘tmadi')), ('Fayl tekshiruvi o‘tmadi', False))

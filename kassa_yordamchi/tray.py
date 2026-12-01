@@ -131,6 +131,30 @@ def ulanib_kor(url, config, state):
     return 'Bu manzilda BizaroPOS serveri topilmadi.'
 
 
+def yangilash_xatosi(exc, url):
+    """«Dasturni yangilash» xatosini o'zbekcha matnga aylantiradi.
+
+    Qaytaradi: (matn, manzil_sorash). Serverga umuman ulanib bo'lmasa (IP o'zgargan
+    bo'lishi mumkin) manzil oynasi ochilishi kerak — manzil_sorash=True.
+    """
+    manzil = joriy_manzil(url)
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code == 401:
+            return ('Server topildi, lekin bu kassaning kaliti u yerda yo‘q. Serverdan 2-kassa '
+                    'dasturini qayta yuklab o‘rnating.', False)
+        if exc.code == 404:
+            return ('Serverda yangilanish topilmadi — avval server dasturini yangilang.', False)
+        return (f'Server xato qaytardi ({exc.code}). Birozdan keyin qayta urinib ko‘ring.', False)
+    # urlopen ulanish bosqichidagi har qanday xatoni (WinError 10060 — TimeoutError ham)
+    # URLError ga o'raydi; javobni o'qishdagi kechikish esa yalang'och TimeoutError bo'ladi.
+    if isinstance(exc, urllib.error.URLError):
+        return (f'Serverga ulanib bo‘lmadi ({manzil}). Server kompyuteri yoqilganini va kabelni '
+                'tekshiring. Server IP manzili o‘zgargan bo‘lsa, yangisini kiriting.', True)
+    if isinstance(exc, (TimeoutError, ConnectionError)):
+        return (f'Server ({manzil}) javob bermadi. Birozdan keyin qayta urinib ko‘ring.', False)
+    return (str(exc)[:200] or exc.__class__.__name__, False)
+
+
 def saqla(root, config):
     path = root / 'kassa.json'
     temp = path.with_suffix('.tmp')
@@ -174,7 +198,12 @@ def run_tray(root, config, stop, state):
                 else:
                     restart[0]=str(stage)
                     close(icon,item)
-            except Exception as exc:icon.notify(str(exc)[:200],'Yangilash bajarilmadi')
+            except Exception as exc:
+                matn,sorash=yangilash_xatosi(exc,config['url'])
+                icon.notify(matn,'Yangilash bajarilmadi')
+                if sorash:
+                    ask_address('Yangilash uchun serverga ulanib bo‘lmadi ('+joriy_manzil(config['url'])+'). '
+                                'Server IP manzili o‘zgargan bo‘lsa, yangisini kiriting.')
             finally:updating[0]=False
         threading.Thread(target=work,daemon=True).start()
 
