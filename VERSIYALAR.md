@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.9.50 — 2026-12-01
+
+2-kassa yangilanishida serverga ulanib bo'lmasa o'zbekcha xabar va IP so'rovchi oyna
+
 ## 3.9.49 — 2026-12-01
 
 Kassalar: routerga kirmasdan ulash — qo'shimcha doimiy IP usuli router orqali ham ishlaydi
