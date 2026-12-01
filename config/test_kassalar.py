@@ -4,7 +4,21 @@ from config.sinov import KirganTest
 from config.kassalar import KassaForm
 from django.urls import reverse
 
+ETH = {'index': 7, 'nom': 'Ethernet', 'tavsif': 'Realtek', 'tur': 'Ethernet', 'ulangan': True,
+       'mac': 'AA-BB-CC-DD-EE-01', 'tezlik': '1 Gbps', 'dhcp': True, 'shlyuz': '192.168.1.1',
+       'ip': '192.168.1.10', 'qoshimcha': []}
+
+
 class KassaSettingsTests(KirganTest):
+    def setUp(self):
+        super().setUp()
+        # Testlarda haqiqiy PowerShell chaqirilmaydi
+        from config import tarmoq
+        p = patch.object(tarmoq, '_kartalarni_oqi', return_value=[])
+        p.start()
+        self.addCleanup(p.stop)
+        tarmoq._karta_kesh['vaqt'] = 0.0
+
     def test_remote_cannot_change_network_or_download_other_cashier(self):
         self.assertEqual(self.client.get(reverse('kassalar'), REMOTE_ADDR='192.168.153.26').status_code,403)
         self.assertEqual(self.client.post(reverse('kassa_agent_yukla'), {'kassa2':'1'}, REMOTE_ADDR='192.168.153.26').status_code,403)
@@ -15,9 +29,46 @@ class KassaSettingsTests(KirganTest):
             self.assertEqual(self.client.post(reverse('kassa_agent_yukla'), {'kassa2':'1'}, **sarlavha).status_code, 403)
     def test_local_page_and_validation(self):
         self.assertContains(self.client.get(reverse('kassalar')), '2-kassa dasturi')
-        self.assertTrue(KassaForm({'server_ip':'192.168.153.25','client_ip':'192.168.153.26','interface':13}).is_valid())
-        for ip in ['192.168.153.257','192.168.153.25','192.168.1.26','192.168.153.255']:
-            self.assertFalse(KassaForm({'server_ip':'192.168.153.25','client_ip':ip,'interface':13}).is_valid())
+        self.assertTrue(KassaForm({'usul':'kabel','server_ip':'192.168.153.25','client_ip':'192.168.153.26','interface':13}).is_valid())
+        for ip in ['192.168.153.257','192.168.153.25','192.168.1.26','192.168.153.255','']:
+            self.assertFalse(KassaForm({'usul':'kabel','server_ip':'192.168.153.25','client_ip':ip,'interface':13}).is_valid())
+
+    def test_router_mode_needs_no_client_ip(self):
+        form = KassaForm({'usul': 'router', 'server_ip': '192.168.1.10', 'client_ip': '192.168.153.26'})
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['client_ip'], '')
+        self.assertFalse(KassaForm({'usul': 'router', 'server_ip': '8.8.8.8'}).is_valid())
+
+    def test_old_config_is_direct_cable_and_router_hides_client_ip(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from config import kassalar
+        with TemporaryDirectory() as temp:
+            f = Path(temp) / 'kassalar.json'
+            with patch.object(kassalar, 'path', return_value=f):
+                self.assertEqual(kassalar.config()['usul'], 'router')
+                f.write_text(json.dumps({'server_ip': '192.168.153.25', 'client_ip': '192.168.153.26', 'interface': 13}))
+                self.assertEqual(kassalar.config()['usul'], 'kabel')
+                self.assertEqual(kassalar.config()['client_ip'], '192.168.153.26')
+                f.write_text(json.dumps({'usul': 'router', 'server_ip': '192.168.1.10', 'client_ip': '192.168.153.26'}))
+                self.assertEqual(kassalar.config()['client_ip'], '')
+
+    def test_page_shows_ethernet_mac_and_router_link(self):
+        from config import tarmoq
+        with patch.object(tarmoq, '_kartalarni_oqi', return_value=[ETH]):
+            tarmoq._karta_kesh['vaqt'] = 0.0
+            sahifa = self.client.get(reverse('kassalar'))
+        self.assertContains(sahifa, 'AA-BB-CC-DD-EE-01')
+        self.assertContains(sahifa, 'http://192.168.1.1/')
+        self.assertContains(sahifa, 'value="192.168.1.10"')
+
+    def test_server_url_prefers_ethernet(self):
+        from config import tarmoq
+        wifi = dict(ETH, index=12, tur='Wi-Fi', mac='AA-BB-CC-DD-EE-02', ip='192.168.1.20')
+        with patch.object(tarmoq, '_kartalarni_oqi', return_value=[ETH, wifi]),                 patch.object(tarmoq, 'ip_manzillar', return_value=['192.168.1.20', '192.168.1.10']),                 patch('pathlib.Path.read_text', side_effect=OSError):
+            tarmoq._karta_kesh['vaqt'] = 0.0
+            self.assertEqual(tarmoq.doimiy_manzil(5555), 'http://192.168.1.10:5555')
 
     def test_save_does_not_run_powershell_or_start_server(self):
         from tempfile import TemporaryDirectory
@@ -25,6 +76,7 @@ class KassaSettingsTests(KirganTest):
         from config import kassalar
         with TemporaryDirectory() as temp, patch.object(kassalar, 'path', return_value=Path(temp) / 'kassalar.json'), patch('subprocess.run', side_effect=AssertionError('PowerShell must not run')):
             response = self.client.post(reverse('kassalar'), {
+                'usul': 'kabel',
                 'server_ip': '192.168.153.25',
                 'client_ip': '192.168.153.26',
                 'interface': '13',

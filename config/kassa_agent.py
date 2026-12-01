@@ -69,7 +69,9 @@ def paket(request):
             'kassir': cashier.username, 'printer': ''}
     from .kassalar import config
     from qarz.management.commands.standart_akkauntlar import KASSA_GURUH
-    data['client_ip']=config()['client_ip'] if cashier.groups.filter(name=KASSA_GURUH).exists() else ''
+    # Router orqali ulanishda kassa IP sini router beradi — qo'shimcha IP qo'yilmaydi
+    sozlama = config()
+    data['client_ip'] = sozlama['client_ip'] if sozlama.get('usul') == 'kabel' and cashier.groups.filter(name=KASSA_GURUH).exists() else ''
     output = io.BytesIO()
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         archive.writestr('kassa.json', json.dumps(data, ensure_ascii=True))
