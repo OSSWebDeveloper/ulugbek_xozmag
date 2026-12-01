@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.9.48 — 2026-12-01
+
+Kassa va server Ethernet kabel bilan: router orqali (IP zahiralash) yoki to'g'ridan-to'g'ri kabel; Kassalar sahifasida tarmoq kartalari va router ko'rsatmasi
+
 ## 3.9.47 — 2026-11-26
 
 Drive zaxirasi Google Drive ilovasi papkasi orqali (API kerak emas)
