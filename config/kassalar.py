@@ -5,8 +5,10 @@ Ikki usul:
     XX530v LAN portlariga) ulanadi. IP ni router beradi; server IP si routerda
     MAC bo'yicha zahiralanadi (DHCP Address Reservation), kassaga qo'shimcha IP
     qo'yilmaydi.
-  * kabel — kompyuter to'g'ridan-to'g'ri kompyuterga ulanadi (router yo'q).
-    Ikkala kartaga ham bir /24 tarmoqdan qo'shimcha IP qo'yiladi (kassa_ip.ps1).
+  * kabel — routerga kirmasdan: ikkala kartaga router ishlatmaydigan bir /24
+    tarmoqdan qo'shimcha doimiy IP qo'yiladi (kassa_ip.ps1), router bergan IP
+    ham qoladi. Kompyuterlar bir routerning LAN portlariga (router switch
+    vazifasini bajaradi) yoki to'g'ridan-to'g'ri bir-biriga ulanishi mumkin.
 
 Sayt faqat sozlamani yozadi: IP o'zgartirish saytning POST so'rovi orqali
 bajarilmaydi (buning uchun administrator kerak).
@@ -23,8 +25,8 @@ from sotuv.chek import mahalliymi
 from config.tarmoq import ip_manzillar, doimiy_manzil, tarmoq_kartalari, ethernet_karta, kartadagi_ipler
 
 USULLAR = [
-    ('router', 'Router orqali — ikkala kompyuter kabel bilan routerga ulangan'),
-    ('kabel', 'To‘g‘ridan-to‘g‘ri kabel — kompyuterdan kompyuterga, router yo‘q'),
+    ('router', 'Router orqali, IP zahiralash — router sahifasiga kirish kerak'),
+    ('kabel', 'Qo‘shimcha doimiy IP — routerga kirmasdan (router orqali ham, to‘g‘ridan-to‘g‘ri kabel ham)'),
 ]
 
 
