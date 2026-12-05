@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.17.1 — 2026-12-05
+
+Yangi ikonka (sayt logotipi)
+
 ## 3.17.0 — 2026-12-05
 
 Ombor Excel yuklash oldingisini almashtiradi
