@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.18.1 — 2026-12-05
+
+Savatda tovar narxi va qator summasi
+
 ## 3.18.0 — 2026-12-05
 
 Ombor Excel faylida qarzdorlar (2-varoq) ham ko'chadi
