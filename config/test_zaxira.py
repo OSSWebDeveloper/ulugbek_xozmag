@@ -77,6 +77,19 @@ class ZaxiraManzilTests(_TempMalumot, TransactionTestCase):
         self.assertEqual(Client().get(self.url, HTTP_AUTHORIZATION='Bearer ' + TOKEN_A).status_code, 405)
         self.assertFalse((self.malumot / 'zaxira_nusxa').exists() and self.nusxa_fayllari())
 
+    def test_backup_then_extends_pythonanywhere_on_close(self):
+        from unittest.mock import patch
+        with patch('config.pa_uzaytir.kunlik_uzaytir') as uzaytir:
+            response = self.post(TOKEN_A)
+            self.assertEqual(response.status_code, 200)
+            uzaytir.assert_not_called()  # javob yuborilmaguncha PA ga kirilmaydi
+            b''.join(response.streaming_content)
+            response.close()
+            uzaytir.assert_called_once_with(fon=False)
+            uzaytir.reset_mock()
+            self.post().close()  # kalitsiz so'rov PA ga tegmaydi
+            uzaytir.assert_not_called()
+
     def test_inactive_cashier_rejected(self):
         terminal('eski', 'd' * 64, active=False)
         self.assertEqual(self.post('d' * 64).status_code, 401)

@@ -197,6 +197,16 @@ def zaxira(request):
     terminal = terminal_ol(request)
     if not terminal:
         return _xato('Kalit noto‘g‘ri yoki bekor qilingan. Paketni qayta yuklang.', 401)
+    resp = _zaxira(terminal)
+    # 20:00 dagi zaxira bilan birga: bepul PA saytini 1 oyga uzaytirish (kuniga bir marta).
+    # Javob qurilmaga to'liq yuborilgandan keyin (close) shu ishchida bajariladi — zaxirani sekinlatmaydi,
+    # PA web-ilovalarida fon oqimiga tayanilmaydi.
+    from config.pa_uzaytir import kunlik_uzaytir
+    resp._resource_closers.append(lambda: kunlik_uzaytir(fon=False))
+    return resp
+
+
+def _zaxira(terminal):
     p = papka()
     try:
         with qulf(p):
