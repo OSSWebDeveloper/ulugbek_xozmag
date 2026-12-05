@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.12.2 — 2026-12-05
+
+O'rnatuvchi standart parolni rad etmaydi
+
 ## 3.12.1 — 2026-12-05
 
 Desktop yorlig'i: «Xozmag Kassa (by network)» / «Xozmag Server (by network)»
