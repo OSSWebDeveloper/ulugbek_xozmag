@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.13.0 — 2026-12-05
+
+Sotuv va qarz savatida miqdordan chapda −, o'ngda + tugmasi
+
 ## 3.12.2 — 2026-12-05
 
 O'rnatuvchi standart parolni rad etmaydi
