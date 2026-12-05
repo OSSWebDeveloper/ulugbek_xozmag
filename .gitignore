@@ -31,3 +31,6 @@ qurilma_drivers/
 qurilmalar_data/
 BizaroPOS.vbs
 
+
+# Saytdagi kunlik zaxira nusxasi (config/zaxira.py)
+zaxira_nusxa/

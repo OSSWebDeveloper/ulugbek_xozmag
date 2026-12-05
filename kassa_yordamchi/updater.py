@@ -2,14 +2,17 @@
 import hashlib,io,json,os,shutil,subprocess,sys,time,urllib.request,uuid,zipfile
 from pathlib import Path
 
-ALLOWED={'agent.py','tray.py','updater.py','chek_print.ps1','etiketka_print.ps1','local_devices.py','versiya.txt','bizaropos.ico'}
+import re
+# Yordamchining barcha *.py modullari (agent, tray, zaxira, printer_kuzatuv …) yangilanadi.
+ALLOWED={'chek_print.ps1','etiketka_print.ps1','versiya.txt','bizaropos.ico'}
 def permitted(name):
     p=Path(name)
-    return not p.is_absolute() and '..' not in p.parts and '\\' not in name and (name in ALLOWED or name.startswith('tray_deps/'))
+    return not p.is_absolute() and '..' not in p.parts and '\\' not in name and (
+        name in ALLOWED or name.startswith('tray_deps/') or re.fullmatch(r'[A-Za-z0-9_]+\.py',name) is not None)
 
 
 def stage_update(root,config):
-    request=urllib.request.Request(config['url']+'/qurilmalar/kassa-agent/yangila/',data=b'',headers={'Authorization':'Bearer '+config['token']},method='POST')
+    request=urllib.request.Request(config['url']+'/qurilmalar/kassa-agent/yangila/',data=b'',headers={'Authorization':'Bearer '+config['token'],'X-Yordamchi':'2'},method='POST')
     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request,timeout=60) as response:
         data=response.read(32000001)
     if len(data)>32000000:raise ValueError('Yangilanish hajmi juda katta')
@@ -58,7 +61,7 @@ def apply(root,stage,pid):
             else:(root/n).unlink(missing_ok=True)
         raise
     finally:
-        subprocess.Popen([sys.executable,str(root/'agent.py')],cwd=root,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        subprocess.Popen([sys.executable,str(root/'agent.py'),'--avto'],cwd=root,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
 
 if __name__=='__main__':
     root=Path(__file__).resolve().parent

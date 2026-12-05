@@ -40,6 +40,27 @@ def yangilash_xatosi(exc, url):
     return str(exc)[:200] or exc.__class__.__name__
 
 
+def printer_matni(state):
+    """Trayning o'chiq qatori: «Chek printeri: XP-80 — tayyor»."""
+    chek = state.get('chek_holat')
+    if not chek:
+        return 'Chek printeri: tekshirilmoqda…'
+    if not chek.get('nom'):
+        return 'Chek printeri: topilmadi (menyudan tanlang)'
+    return f"Chek printeri: {chek['nom']} — {chek.get('matn', '')}"[:120]
+
+
+def zaxira_matni(state):
+    z = state.get('zaxira')
+    if not isinstance(z, dict):
+        return 'Zaxira: hali yo‘q'
+    if z.get('xato'):
+        return ('Zaxira xatosi: ' + str(z['xato']))[:120]
+    if z.get('oxirgi'):
+        return 'Zaxira: ' + str(z['oxirgi'])
+    return 'Zaxira: hali yo‘q'
+
+
 def saqla(root, config):
     path = root / 'kassa.json'
     temp = path.with_suffix('.tmp')
@@ -107,15 +128,32 @@ def run_tray(root, config, stop, state):
         return 'Server: '+joriy_manzil(config['url'])+' — '+holat
 
     version=(root/'versiya.txt').read_text(encoding='utf-8').strip()
+    nom='Xozmag Server' if config.get('rol')=='server' else 'Xozmag Kassa'
     icon=LeftMenuIcon('BizaroPOSKassa',Image.open(root/'bizaropos.ico'),
-        'BizaroPOS '+config.get('kassir','Kassa'),pystray.Menu(
+        (nom+' — '+config.get('kassir',''))[:120],pystray.Menu(
         pystray.MenuItem('Kassani ochish',lambda icon,item:webbrowser.open(config['url'])),
         pystray.MenuItem('Chek printerini tanlash',pystray.Menu(printer_items)),
         pystray.MenuItem('Printerlarni yangilash',lambda icon,item:state.update(refresh=True)),
+        pystray.MenuItem(lambda item:printer_matni(state),None,enabled=False),
         pystray.MenuItem(address_text,None,enabled=False),
+        pystray.MenuItem(lambda item:zaxira_matni(state),None,enabled=False),
         pystray.MenuItem('Dasturni yangilash',update),
         pystray.MenuItem('Yordamchini qayta ishga tushirish',reboot),
         pystray.MenuItem('Yordamchini yopish',close),
         pystray.MenuItem('Dastur versiyasi: '+version,None,enabled=False)))
-    icon.run()
+    def notifier():
+        # Printer kuzatuvi va zaxira oqimi xabarni state ga qo'yadi; bu yerda bir
+        # marta ko'rsatiladi va o'chiriladi (takror bezovta qilmaydi).
+        while not stop.wait(3):
+            for key,title in (('printer_xabar','Printer holati'),('zaxira_xabar','Zaxira')):
+                text=state.pop(key,None)
+                if isinstance(text,str) and text:
+                    try:icon.notify(text[:250],title)
+                    except Exception:pass
+
+    def setup(icon):
+        icon.visible=True
+        threading.Thread(target=notifier,daemon=True).start()
+
+    icon.run(setup)
     return restart[0]

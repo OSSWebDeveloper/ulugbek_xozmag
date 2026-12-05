@@ -14,6 +14,9 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+# Eski yangilovchi faqat ma'lum fayllarni qabul qilardi: unga yangi modullar
+# (printer_kuzatuv, zaxira) tray_deps/ ichida yuboriladi. Yuqoridagi ROOT ustun.
+sys.path.append(str(ROOT / 'tray_deps'))
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 PS = str(Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe')
 
@@ -28,10 +31,14 @@ def powershell(code):
     return result.stdout.strip().lstrip('\ufeff')
 
 
+def printer_scan():
+    """Bitta PowerShell chaqiruvi: (onlayn printerlar holati bilan, {nom: holat} — barchasi)."""
+    import printer_kuzatuv
+    return printer_kuzatuv.tahlil(json.loads(powershell(printer_kuzatuv.SKRIPT)))
+
+
 def printer_list():
-    rows = json.loads(powershell("[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -InputObject @(Get-CimInstance Win32_Printer | Select-Object Name,Default,DriverName,PortName,WorkOffline) -Compress"))
-    return [dict(nom=p['Name'], drayver=p.get('DriverName',''), port=p.get('PortName',''), default=p.get('Default',False))
-            for p in rows if not p.get('WorkOffline') and not any(s in p['Name'].lower() for s in ('pdf','xps','onenote','fax'))]
+    return printer_scan()[0]
 
 
 def printer_name(config, rows=None):
@@ -60,6 +67,22 @@ def exchange(config, data):
         return json.load(response)
 
 
+def monitor(config, state, printer, holatlar):
+    """Printer holatini trayga yozadi; o'zgarish bo'lsa bitta bildirishnoma tayyorlaydi."""
+    import printer_kuzatuv
+    chek = printer_kuzatuv.chek_holati(config.get('printer', ''), printer, holatlar)
+    state['chek_holat'] = chek
+    yangi = {nom: h['kod'] for nom, h in holatlar.items()}
+    if chek['nom'] and chek['nom'] not in yangi:
+        yangi[chek['nom']] = chek['kod']
+    eski = state.get('kodlar')
+    state['kodlar'] = yangi
+    xabar = printer_kuzatuv.xabarlar(eski or {}, yangi, chek['nom'])
+    if xabar:
+        logging.info('Printer holati: %s', xabar.replace('\n', ' '))
+        state['printer_xabar'] = xabar
+
+
 def atomic_json(path, data):
     temp = path.with_suffix('.tmp')
     temp.write_text(json.dumps(data, ensure_ascii=True), encoding='ascii')
@@ -67,6 +90,14 @@ def atomic_json(path, data):
 
 
 def main():
+    # Rejimlar: argumentsiz — yorliq (saytni ochadi); --avto — Windows'ga kirishda
+    # yoki qayta ishga tushirishda; --fon — har 5 daqiqalik nazorat (watchdog).
+    mode = sys.argv[1] if len(sys.argv) > 1 else ''
+    flag = ROOT / 'yopilgan'
+    if mode == '--fon' and flag.exists():
+        return  # Kassir yordamchini o'zi yopgan: nazorat uni qayta ochmaydi.
+    if mode != '--fon':
+        flag.unlink(missing_ok=True)
     logging.basicConfig(filename=ROOT / 'kassa.log', level=logging.INFO,
                         format='%(asctime)s %(message)s', encoding='utf-8')
     config = json.loads((ROOT / 'kassa.json').read_text(encoding='utf-8-sig'))
@@ -74,15 +105,22 @@ def main():
     kernel.CreateMutexW.restype = ctypes.c_void_p
     mutex = kernel.CreateMutexW(None, False, 'Local\\BizaroPOSUsbAgent')
     if kernel.GetLastError() == 183:
-        webbrowser.open(config['url'])
+        if not mode:
+            webbrowser.open(config['url'])
         return
-    webbrowser.open(config['url'])
+    if not mode:
+        webbrowser.open(config['url'])
     import threading
     from tray import run_tray
     stop=threading.Event()
     state={'printers':[]}
     thread=threading.Thread(target=run_loop,args=(config,stop,state),daemon=True)
     thread.start()
+    try:
+        import zaxira
+        zaxira.boshla(ROOT, config, stop, state)
+    except Exception:
+        logging.exception('Zaxira ishga tushmadi')
     restart=False
     try:
         restart=run_tray(ROOT,config,stop,state)
@@ -94,7 +132,11 @@ def main():
     if isinstance(restart,str):
         subprocess.Popen([sys.executable,str(ROOT/'updater.py'),restart,str(os.getpid())],cwd=ROOT,creationflags=NO_WINDOW)
     elif restart:
-        subprocess.Popen([sys.executable,str(ROOT/'agent.py')],cwd=ROOT,creationflags=NO_WINDOW)
+        subprocess.Popen([sys.executable,str(ROOT/'agent.py'),'--avto'],cwd=ROOT,creationflags=NO_WINDOW)
+    elif flag.parent.exists():
+        # «Yordamchini yopish»: 5 daqiqalik nazorat uni qayta ochmasin (yorliq yoki
+        # Windows'ga qayta kirish bayroqni o'chiradi).
+        flag.write_text('1', encoding='ascii')
 
 
 def run_loop(config, stop, state):
@@ -112,9 +154,13 @@ def run_loop(config, stop, state):
                     devices = aniqlash()
                 except Exception:
                     logging.exception('USB ro‘yxati yangilanmadi')
-                printers = printer_list()
+                printers, holatlar = printer_scan()
                 printer = printer_name(config, printers)
                 state['printers'] = printers
+                try:
+                    monitor(config, state, printer, holatlar)
+                except Exception:
+                    logging.exception('Printer holati tekshirilmadi')
             ack = None
             if pending.exists():
                 stored = json.loads(pending.read_text(encoding='ascii'))

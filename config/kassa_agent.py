@@ -6,10 +6,13 @@ import io
 import json
 from pathlib import Path
 import secrets
+import time
 import zipfile
 
 from django.conf import settings
+from django.contrib.auth import authenticate
 from django.contrib.auth.decorators import login_not_required
+from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404
@@ -30,6 +33,68 @@ def key_path(user_id):
     return Path(settings.MALUMOT_DIR)/'qurilmalar_data/kassa_keys'/f'{user_id}.json'
 
 
+# Yordamchi bilan birga yuboriladigan (kassa_yordamchi/ dan tashqari) fayllar.
+QOSHIMCHA_FAYLLAR = [('chek_print.ps1', 'sotuv/chek_print.ps1'), ('etiketka_print.ps1', 'config/etiketka_print.ps1'),
+                     ('bizaropos.ico', 'static/img/bizaropos.ico'), ('versiya.txt', 'versiya.txt')]
+# v3.11 gacha bo'lgan yangilovchi faqat shu modullarni qabul qiladi; qolganlari
+# unga tray_deps/ ichida yuboriladi (agent.py u yerni ham sys.path ga qo'shadi).
+ESKI_MODULLAR = {'agent.py', 'tray.py', 'updater.py'}
+
+
+def yordamchi_fayllari(root=None, eski=False):
+    """Kassa yordamchisining kod fayllari {nom: bytes}: barcha kassa_yordamchi/*.py,
+    chop skriptlari, ikonka, versiya, local_devices.py va tray_deps.
+
+    ZIP paket, yangilanish (yangila) va o'rnatuvchi exe shu ro'yxatdan yig'iladi —
+    yangi modul (masalan zaxira.py) qo'shilsa hamma joyga o'zi tushadi.
+    """
+    root = Path(root or settings.BASE_DIR)
+    from . import qurilmalar
+    files = {}
+    for path in sorted((root / 'kassa_yordamchi').glob('*.py')):
+        name = path.name if not eski or path.name in ESKI_MODULLAR else 'tray_deps/' + path.name
+        files[name] = path.read_bytes()
+    for name, source in QOSHIMCHA_FAYLLAR:
+        files[name] = (root / source).read_bytes()
+    code = 'import os, re, json, base64, subprocess\n_SCRIPT = ' + repr(qurilmalar._SCRIPT) + '\n'
+    code += inspect.getsource(qurilmalar.sarala) + '\n' + inspect.getsource(qurilmalar.aniqlash)
+    files['local_devices.py'] = code.encode('utf-8')
+    deps = root / 'qurilma_drivers/kassa/tray_deps'
+    for dep in deps.rglob('*'):
+        if dep.is_file() and '__pycache__' not in dep.parts:
+            files['tray_deps/' + dep.relative_to(deps).as_posix()] = dep.read_bytes()
+    return files
+
+
+def terminal_kaliti(cashier):
+    """Kassirning terminal kaliti: saqlangani hali amalda bo'lsa o'sha, aks holda yangisi
+    (yangisi eski kalitni bekor qiladi)."""
+    token = secrets.token_hex(32)
+    with transaction.atomic():
+        terminal, _ = KassaTerminal.objects.get_or_create(kassir=cashier)
+        keyfile = key_path(cashier.pk)
+        try:
+            existing = json.loads(keyfile.read_text(encoding='utf-8'))['token']
+        except (OSError, ValueError, KeyError):
+            existing = ''
+        if existing and hmac.compare_digest(digest(existing), terminal.kalit_hash):
+            return existing
+        terminal.kalit_hash = digest(token)
+        terminal.oxirgi_aloqa = None
+        terminal.save(update_fields=['kalit_hash', 'oxirgi_aloqa'])
+        keyfile.parent.mkdir(parents=True, exist_ok=True)
+        temp = keyfile.with_suffix('.tmp')
+        temp.write_text(json.dumps({'token': token}), encoding='utf-8')
+        temp.replace(keyfile)
+    return token
+
+
+def sayt_manzili(request):
+    # Kassa serverga sayt domeni orqali ulanadi (hostda https://domen; aks holda
+    # brauzer saytni qaysi manzilda ochgan bo'lsa — o'sha)
+    return f'https://{settings.HOST}' if settings.HOST else request.build_absolute_uri('/').rstrip('/')
+
+
 @require_POST
 def paket(request):
     """Logged-in cashier downloads only their own terminal credentials."""
@@ -38,50 +103,93 @@ def paket(request):
     runtime = root / 'qurilma_drivers/kassa/python.zip'
     if not runtime.exists():
         return HttpResponse('Kassa yordamchisi runtime fayli serverda topilmadi.', status=503)
-    from . import qurilmalar
-    token = secrets.token_hex(32)
-    with transaction.atomic():
-        terminal, _ = KassaTerminal.objects.get_or_create(kassir=cashier)
-        keyfile=key_path(cashier.pk)
-        try:
-            existing=json.loads(keyfile.read_text(encoding='utf-8'))['token']
-        except (OSError,ValueError,KeyError):
-            existing=''
-        if existing and hmac.compare_digest(digest(existing),terminal.kalit_hash):
-            token=existing
-        else:
-            terminal.kalit_hash = digest(token)
-            terminal.oxirgi_aloqa = None
-            terminal.save(update_fields=['kalit_hash', 'oxirgi_aloqa'])
-            keyfile.parent.mkdir(parents=True,exist_ok=True)
-            temp=keyfile.with_suffix('.tmp')
-            temp.write_text(json.dumps({'token':token}),encoding='utf-8')
-            temp.replace(keyfile)
-    # Kassa serverga sayt domeni orqali ulanadi (hostda https://domen; aks holda
-    # brauzer saytni qaysi manzilda ochgan bo'lsa — o'sha)
-    url = f'https://{settings.HOST}' if settings.HOST else request.build_absolute_uri('/').rstrip('/')
-    data = {'url': url, 'token': token,
+    token = terminal_kaliti(cashier)
+    data = {'url': sayt_manzili(request), 'token': token,
             'kassir': cashier.username, 'printer': ''}
     output = io.BytesIO()
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         archive.writestr('kassa.json', json.dumps(data, ensure_ascii=True))
         archive.write(runtime, 'python.zip')
-        for file in ('agent.py', 'tray.py', 'updater.py', 'ORNATISH.ps1', 'ORNATISH.bat', 'FOYDALANISH.txt'):
+        for file in ('ORNATISH.ps1', 'ORNATISH.bat', 'FOYDALANISH.txt'):
             archive.write(root / 'kassa_yordamchi' / file, file)
-        archive.write(root / 'sotuv/chek_print.ps1', 'chek_print.ps1')
-        archive.write(root / 'config/etiketka_print.ps1', 'etiketka_print.ps1')
-        archive.write(root / 'static/img/bizaropos.ico', 'bizaropos.ico')
-        archive.write(root / 'versiya.txt', 'versiya.txt')
-        for dep in (root/'qurilma_drivers/kassa/tray_deps').rglob('*'):
-            if dep.is_file() and '__pycache__' not in dep.parts:
-                archive.write(dep,'tray_deps/'+dep.relative_to(root/'qurilma_drivers/kassa/tray_deps').as_posix())
-        code = 'import os, re, json, base64, subprocess\n_SCRIPT = ' + repr(qurilmalar._SCRIPT) + '\n'
-        code += inspect.getsource(qurilmalar.sarala) + '\n' + inspect.getsource(qurilmalar.aniqlash)
-        archive.writestr('local_devices.py', code)
+        for name, blob in yordamchi_fayllari(root).items():
+            archive.writestr(name, blob)
     response = HttpResponse(output.getvalue(), content_type='application/zip')
     response['Content-Disposition'] = 'attachment; filename="BizaroPOS-kassa.zip"'
     response['Cache-Control'] = 'no-store'
     return response
+
+
+# O'rnatuvchi (Xozmag Kassa/Server exe) login-parol bilan kalit oladi.
+ULASH_KUTISH = 1.0          # noto'g'ri urinishdan keyin kechikish (soniya)
+ULASH_LOGIN_CHEGARA = 5     # bitta login uchun noto'g'ri urinishlar
+ULASH_IP_CHEGARA = 20       # bitta manzildan noto'g'ri urinishlar
+ULASH_OYNA = 15 * 60        # hisoblagich muddati (soniya)
+
+
+def _mijoz_ip(request):
+    # PythonAnywhere oldidagi proksi haqiqiy manzilni X-Real-IP da beradi.
+    if settings.HOST and request.META.get('HTTP_X_REAL_IP'):
+        return request.META['HTTP_X_REAL_IP'][:64]
+    return request.META.get('REMOTE_ADDR', '')[:64]
+
+
+def _sana(key):
+    if not cache.add(key, 1, ULASH_OYNA):
+        try:
+            cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, ULASH_OYNA)
+
+
+@csrf_exempt
+@login_not_required
+@require_POST
+def ulash(request):
+    """POST username+password (JSON yoki forma) → {url, token, kassir}."""
+    if len(request.body) > 4096:
+        return JsonResponse({'xato': 'So‘rov juda katta.'}, status=400)
+    if request.content_type == 'application/json':
+        try:
+            body = json.loads(request.body)
+            if not isinstance(body, dict):
+                raise ValueError
+        except (ValueError, UnicodeError):
+            return JsonResponse({'xato': 'JSON kerak.'}, status=400)
+    else:
+        body = request.POST
+    username, password = body.get('username'), body.get('password')
+    if not isinstance(username, str) or not isinstance(password, str) or not username.strip() or not password:
+        return JsonResponse({'xato': 'Login va parolni kiriting.'}, status=400)
+    username = username.strip()[:150]
+    login_key = 'kassa-ulash:u:' + hashlib.sha256(username.lower().encode('utf-8')).hexdigest()
+    ip_key = 'kassa-ulash:ip:' + hashlib.sha256(_mijoz_ip(request).encode('utf-8')).hexdigest()
+    if cache.get(login_key, 0) >= ULASH_LOGIN_CHEGARA or cache.get(ip_key, 0) >= ULASH_IP_CHEGARA:
+        return JsonResponse({'xato': 'Noto‘g‘ri urinishlar juda ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.'},
+                            status=429)
+    user = authenticate(request, username=username, password=password)
+    if user is None or not user.is_active:
+        _sana(login_key)
+        _sana(ip_key)
+        time.sleep(ULASH_KUTISH)
+        return JsonResponse({'xato': 'Login yoki parol noto‘g‘ri.'}, status=401)
+    if user.username in ('server', 'kassa') and password == user.username:
+        return JsonResponse({'xato': 'Bu akkaunt hali standart parolda. Avval saytga kirib parolni '
+                                     'o‘zgartiring, keyin o‘rnatuvchini qayta ishga tushiring.'}, status=403)
+    cache.delete(login_key)
+    response = JsonResponse({'url': sayt_manzili(request), 'token': terminal_kaliti(user), 'kassir': user.username})
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+def printer_yozuvi(p):
+    """Yordamchi yuborgan printer yozuvi; 'holat' — printer kuzatuvi natijasi
+    ({'kod': 'ok'|'oflayn'|'qogoz_yoq'|…, 'matn': '…'}), migratsiyasiz shu JSON ichida."""
+    p = dict(p)
+    holat = p.pop('holat', None)
+    if isinstance(holat, dict) and isinstance(holat.get('kod'), str):
+        p['holat'] = {'kod': holat['kod'][:20], 'matn': str(holat.get('matn', ''))[:100]}
+    return p
 
 
 @csrf_exempt
@@ -117,7 +225,8 @@ def almashish(request):
         if isinstance(data.get('qurilmalar'), list):
             terminal.qurilmalar = data['qurilmalar'][:100]
         if isinstance(data.get('printerlar'), list):
-            terminal.printerlar = [p for p in data['printerlar'][:50] if isinstance(p, dict) and isinstance(p.get('nom'), str)]
+            terminal.printerlar = [printer_yozuvi(p) for p in data['printerlar'][:50]
+                                   if isinstance(p, dict) and isinstance(p.get('nom'), str)]
             terminal.etiketka_tayyor = data.get('etiketka') is True
         terminal.save()
         if data.get('ack'):
@@ -162,20 +271,8 @@ def yangila(request):
     except UnicodeError:
         terminal=None
     if not terminal:return JsonResponse({'xato':'Yordamchi kaliti noto‘g‘ri.'},status=401)
-    import hashlib
-    from . import qurilmalar
-    root=Path(settings.BASE_DIR)
-    files={}
-    for name in ('agent.py','tray.py','updater.py'):
-        files[name]=(root/'kassa_yordamchi'/name).read_bytes()
-    for name,source in [('chek_print.ps1','sotuv/chek_print.ps1'),('etiketka_print.ps1','config/etiketka_print.ps1'),('bizaropos.ico','static/img/bizaropos.ico'),('versiya.txt','versiya.txt')]:
-        files[name]=(root/source).read_bytes()
-    code='import os, re, json, base64, subprocess\n_SCRIPT = '+repr(qurilmalar._SCRIPT)+'\n'
-    code+=inspect.getsource(qurilmalar.sarala)+'\n'+inspect.getsource(qurilmalar.aniqlash)
-    files['local_devices.py']=code.encode('utf-8')
-    deps=root/'qurilma_drivers/kassa/tray_deps'
-    for dep in deps.rglob('*'):
-        if dep.is_file() and '__pycache__' not in dep.parts:files['tray_deps/'+dep.relative_to(deps).as_posix()]=dep.read_bytes()
+    # Yangi yangilovchi «X-Yordamchi: 2» yuboradi; eskisiga mos tarkib beriladi.
+    files=yordamchi_fayllari(eski=request.headers.get('X-Yordamchi')!='2')
     manifest={'files':{name:hashlib.sha256(data).hexdigest() for name,data in files.items()}}
     output=io.BytesIO()
     with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as archive:
