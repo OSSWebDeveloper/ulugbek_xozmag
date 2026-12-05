@@ -234,10 +234,9 @@ def yorliq(desktop, nom, target, rol):
     powershell(
         "$s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut($env:XZ_LNK);"
         "$l.TargetPath=$env:XZ_PY; $l.Arguments='\"'+$env:XZ_AGENT+'\"'; $l.WorkingDirectory=$env:XZ_DIR;"
-        "$l.IconLocation=$env:XZ_ICO+',0'; $l.Description=$env:XZ_DESC; $l.Save()",
+        "$l.IconLocation=$env:XZ_ICO+',0'; $l.Description=''; $l.Save()",   # sichqoncha ustida izoh chiqmasin
         XZ_LNK=str(desktop / (nom + '.lnk')), XZ_PY=str(target / 'runtime/pythonw.exe'),
-        XZ_AGENT=str(target / 'agent.py'), XZ_DIR=str(target), XZ_ICO=str(target / 'bizaropos.ico'),
-        XZ_DESC=nom + ' — saytni ochadi, printer yordamchisini ishga tushiradi')
+        XZ_AGENT=str(target / 'agent.py'), XZ_DIR=str(target), XZ_ICO=str(target / 'bizaropos.ico'))
     return desktop / (nom + '.lnk')
 
 

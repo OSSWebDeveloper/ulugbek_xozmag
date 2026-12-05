@@ -19,7 +19,7 @@ $shortcut.TargetPath = $python
 $shortcut.Arguments = '"' + (Join-Path $target 'agent.py') + '"'
 $shortcut.WorkingDirectory = $target
 $shortcut.IconLocation = (Join-Path $target 'bizaropos.ico') + ',0'
-$shortcut.Description = 'Xozmag Kassa (by network) - saytni ochadi, printer yordamchisini ishga tushiradi'
+$shortcut.Description = ''
 $shortcut.Save()
 # Windows'ga kirishda avtomatik ishga tushish (joriy foydalanuvchi, admin kerak emas)
 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'XozmagKassa' -Value ('"' + $python + '" "' + (Join-Path $target 'agent.py') + '" --avto')
