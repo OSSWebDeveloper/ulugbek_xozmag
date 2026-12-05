@@ -398,8 +398,12 @@ def oyna(args, rol):
     e_parol.grid(row=qator + 1, column=1, pady=3, sticky='ew')
     holat = ttk.Label(f, text='Saytdagi shu kompyuter akkaunti bilan kiring.', wraplength=330, justify='left')
     holat.grid(row=qator + 2, column=0, columnspan=2, sticky='w', pady=(10, 10))
-    tugma = ttk.Button(f, text='O‘rnatish')
-    tugma.grid(row=qator + 3, column=0, columnspan=2, sticky='e')
+    tugmalar = ttk.Frame(f)
+    tugmalar.grid(row=qator + 3, column=0, columnspan=2, sticky='e')
+    ochir_tugma = ttk.Button(tugmalar, text='O‘chirish')
+    ochir_tugma.pack(side='left', padx=(0, 8))
+    tugma = ttk.Button(tugmalar, text='O‘rnatish')
+    tugma.pack(side='left')
     navbat = queue.Queue()
 
     def yoz(matn, rang=''):
@@ -414,9 +418,11 @@ def oyna(args, rol):
                 elif tur == 'xato':
                     yoz(matn, '#b00020')
                     tugma.configure(state='normal')
+                    ochir_tugma.configure(state='normal')
                     e_parol.focus_set()
                 else:
                     yoz(matn, '#1b6e20')
+                    ochir_tugma.pack_forget()
                     tugma.configure(text='Yopish', state='normal', command=root.destroy)
                     root.bind('<Return>', lambda e: root.destroy())
         except queue.Empty:
@@ -426,17 +432,28 @@ def oyna(args, rol):
     def ish(l, p):
         nom = rol['nom']
         try:
-            lnk, ogoh = ornat(args.url, l, p, args.target, args.desktop, rol['rol'], nom, args.sinov,
-                              log=lambda s: navbat.put(('log', s)))
-            matn = (f'Tayyor! Desktopda «{nom}» yorlig‘i yaratildi. Yordamchi traydagi BizaroPOS belgisida; '
-                    'chek printerini o‘sha menyudan tanlang.')
-            if ogoh:
-                matn += '\n\nDiqqat: ' + '; '.join(ogoh)
-            navbat.put(('tayyor', matn))
+            ornat(args.url, l, p, args.target, args.desktop, rol['rol'], nom, args.sinov,
+                  log=lambda s: navbat.put(('log', s)))
+            navbat.put(('tayyor', 'Successfully'))
         except Xato as exc:
             navbat.put(('xato', str(exc)))
         except Exception as exc:
             navbat.put(('xato', f'O‘rnatib bo‘lmadi: {exc}'[:300]))
+
+    def ochir_ish():
+        try:
+            ochir(args.target, args.desktop, args.sinov)
+            navbat.put(('tayyor', 'Successfully'))
+        except Exception as exc:
+            navbat.put(('xato', f'O‘chirib bo‘lmadi: {exc}'[:300]))
+
+    def ochir_bosildi():
+        if str(ochir_tugma['state']) == 'disabled' or str(tugma['state']) == 'disabled':
+            return
+        tugma.configure(state='disabled')
+        ochir_tugma.configure(state='disabled')
+        yoz('O‘chirilmoqda…')
+        threading.Thread(target=ochir_ish, daemon=True).start()
 
     def bosildi(event=None):
         if str(tugma['state']) == 'disabled' or tugma['text'] == 'Yopish':
@@ -446,11 +463,13 @@ def oyna(args, rol):
             yoz('Login va parolni kiriting.', '#b00020')
             return
         tugma.configure(state='disabled')
+        ochir_tugma.configure(state='disabled')
         yoz('Saytga ulanmoqda…')
         parol.set('')
         threading.Thread(target=ish, args=(l, p), daemon=True).start()
 
     tugma.configure(command=bosildi)
+    ochir_tugma.configure(command=ochir_bosildi)
     root.bind('<Return>', bosildi)
     (e_parol if login.get() else e_login).focus_set()
     root.after(150, tekshir)
