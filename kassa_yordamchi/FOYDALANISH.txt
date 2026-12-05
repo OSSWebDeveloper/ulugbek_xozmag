@@ -16,7 +16,7 @@ O'RNATISH (asosiy usul — o'rnatuvchi exe)
    o'zgartiring.
 3. O'rnatuvchi:
    - yordamchini %LOCALAPPDATA%\BizaroPOS-Kassa ga yozadi (eskisini to'xtatib);
-   - Desktopda «Xozmag Kassa» yoki «Xozmag Server» yorlig'ini yaratadi —
+   - Desktopda «Xozmag Kassa (by network)» yoki «Xozmag Server (by network)» yorlig'ini yaratadi —
      u saytni brauzerda ochadi va yordamchi ishlayotganini ta'minlaydi;
    - Windows'ga kirganda yordamchini o'zi ishga tushiradi;
    - har 5 daqiqada tekshiradi: yordamchi yopilib qolgan bo'lsa qayta ochadi.

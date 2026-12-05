@@ -38,7 +38,8 @@ PAPKA_NOMI = 'BizaroPOS-Kassa'
 RUN_KALITI = r'Software\Microsoft\Windows\CurrentVersion\Run'
 RUN_NOMI = 'XozmagKassa'
 VAZIFA_NOMI = 'XozmagKassaNazorat'
-YORLIQLAR = ('Xozmag Kassa.lnk', 'Xozmag Server.lnk', 'BizaroPOS Kassa.lnk')
+YORLIQLAR = ('Xozmag Kassa (by network).lnk', 'Xozmag Server (by network).lnk',
+             'Xozmag Kassa.lnk', 'Xozmag Server.lnk', 'BizaroPOS Kassa.lnk')
 NO_WINDOW = 0x08000000
 PS = str(Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe')
 
@@ -52,8 +53,8 @@ def manba():
 
 
 VARIANTLAR = {
-    'kassa': {'rol': 'kassa', 'nom': 'Xozmag Kassa', 'login': 'kassa', 'tavsif': 'Kassa kompyuteri'},
-    'server': {'rol': 'server', 'nom': 'Xozmag Server', 'login': 'server', 'tavsif': 'Asosiy (server) kompyuter'},
+    'kassa': {'rol': 'kassa', 'nom': 'Xozmag Kassa (by network)', 'login': 'kassa', 'tavsif': 'Kassa kompyuteri'},
+    'server': {'rol': 'server', 'nom': 'Xozmag Server (by network)', 'login': 'server', 'tavsif': 'Asosiy (server) kompyuter'},
 }
 
 
