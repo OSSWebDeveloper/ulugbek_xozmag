@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.12.1 — 2026-12-05
+
+Desktop yorlig'i: «Xozmag Kassa (by network)» / «Xozmag Server (by network)»
+
 ## 3.12.0 — 2026-12-05
 
 Kassa va Server o'rnatuvchilari, printer kuzatuvi, har kuni 20:00 da Documents\backup ga to'liq baza zaxirasi
