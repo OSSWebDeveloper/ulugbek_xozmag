@@ -6,8 +6,8 @@ saytdan kelgan cheklarni shu kompyuterning printeridan chiqaradi.
 
 O'RNATISH (asosiy usul — o'rnatuvchi exe)
 
-1. Kassa kompyuteriga  Xozmag-Kassa-Ornatuvchi.exe  ni,
-   asosiy (egasi) kompyuterga  Xozmag-Server-Ornatuvchi.exe  ni nusxalang.
+1. Xozmag-Ornatuvchi.exe ni kompyuterga nusxalang. Ochilgan oynada «Kassa
+   kompyuteri» yoki «Asosiy (server) kompyuter» ni tanlang.
 2. Exe ni ikki marta bosing. Login avtomatik yozilgan (kassa yoki server);
    akkaunt nomi o'zgartirilgan bo'lsa yangisini yozing. Parolni kiriting va
    «O'rnatish» ni bosing. Internet kerak; Python yoki administrator huquqi
@@ -52,7 +52,7 @@ Yoki yangi o'rnatuvchi exe ni qayta ishga tushiring.
 O'CHIRISH
 
 O'rnatuvchini buyruq qatoridan  --ochirish  bilan ishga tushiring:
-  Xozmag-Kassa-Ornatuvchi.exe --ochirish
+  Xozmag-Ornatuvchi.exe --ochirish
 Yordamchi to'xtaydi, avtomatik ishga tushish, nazorat va yorliq olib
 tashlanadi (%LOCALAPPDATA%\BizaroPOS-Kassa papkasi qoladi).
 

@@ -13,9 +13,9 @@ kerak emas — hammasi joriy foydalanuvchiga o'rnatiladi:
   * har 5 daqiqada nazorat (Task Scheduler) — yordamchi yopilib qolsa qayta ochadi.
 
 Sinov uchun (oynasiz):
-  Xozmag-Kassa-Ornatuvchi.exe --jim --url http://127.0.0.1:8000 --target D:\\sinov
+  Xozmag-Ornatuvchi.exe --rol kassa --jim --url http://127.0.0.1:8000 --target D:\\sinov
       --desktop D:\\sinov\\Desktop --sinov --log D:\\sinov\\log.txt   (parol: XOZMAG_PAROL)
-O'chirish:  Xozmag-Kassa-Ornatuvchi.exe --ochirish
+O'chirish:  Xozmag-Ornatuvchi.exe --ochirish
 """
 import argparse
 import ctypes
