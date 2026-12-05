@@ -90,17 +90,30 @@ def joriy_manzil(url):
     return urllib.parse.urlsplit(url).netloc
 
 
+def domenmi(nom):
+    """«xozmag.pythonanywhere.com» kabi nom (IP emas)."""
+    nom = (nom or '').lower()
+    qismlar = nom.split('.')
+    return (len(qismlar) >= 2 and not all(q.isdigit() for q in qismlar)
+            and all(q and all(c.isalnum() or c == '-' for c in q) for q in qismlar))
+
+
 def yangi_url(matn, eski_url):
     """«192.168.1.5», «192.168.1.5:5555» yoki «http://…/» dan server manzilini yasaydi."""
     eski = urllib.parse.urlsplit(eski_url)
     matn = matn.strip().replace(' ', '')
     if not matn:
         raise ValueError('Server IP manzilini kiriting.')
-    if '://' not in matn:
+    sxemasiz = '://' not in matn
+    if sxemasiz:
         matn = (eski.scheme or 'http') + '://' + matn
     qism = urllib.parse.urlsplit(matn)
     if qism.scheme not in ('http', 'https') or (qism.path not in ('', '/')) or qism.query or qism.username:
         raise ValueError('Faqat IP manzil va port yozing, masalan 192.168.1.5:5555.')
+    if domenmi(qism.hostname):
+        # Internetdagi server (masalan xozmag.pythonanywhere.com): IP shart emas
+        port = f':{qism.port}' if qism.port else ''
+        return f'{"https" if sxemasiz else qism.scheme}://{qism.hostname}{port}'
     try:
         ip = ipaddress.IPv4Address(qism.hostname or '')
         port = qism.port or eski.port or 5555
@@ -260,6 +273,9 @@ def run_tray(root, config, stop, state):
         """Aloqa uzilsa (server IP o'zgargan bo'lishi mumkin) manzilni o'zi so'raydi."""
         while not stop.wait(2):
             since=state.get('uzildi')
+            # Internetdagi serverda (domen) aloqa uzilishi IP o'zgargani emas — so'ralmaydi
+            if domenmi(urllib.parse.urlsplit(config['url']).hostname):
+                continue
             if since and not state.get('soraldi') and time.monotonic()-since>=ALOQA_KUTISH:
                 state['soraldi']=True
                 ask_address('Server bilan aloqa yo‘q ('+joriy_manzil(config['url'])+'). '

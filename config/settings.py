@@ -16,6 +16,14 @@ if MUQIM:
 else:
     MALUMOT_DIR = BASE_DIR
 
+# Internetdagi host (PythonAnywhere): `XOZMAG_HOST` = sayt domeni. Bu rejimda
+# server kompyuteri yo'q — kassalar saytga IP emas, domen orqali ulanadi.
+# Baza kod papkasidan tashqarida turadi (`XOZMAG_MALUMOT`): kod yangilanganda o'chmaydi.
+HOST = os.environ.get("XOZMAG_HOST", "").strip().lower()
+if os.environ.get("XOZMAG_MALUMOT"):
+    MALUMOT_DIR = Path(os.environ["XOZMAG_MALUMOT"])
+    MALUMOT_DIR.mkdir(parents=True, exist_ok=True)
+
 # Maxfiy kalit kodda turmaydi (ombor ochiq). Tartib:
 #   1) `XOZMAG_SECRET_KEY` muhit o'zgaruvchisi bo'lsa — o'sha;
 #   2) bo'lmasa `.secret_key` fayli (git'ga tushmaydi) — birinchi ishga
@@ -43,6 +51,13 @@ CSRF_TRUSTED_ORIGINS = [
     "https://*.ngrok.app",
     "https://*.ngrok.io",
 ]
+if HOST:
+    ALLOWED_HOSTS = [HOST]
+    CSRF_TRUSTED_ORIGINS.append(f"https://{HOST}")
+    # Host HTTPS ni o'zi tugatadi va so'rovni ichkariga http bilan uzatadi
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",

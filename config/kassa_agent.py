@@ -65,7 +65,8 @@ def paket(request):
             temp.write_text(json.dumps({'token':token}),encoding='utf-8')
             temp.replace(keyfile)
     from .tarmoq import doimiy_manzil
-    data = {'url': doimiy_manzil(request.get_port(), request.scheme), 'token': token,
+    url = f'https://{settings.HOST}' if settings.HOST else doimiy_manzil(request.get_port(), request.scheme)
+    data = {'url': url, 'token': token,
             'kassir': cashier.username, 'printer': ''}
     from .kassalar import config
     from qarz.management.commands.standart_akkauntlar import KASSA_GURUH

@@ -103,9 +103,10 @@ class ExcelTest(KirganTest):
         baytlar = excel.excel_yoz(excel.tovarlar())
         ws = load_workbook(io.BytesIO(baytlar)).active
         self.assertEqual(list(next(ws.iter_rows(min_row=1, max_row=1, values_only=True))),
-                         SHABLON + ["Kelish narxi", "Kelish valyutasi"])
+                         SHABLON + ["Kelish narxi", "Kelish valyutasi", "Shtrix kod",
+                                    "Tarozi kodi", "Olish birligi", "Bittasida", "Ko'rinadi"])
         self.assertEqual(list(next(ws.iter_rows(min_row=2, max_row=2, values_only=True)))[6:],
-                         [8.5, "UZS"])
+                         [8.5, "UZS", None, None, None, None, "Ha"])
         y = excel.fayldan_qoralama(SimpleUploadedFile("q.xlsx", baytlar))
         self.assertEqual(y.ozgarmagan, 1)
         # Bo'sh katak — kelish narxi o'chadi
@@ -227,6 +228,45 @@ class ExcelTest(KirganTest):
         y = excel.fayldan_qoralama(SimpleUploadedFile("q.xlsx", baytlar))
         s = y.sanoq()
         self.assertEqual((s["ozgardi"], s["yangi"], y.ozgarmagan), (0, 0, 3))
+
+    def test_toliq_kochirish_boshqa_bazaga(self):
+        """Yuklab olingan fayl bo'sh bazaga yuklansa tovarlar barcha maydonlari bilan tiklanadi."""
+        Mahsulot.objects.create(nom="Lenta", kod="0007", birlik="metr", olish_birligi="rulon",
+                                olish_miqdori=Decimal("100"), qoldiq=Decimal("250"),
+                                narx=Decimal("1.5"), valyuta=Valyuta.DOLLAR,
+                                kelish_narxi=Decimal("1.1"), kelish_valyutasi=Valyuta.DOLLAR,
+                                shtrix_kod="4780001234567")
+        Mahsulot.objects.create(nom="Mix", kod="0012", birlik="kg", qoldiq=Decimal("12.5"),
+                                narx=Decimal("18000"))
+        Mahsulot.objects.filter(kod="0012").update(tarozi_kodi="000003")
+        Mahsulot.objects.create(nom="Eski", kod="0020", faol=False, qoldiq=Decimal("2"))
+        oldin = {m.kod: excel.mahsulot_holati(m) for m in Mahsulot.objects.all()}
+
+        javob = self.client.get(reverse("ombor:eksport"))        # filtrsiz: yashirilgan ham
+        baytlar = b"".join(javob) if javob.streaming else javob.content
+        Mahsulot.objects.all().delete()
+        y = excel.fayldan_qoralama(SimpleUploadedFile("ombor.xlsx", baytlar))
+        self.assertEqual((y.sanoq()["yangi"], y.sanoq()["xato"]), (3, 0))
+        excel.qollash(y)
+        keyin = {m.kod: excel.mahsulot_holati(m) for m in Mahsulot.objects.all()}
+        self.assertEqual(keyin, oldin)
+        self.assertEqual(Mahsulot.objects.get(kod="0007").olish_miqdori, Decimal("100"))
+        # Qayta yuklash hech narsani o'zgartirmaydi
+        y = excel.fayldan_qoralama(SimpleUploadedFile("ombor.xlsx", baytlar))
+        self.assertEqual((y.sanoq()["ozgardi"], y.ozgarmagan), (0, 3))
+
+    def test_shtrix_va_tarozi_kodi_xatolari(self):
+        sar = SHABLON + ["Shtrix kod", "Tarozi kodi", "Ko'rinadi"]
+        y = self.yukla([sar, ["0001", "A", "dona", 1, 2, "UZS", "123", None, "Ha"],
+                        ["0002", "B", "dona", 1, 2, "UZS", None, 5, "balki"],
+                        ["0003", "C", "dona", 1, 2, "UZS", None, 5, None],
+                        ["0004", "D", "dona", 1, 2, "UZS", 4780001234567, "000005", "Yo'q"]])
+        xatolar = {q.kod: q.xato for q in y.qatorlar.filter(amal=Qator.XATO)}
+        self.assertIn("Shtrix kod", xatolar["0001"])
+        self.assertIn("Ko'rinadi", xatolar["0002"])
+        self.assertIn("takrorlangan", xatolar["0004"])          # 000005 3-qatorda ham bor
+        excel.qollash(y)
+        self.assertEqual(Mahsulot.objects.get(kod="0003").tarozi_kodi, "000005")
 
     def test_sahifalar(self):
         javob = self.client.post(reverse("ombor:excel_yuklash"),

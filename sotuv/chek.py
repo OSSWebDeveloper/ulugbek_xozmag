@@ -127,6 +127,10 @@ TUNNEL_DOMENLARI = ('.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app', '.ngrok.
 
 def mahalliymi(request):
     from config.tarmoq import ip_manzillar
+    if settings.HOST:
+        # Internetdagi hostda server kompyuteri yo'q: har bir kassa o'z
+        # yordamchisi (yoki brauzeri) orqali chop etadi.
+        return False
     # ngrok so'rovni shu kompyuterdan uzatadi (REMOTE_ADDR=127.0.0.1), lekin u
     # internetdan kelgan. Waitress X-Forwarded-* ni o'chirib yuboradi, shuning
     # uchun asosiy belgi — Host; X-Forwarded-For runserver uchun qoldirilgan.

@@ -368,8 +368,11 @@ class OmborHarakati(models.Model):
 
 # Yangilanish qatorida saqlanadigan tovar maydonlari — Excel ustunlari bilan bir xil
 HOLAT_MAYDONLARI = ["kod", "nom", "birlik", "qoldiq", "narx", "valyuta", "faol",
-                    "kelish_narxi", "kelish_valyutasi"]
+                    "kelish_narxi", "kelish_valyutasi", "shtrix_kod", "tarozi_kodi",
+                    "olish_birligi", "olish_miqdori"]
 SON_MAYDONLARI = {"qoldiq", "narx"}
+# Bo'sh matn bazada NULL: ikkalasi ham unique, bo'sh qiymatlar to'qnashmasin
+NULL_MAYDONLARI = {"shtrix_kod", "tarozi_kodi"}
 
 
 def mahsulot_holati(m):
@@ -383,6 +386,9 @@ def mahsulot_holati(m):
         "valyuta": m.valyuta, "faol": bool(m.faol),
         "kelish_narxi": "" if m.kelish_narxi is None else tekis_son(m.kelish_narxi),
         "kelish_valyutasi": m.kelish_valyutasi or "",
+        "shtrix_kod": m.shtrix_kod or "", "tarozi_kodi": m.tarozi_kodi or "",
+        "olish_birligi": m.olish_birligi or "",
+        "olish_miqdori": tekis_son(m.olish_miqdori if m.olish_birligi else Decimal("1")),
     }
 
 
@@ -395,8 +401,12 @@ def holatni_qoy(m, holat):
             qiymat = Decimal(qiymat or "0")
         elif maydon == "kelish_narxi":
             qiymat = Decimal(qiymat) if qiymat not in (None, "") else None
-        elif maydon == "kelish_valyutasi":
+        elif maydon in ("kelish_valyutasi", "olish_birligi"):
             qiymat = qiymat or ""
+        elif maydon in NULL_MAYDONLARI:
+            qiymat = qiymat or None
+        elif maydon == "olish_miqdori":
+            qiymat = Decimal(qiymat or "1")
         setattr(m, maydon, qiymat)
 
 

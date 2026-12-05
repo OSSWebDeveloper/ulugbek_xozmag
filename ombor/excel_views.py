@@ -38,6 +38,9 @@ def _xlsx(baytlar, nom):
 def eksport(request):
     """Omborni Excel'ga — ro'yxatdagi filtr va tartib bilan."""
     f = filtrlar(request)
+    # Yuklab olingan fayl omborning to'liq nusxasi bo'lsin (boshqa serverga ko'chirish
+    # uchun ham): yashirilgan tovarlar ham «Ko'rinadi: Yo'q» bilan tushadi
+    f["yashirilgan"] = True
     qism = " (kam qolganlar birinchi)" if f["kam_birinchi"] else ""
     return _xlsx(excel.excel_yoz(excel.tovarlar(**f).iterator(chunk_size=2000)),
                  f"Ombor {date.today():%d.%m.%Y}{qism}.xlsx")
