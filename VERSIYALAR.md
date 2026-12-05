@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.12.0 — 2026-12-05
+
+Kassa va Server o'rnatuvchilari, printer kuzatuvi, har kuni 20:00 da Documents\backup ga to'liq baza zaxirasi
+
 ## 3.11.0 — 2026-12-05
 
 IP qismi butunlay olib tashlandi: Kassalar (IP) sahifasi, kassa IP skripti va kassa yordamchisidagi IP so'rovi
