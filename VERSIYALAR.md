@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.16.1 — 2026-12-05
+
+− va + tugmalari tezlashdi (sahifa qayta yuklanmaydi)
+
 ## 3.16.0 — 2026-12-05
 
 Savatdagi ko'paytirish (*) tugmasi olib tashlandi
