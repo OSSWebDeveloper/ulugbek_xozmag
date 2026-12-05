@@ -435,6 +435,10 @@ class OmborYangilanish(models.Model):
     yoqlarini_yashir = models.BooleanField("Faylda yo'q tovarlarni yashirish", default=False)
     jami_qator = models.PositiveIntegerField("Fayldagi qatorlar", default=0)
     ozgarmagan = models.PositiveIntegerField("O'zgarmagan qatorlar", default=0)
+    # Faylning «Qarzdorlar» varag'i (ombor/excel_qarzdor.py): qoralamadagi reja va
+    # qo'llangandan keyin bekor qilish uchun nima yaratilgani/o'zgargani
+    qarzdor_reja = models.JSONField("Qarzdorlar rejasi", null=True, blank=True)
+    qarzdor_natija = models.JSONField("Qarzdorlar natijasi", null=True, blank=True)
     yaratilgan = models.DateTimeField("Yuklangan", auto_now_add=True)
     qollangan = models.DateTimeField("Qo'llangan", null=True, blank=True)
     bekor_qilingan = models.DateTimeField("Bekor qilingan", null=True, blank=True)

@@ -495,7 +495,16 @@ def fayldan_qoralama(fayl, yoqlarini_yashir=False, izoh=""):
         y = OmborYangilanish.objects.create(
             fayl_nomi=(getattr(fayl, "name", "") or "")[:255],
             yoqlarini_yashir=yoqlarini_yashir, izoh=izoh[:200])
-        return tahlil_qil(y, xom)
+        tahlil_qil(y, xom)
+        from . import excel_qarzdor
+        try:
+            qarzdorlar = excel_qarzdor.fayldan_oqi(fayl)
+        except Exception:
+            raise ExcelXatosi("«Qarzdorlar» varag'ini o'qib bo'lmadi.")
+        if qarzdorlar:
+            y.qarzdor_reja = excel_qarzdor.tahlil(qarzdorlar)
+            y.save(update_fields=["qarzdor_reja"])
+        return y
 
 
 # ---------- Qoralama qatorini tuzatish ----------
@@ -675,9 +684,12 @@ def qollash(yangilanish):
                  for m in yangilari if m.qoldiq], batch_size=500)
 
         Qator.objects.bulk_update(mavjud, ["eski", "yangi"], batch_size=500)
+        if yangilanish.qarzdor_reja:
+            from . import excel_qarzdor
+            yangilanish.qarzdor_natija = excel_qarzdor.qollash(yangilanish.qarzdor_reja, izoh)
         yangilanish.holat = OmborYangilanish.QOLLANDI
         yangilanish.qollangan = timezone.now()
-        yangilanish.save(update_fields=["holat", "qollangan"])
+        yangilanish.save(update_fields=["holat", "qollangan", "qarzdor_natija"])
     return yangilanish
 
 
@@ -732,6 +744,12 @@ def bekor_qil(yangilanish):
             raise ExcelXatosi("Yangi qo'shilgan tovarlarning ba'zisi allaqachon sotuv yoki "
                               "qarzga yozilgan — bekor qilib bo'lmaydi.")
         _holatlarni_yoz([(q.mahsulot, q.eski) for q in qatorlar if q.amal != Qator.YANGI], izoh)
+        if yangilanish.qarzdor_natija:
+            from . import excel_qarzdor
+            try:
+                excel_qarzdor.bekor_qil(yangilanish.qarzdor_natija)
+            except excel_qarzdor.BekorQilinmaydi as e:
+                raise ExcelXatosi(str(e))
         yangilanish.holat = OmborYangilanish.BEKOR
         yangilanish.bekor_qilingan = timezone.now()
         yangilanish.save(update_fields=["holat", "bekor_qilingan"])
@@ -783,8 +801,8 @@ def _harf(i):
     return chr(ord("A") + i)
 
 
-def excel_yoz(mahsulotlar):
-    """Tovarlardan (yoki bo'sh ro'yxatdan — shablon) .xlsx baytlari."""
+def excel_yoz(mahsulotlar, qarzdorlar=()):
+    """Tovarlardan (yoki bo'sh ro'yxatdan — shablon) .xlsx baytlari; 2-varoq — qarzdorlar."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Ombor"
@@ -826,6 +844,8 @@ def excel_yoz(mahsulotlar):
         ws.add_data_validation(dv)
         h = _harf(USTUNLAR.index(maydon))
         dv.add(f"{h}2:{h}{oxiri}")
+    from .excel_qarzdor import varaq_yoz
+    varaq_yoz(wb, qarzdorlar)
     _yoriqnoma(wb)
     buf = io.BytesIO()
     wb.save(buf)
@@ -868,6 +888,11 @@ def _yoriqnoma(wb):
         ("", "Faqat «Kod» (yoki «Tovar nomi») va «Kelish narxi» ustunli fayl faqat xarid "
              "narxini yangilaydi — yashirilgan tovarlar yashirinligicha qoladi."),
         ("", "Do'kon dasturining «Products …xlsx» faylini ham to'g'ridan-to'g'ri yuklash mumkin."),
+        ("", ""),
+        ("Qarzdorlar varag'i", "Familiya, ism, telefon, hudud, izoh va qolgan qarz (so'm, $ alohida). "
+                               "Qarzdor familiya + ism + telefon bo'yicha topiladi, bo'lmasa yangisi "
+                               "qo'shiladi; qolgan qarz fayldagidek bo'ladi (farq «Boshlang'ich qarz» "
+                               "yoki to'lov bo'lib yoziladi). Faylda yo'q qarzdorlarga tegilmaydi."),
     ]:
         ws.append([a, b])
     for row in ws.iter_rows(min_row=2):

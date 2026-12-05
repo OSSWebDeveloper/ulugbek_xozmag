@@ -26,6 +26,20 @@
       {% if y.yoqlarini_yashir %}Faylda yo'q tovarlar yashiriladi.{% endif %}
     </div>
 
+    {% if qsanoq %}
+      <div class="ichki-sarlavha" style="margin-top:var(--oraliq)">Qarzdorlar (2-varoq)</div>
+      <div class="qator">
+        <div class="korsatkich"><div class="nomi">Yangi qarzdorlar</div><div class="qiymati">{{ qsanoq.yangi|tekis }}</div></div>
+        <div class="korsatkich"><div class="nomi">{% if y.holat == 'qoralama' %}O'zgaradigan{% else %}O'zgargan{% endif %}</div><div class="qiymati">{{ qsanoq.ozgardi|tekis }}</div></div>
+        <div class="korsatkich"><div class="nomi">Bir xil</div><div class="qiymati">{{ qsanoq.bir_xil|tekis }}</div></div>
+        <div class="korsatkich {% if qsanoq.xato and y.holat == 'qoralama' %}diqqat{% endif %}"><div class="nomi">Xato qatorlar</div><div class="qiymati">{{ qsanoq.xato|tekis }}</div></div>
+      </div>
+      <div class="sust" style="margin-top:10px">Qolgan qarz fayldagidek bo'ladi: farq «Boshlang'ich qarz» yoki to'lov bo'lib yoziladi. Faylda yo'q qarzdorlarga tegilmaydi.</div>
+      {% for r in qarzdor_xatolar %}
+        <div class="xato-yozuv">{{ r.qator }}-qator ({{ r.yangi.familiya }} {{ r.yangi.ism }}): {{ r.xato }}</div>
+      {% endfor %}
+    {% endif %}
+
     {% if y.holat == 'qoralama' %}
       {% if sanoq.xato %}
         <div class="xabar warning" style="margin-top:var(--oraliq)">

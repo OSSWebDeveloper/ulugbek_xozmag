@@ -42,7 +42,8 @@ def eksport(request):
     # uchun ham): yashirilgan tovarlar ham «Ko'rinadi: Yo'q» bilan tushadi
     f["yashirilgan"] = True
     qism = " (kam qolganlar birinchi)" if f["kam_birinchi"] else ""
-    return _xlsx(excel.excel_yoz(excel.tovarlar(**f).iterator(chunk_size=2000)),
+    from .excel_qarzdor import eksport_royxati
+    return _xlsx(excel.excel_yoz(excel.tovarlar(**f).iterator(chunk_size=2000), eksport_royxati()),
                  f"Ombor {date.today():%d.%m.%Y}{qism}.xlsx")
 
 
@@ -97,6 +98,8 @@ def yangilanish(request, pk):
         qs = qs.filter(Q(kod__startswith=matn) | Q(yangi__nom__icontains=matn)
                        | Q(eski__nom__icontains=matn))
     sanoq = y.sanoq()
+    from .excel_qarzdor import sanoq as qarzdor_sanoq
+    qsanoq = qarzdor_sanoq(y.qarzdor_reja) if y.qarzdor_reja else None
     soralgan = {k: v for k, v in request.GET.items() if k != "page" and v}
     return render(request, "ombor/yangilanish.html", {
         "y": y, "sanoq": sanoq, "turi": turi, "matn": matn,
@@ -104,7 +107,10 @@ def yangilanish(request, pk):
         "toqnash": excel.bekor_toqnashuvlari(y) if y.holat == y.QOLLANDI else [],
         "turlar": [(k, n, sanoq[k]) for k, n in TURLAR if sanoq[k]],
         "qidiruv_satri": urlencode(soralgan),
-        "qollasa_boladi": any(sanoq[k] for k in (Qator.YANGI, Qator.OZGARDI, Qator.YASHIRILDI)),
+        "qollasa_boladi": any(sanoq[k] for k in (Qator.YANGI, Qator.OZGARDI, Qator.YASHIRILDI))
+                          or bool(qsanoq and (qsanoq["yangi"] or qsanoq["ozgardi"])),
+        "qsanoq": qsanoq,
+        "qarzdor_xatolar": [r for r in (y.qarzdor_reja or []) if r["amal"] == "xato"][:50],
     })
 
 
