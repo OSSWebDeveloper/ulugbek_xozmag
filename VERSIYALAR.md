@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.18.0 — 2026-12-05
+
+Ombor Excel faylida qarzdorlar (2-varoq) ham ko'chadi
+
 ## 3.17.1 — 2026-12-05
 
 Yangi ikonka (sayt logotipi)
