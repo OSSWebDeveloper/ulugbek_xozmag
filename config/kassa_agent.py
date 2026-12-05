@@ -173,9 +173,6 @@ def ulash(request):
         _sana(ip_key)
         time.sleep(ULASH_KUTISH)
         return JsonResponse({'xato': 'Login yoki parol noto‘g‘ri.'}, status=401)
-    if user.username in ('server', 'kassa') and password == user.username:
-        return JsonResponse({'xato': 'Bu akkaunt hali standart parolda. Avval saytga kirib parolni '
-                                     'o‘zgartiring, keyin o‘rnatuvchini qayta ishga tushiring.'}, status=403)
     cache.delete(login_key)
     response = JsonResponse({'url': sayt_manzili(request), 'token': terminal_kaliti(user), 'kassir': user.username})
     response['Cache-Control'] = 'no-store'

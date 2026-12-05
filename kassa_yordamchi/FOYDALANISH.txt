@@ -12,8 +12,6 @@ O'RNATISH (asosiy usul — o'rnatuvchi exe)
    akkaunt nomi o'zgartirilgan bo'lsa yangisini yozing. Parolni kiriting va
    «O'rnatish» ni bosing. Internet kerak; Python yoki administrator huquqi
    kerak emas. Parol hech qayerda saqlanmaydi.
-   Akkaunt hali standart parolda bo'lsa, avval saytga kirib parolni
-   o'zgartiring.
 3. O'rnatuvchi:
    - yordamchini %LOCALAPPDATA%\BizaroPOS-Kassa ga yozadi (eskisini to'xtatib);
    - Desktopda «Xozmag Kassa (by network)» yoki «Xozmag Server (by network)» yorlig'ini yaratadi —

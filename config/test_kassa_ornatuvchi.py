@@ -90,11 +90,12 @@ class UlashTests(_TempKeys, TestCase):
         self.assertEqual(self.ulash().status_code, 401)
         self.assertFalse(KassaTerminal.objects.filter(kassir=self.user).exists())
 
-    def test_default_password_must_be_changed_first(self):
+    def test_default_password_is_accepted(self):
+        # Egasining qarori: standart parol (kassa/kassa) bilan ham o'rnatiladi
         get_user_model().objects.create_user(username='kassa', password='kassa')
         response = self.ulash(login='kassa', parol='kassa')
-        self.assertEqual(response.status_code, 403)
-        self.assertIn('standart parol', response.json()['xato'])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()['token']), 64)
 
     def test_missing_fields_and_get(self):
         self.assertEqual(Client().post(self.url, {'username': 'kassa1'}).status_code, 400)
