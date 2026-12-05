@@ -55,7 +55,7 @@ class IkkiKassaTests(KirganTest):
         self.add(self.client, sale, 2)
         row = sale.qatorlar.get()
         self.client.post(reverse('sotuv:qator_miqdor', args=[row.pk]), {
-            'amal': 'kopaytirish', 'miqdor': '3', 'eski_miqdor': '2'})
+            'amal': 'oshir', 'miqdor': '4', 'eski_miqdor': '2'})
         self.product.refresh_from_db()
         self.assertEqual(self.product.qoldiq, 10)
         self.assertFalse(OmborHarakati.objects.exists())

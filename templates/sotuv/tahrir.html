@@ -53,7 +53,6 @@
                   </td>
                   <td class="son">
                     {% url 'sotuv:qator_miqdor' qator.pk as miqdor_amali %}
-                    {% include 'kassa_miqdor_tugma.html' with amal=miqdor_amali %}
                     {% include 'kassa_miqdor_qadam.html' with amal=miqdor_amali %}
                     {{ qator.miqdor|tekis }} <span class="sust">{{ qator.birlik }}</span>
                     {% include 'kassa_miqdor_qadam.html' with amal=miqdor_amali oshir=True %}
@@ -91,7 +90,6 @@
 </div>
 
 {% include "kassa_tovar_oyna.html" %}
-{% include "kassa_miqdor_oyna.html" %}
 {% include "sotuv/qarz_oyna.html" %}
 {% endblock %}
 
@@ -99,6 +97,5 @@
 <script src="{% statik 'js/skaner.js' %}"></script>
 <script src="{% statik 'js/tovar_oyna.js' %}"></script>
 <script src="{% statik 'js/kassa.js' %}"></script>
-<script src="{% statik 'js/kassa_miqdor.js' %}"></script>
 <script src="{% statik 'js/sotuv_qarz.js' %}"></script>
 {% endblock %}

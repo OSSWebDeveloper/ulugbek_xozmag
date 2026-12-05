@@ -1,4 +1,4 @@
-"""Sotuv va qarz qatoridagi katta raqamli klaviatura uchun umumiy amal."""
+"""Sotuv va qarz qatori miqdorini o'zgartirish: almashtirish yoki − / + (1 ga kamaytirish/oshirish)."""
 from decimal import Decimal
 from django import forms
 from django.contrib import messages
@@ -9,8 +9,8 @@ from .xizmat import OmborXatosi, qator_miqdorini_qoy
 
 
 class MiqdorForm(forms.Form):
-    amal = forms.ChoiceField(choices=[('almashtirish', 'Almashtirish'), ('kopaytirish', 'Ko‘paytirish'),
-                                               ('oshir', 'Oshirish'), ('kamaytir', 'Kamaytirish')], required=False)
+    amal = forms.ChoiceField(choices=[('almashtirish', 'Almashtirish'), ('oshir', 'Oshirish'),
+                                               ('kamaytir', 'Kamaytirish')], required=False)
     miqdor = VergulliDecimal(max_digits=12, decimal_places=3, min_value=Decimal('.001'))
     eski_miqdor = VergulliDecimal(max_digits=12, decimal_places=3, min_value=Decimal('.001'))
 
@@ -18,9 +18,7 @@ class MiqdorForm(forms.Form):
         data = super().clean()
         if 'miqdor' in data and 'eski_miqdor' in data:
             yangi = data['miqdor']
-            if data.get('amal') == 'kopaytirish':
-                yangi *= data['eski_miqdor']
-            elif data.get('amal') == 'oshir':
+            if data.get('amal') == 'oshir':
                 yangi = data['eski_miqdor'] + yangi
             elif data.get('amal') == 'kamaytir':
                 yangi = data['eski_miqdor'] - yangi

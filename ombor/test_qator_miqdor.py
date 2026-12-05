@@ -29,41 +29,6 @@ class QatorMiqdorTests(KirganTest):
         self.m.refresh_from_db()
         self.assertEqual(self.m.qoldiq, 100)
 
-    def test_multiply_cart_quantity_leaves_stock_unchanged(self):
-        self.client.post(self.url, {'miqdor': '3', 'eski_miqdor': '1'})
-        self.client.post(self.url, {'amal': 'kopaytirish', 'miqdor': '4', 'eski_miqdor': '3'})
-        self.row.refresh_from_db(); self.m.refresh_from_db()
-        self.assertEqual(self.row.miqdor, 12)
-        self.assertEqual(self.m.qoldiq, 100)
-        self.assertFalse(self.m.harakatlar.exists())
-
-    def test_multiply_scale_weight_and_replace_are_distinct(self):
-        self.client.post(self.url, {'miqdor': '0,445', 'eski_miqdor': '1'})
-        self.client.post(self.url, {'amal': 'kopaytirish', 'miqdor': '2', 'eski_miqdor': '0.445'})
-        self.row.refresh_from_db(); self.m.refresh_from_db()
-        self.assertEqual(self.row.miqdor, Decimal('.890'))
-        self.assertEqual(self.m.qoldiq, Decimal('100'))
-        self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '2', 'eski_miqdor': '0.890'})
-        self.row.refresh_from_db()
-        self.assertEqual(self.row.miqdor, 2)
-
-    def test_invalid_multiplication_and_stale_request_do_not_change_stock(self):
-        self.client.post(self.url, {'miqdor': '.445', 'eski_miqdor': '1'})
-        for factor, old in [('0.333', '.445'), ('999999999.999', '.445'), ('2', '1'), ('0', '.445')]:
-            self.client.post(self.url, {'amal': 'kopaytirish', 'miqdor': factor, 'eski_miqdor': old})
-            self.row.refresh_from_db(); self.m.refresh_from_db()
-            self.assertEqual(self.row.miqdor, Decimal('.445'))
-            self.assertEqual(self.m.qoldiq, Decimal('100'))
-
-    def test_debt_multiplication(self):
-        person = Qarzdor.objects.create(ism='Sinov', hudud=Hudud.objects.create(nom='Sinov'))
-        debt = Qarz.objects.create(qarzdor=person)
-        row = hujjatga_qosh(debt.qatorlar, self.m, Decimal('2'), 'Sinov')
-        self.client.post(reverse('qarz:qator_miqdor', args=[row.pk]), {
-            'amal': 'kopaytirish', 'miqdor': '3', 'eski_miqdor': '2'})
-        row.refresh_from_db()
-        self.assertEqual(row.miqdor, 6)
-
     def test_shortage_invalid_and_stale_do_not_change_anything(self):
         for value, old in [('101','1'), ('0','1'), ('-1','1'), ('NaN','1'), ('1.0001','1'), ('20','2')]:
             self.client.post(self.url, {'miqdor': value, 'eski_miqdor': old})
@@ -90,17 +55,6 @@ class QatorMiqdorTests(KirganTest):
         row.refresh_from_db(); self.m.refresh_from_db()
         self.assertEqual(row.miqdor, Decimal('3.115'))
         self.assertEqual(self.m.qoldiq, Decimal('100'))
-
-    def test_sale_template_has_star_and_dialog(self):
-        from unittest.mock import patch
-        with patch('sotuv.views.oxirgi_kurs', return_value=None):
-            response = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
-        self.assertContains(response, 'data-miqdor-och')
-        self.assertContains(response, 'id="miqdor-dialog"')
-        self.assertContains(response, 'kassa_miqdor.js')
-        self.assertContains(response, 'name="amal" value="kopaytirish"')
-        self.assertContains(response, 'Miqdorni ko‘paytirish')
-        self.assertNotContains(response, 'Miqdorni almashtirish')
 
     def test_plus_minus_step_buttons(self):
         from unittest.mock import patch
@@ -136,3 +90,15 @@ class QatorMiqdorTests(KirganTest):
         self.client.post(url, {'amal': 'kamaytir', 'miqdor': '1', 'eski_miqdor': '2'})
         row.refresh_from_db()
         self.assertEqual(row.miqdor, 1)
+
+    def test_multiply_removed(self):
+        from unittest.mock import patch
+        with patch('sotuv.views.oxirgi_kurs', return_value=None):
+            response = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
+        self.assertNotContains(response, 'data-miqdor-och')
+        self.assertNotContains(response, 'miqdor-dialog')
+        self.assertNotContains(response, 'kassa_miqdor.js')
+        self.assertNotContains(response, 'kopaytirish')
+        self.client.post(self.url, {'amal': 'kopaytirish', 'miqdor': '4', 'eski_miqdor': '1'})
+        self.row.refresh_from_db()
+        self.assertEqual(self.row.miqdor, 1)
