@@ -266,7 +266,7 @@ def main():
     kirish = Path.home() / '.xozmag_pa_kirish'
     if kirish.exists():
         # Saytni har kuni 20:00 da 1 oyga uzaytirish uchun PA login/paroli (repo'da emas, faqat serverda).
-        kod, javob = sorov(user, token, 'POST', 'files/path' + MALUMOT % {'user': user} + '/.pa_kirish',
+        kod, javob = sorov(user, token, 'POST', 'files/path/home/%s/xozmag_malumot/.pa_kirish' % user,
                            fayl=kirish.read_bytes())
         print('  PA uzaytirish logini: %s' % ('yuklandi' if kod in (200, 201) else 'XATO %s' % kod))
     sorov(user, token, 'PATCH', 'webapps/%s/' % domen, {'force_https': 'true'})
