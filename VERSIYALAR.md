@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.10.0 — 2026-12-05
+
+Hostga (PythonAnywhere) joylash rejimi; ombor Excel'i barcha maydonlari bilan (shtrix, tarozi kodi, olish birligi, ko'rinadi)
+
 ## 3.9.50 — 2026-12-01
 
 2-kassa yangilanishida serverga ulanib bo'lmasa o'zbekcha xabar va IP so'rovchi oyna
