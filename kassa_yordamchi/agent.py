@@ -103,7 +103,8 @@ def main():
     config = json.loads((ROOT / 'kassa.json').read_text(encoding='utf-8-sig'))
     kernel = ctypes.windll.kernel32
     kernel.CreateMutexW.restype = ctypes.c_void_p
-    mutex = kernel.CreateMutexW(None, False, 'Local\\BizaroPOSUsbAgent')
+    # Kassa va server yordamchisi bir kompyuterda birga ishlay oladi — har rolning o'z mutexi.
+    mutex = kernel.CreateMutexW(None, False, 'Local\\BizaroPOSUsbAgent' + ('-server' if config.get('rol') == 'server' else ''))
     if kernel.GetLastError() == 183:
         if not mode:
             webbrowser.open(config['url'])

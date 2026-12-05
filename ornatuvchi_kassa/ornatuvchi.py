@@ -6,7 +6,8 @@ kerak emas — hammasi joriy foydalanuvchiga o'rnatiladi:
 
   * login-parol bilan saytdan shu akkauntning yordamchi kaliti olinadi
     (POST /qurilmalar/kassa-agent/ulash/; parol hech qayerda saqlanmaydi);
-  * %LOCALAPPDATA%\\BizaroPOS-Kassa ga yordamchi yoziladi (eskisi to'xtatiladi);
+  * yordamchi %LOCALAPPDATA%\\BizaroPOS-Kassa (kassa) yoki %LOCALAPPDATA%\\Xozmag-Server
+    (server) ga yoziladi — bir kompyuterda ikkalasi ham alohida o'rnatilishi mumkin;
   * Desktopda «Xozmag Kassa» / «Xozmag Server» yorlig'i — saytni ochadi va
     yordamchi ishlayotganini ta'minlaydi;
   * Windows'ga kirishda avtomatik ishga tushadi (HKCU\\...\\Run);
@@ -15,7 +16,8 @@ kerak emas — hammasi joriy foydalanuvchiga o'rnatiladi:
 Sinov uchun (oynasiz):
   Xozmag-Ornatuvchi.exe --rol kassa --jim --url http://127.0.0.1:8000 --target D:\\sinov
       --desktop D:\\sinov\\Desktop --sinov --log D:\\sinov\\log.txt   (parol: XOZMAG_PAROL)
-O'chirish:  Xozmag-Ornatuvchi.exe --ochirish
+  (--target — asosiy papka; ichida BizaroPOS-Kassa / Xozmag-Server ochiladi)
+O'chirish:  Xozmag-Ornatuvchi.exe --ochirish [--rol kassa|server]   (--rol siz: ikkalasi)
 """
 import argparse
 import ctypes
@@ -34,12 +36,14 @@ import urllib.request
 import zipfile
 
 SAYT = 'https://xozmag.pythonanywhere.com'
-PAPKA_NOMI = 'BizaroPOS-Kassa'
 RUN_KALITI = r'Software\Microsoft\Windows\CurrentVersion\Run'
-RUN_NOMI = 'XozmagKassa'
-VAZIFA_NOMI = 'XozmagKassaNazorat'
-YORLIQLAR = ('Xozmag Kassa (by network).lnk', 'Xozmag Server (by network).lnk',
-             'Xozmag Kassa.lnk', 'Xozmag Server.lnk', 'BizaroPOS Kassa.lnk')
+# Kassa va server bir kompyuterda birga tura oladi: har birining o'z papkasi, avtoyuklash nomi,
+# nazorat vazifasi va yorliqlari bor. Kassa nomlari avvalgicha (eski o'rnatishlar ustiga yoziladi).
+PAPKALAR = {'kassa': 'BizaroPOS-Kassa', 'server': 'Xozmag-Server'}
+RUN_NOMLARI = {'kassa': 'XozmagKassa', 'server': 'XozmagServer'}
+VAZIFALAR = {'kassa': 'XozmagKassaNazorat', 'server': 'XozmagServerNazorat'}
+YORLIQLAR = {'kassa': ('Xozmag Kassa (by network).lnk', 'Xozmag Kassa.lnk', 'BizaroPOS Kassa.lnk'),
+             'server': ('Xozmag Server (by network).lnk', 'Xozmag Server.lnk')}
 NO_WINDOW = 0x08000000
 PS = str(Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe')
 
@@ -125,8 +129,20 @@ def desktop_papka():
         return Path.home() / 'Desktop'
 
 
-def standart_papka():
-    return Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData/Local') / PAPKA_NOMI
+def asosiy_papka():
+    return Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData/Local')
+
+
+def rol_papkasi(asos, rol):
+    return Path(asos) / PAPKALAR[rol]
+
+
+def _sozlama(papka):
+    try:
+        data = json.loads((Path(papka) / 'kassa.json').read_text(encoding='utf-8-sig'))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 # ----------------------------------------------------------------- serverdan
@@ -171,7 +187,7 @@ def _xavfsiz(nom):
     return nom and not p.is_absolute() and '..' not in p.parts and ':' not in nom
 
 
-def ornat_fayllar(paket, target, malumot, rol, log):
+def ornat_fayllar(paket, target, malumot, rol, log, printer=None):
     target.mkdir(parents=True, exist_ok=True)
     log('Eski yordamchi to‘xtatilmoqda…')
     toxtat(target)
@@ -200,7 +216,8 @@ def ornat_fayllar(paket, target, malumot, rol, log):
                         raise Xato(f'{joy.name} fayli band. Kompyuterni qayta yoqib, o‘rnatuvchini qayta ishga tushiring.')
                     time.sleep(1)
     # Avval tanlangan chek printeri (shu sayt bo'lsa) saqlanib qoladi.
-    printer = eski.get('printer', '') if eski.get('url') == malumot['url'] else ''
+    if printer is None:
+        printer = eski.get('printer', '') if eski.get('url') == malumot['url'] else ''
     config = {'url': malumot['url'], 'token': malumot['token'], 'kassir': malumot['kassir'],
               'printer': printer if isinstance(printer, str) else '', 'rol': rol}
     temp = target / 'kassa.tmp'
@@ -209,9 +226,9 @@ def ornat_fayllar(paket, target, malumot, rol, log):
     (target / 'yopilgan').unlink(missing_ok=True)
 
 
-def yorliq(desktop, nom, target):
+def yorliq(desktop, nom, target, rol):
     desktop.mkdir(parents=True, exist_ok=True)
-    for eski in YORLIQLAR:
+    for eski in YORLIQLAR[rol]:
         if eski != nom + '.lnk':
             (desktop / eski).unlink(missing_ok=True)
     powershell(
@@ -228,7 +245,7 @@ def buyruq_qatori(target, rejim):
     return f'"{target / "runtime/pythonw.exe"}" "{target / "agent.py"}" {rejim}'
 
 
-def avtoyuklash(target, nom=RUN_NOMI):
+def avtoyuklash(target, nom):
     import winreg
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KALITI) as key:
         winreg.SetValueEx(key, nom, 0, winreg.REG_SZ, buyruq_qatori(target, '--avto'))
@@ -278,7 +295,7 @@ def vazifa_xml(target):
 '''
 
 
-def nazorat(target, nom=VAZIFA_NOMI):
+def nazorat(target, nom):
     """Har 5 daqiqalik nazorat: yordamchi ishlamayotgan bo'lsa ishga tushiradi
     (ishlayotgan bo'lsa mutex tufayli darrov chiqib ketadi)."""
     import tempfile
@@ -299,24 +316,19 @@ def ishga_tushir(target, rejim=None):
                      creationflags=0x00000008 | 0x00000200)  # DETACHED_PROCESS | NEW_PROCESS_GROUP
 
 
-def ornat(url, login, parol, target, desktop, rol, nom, sinov=False, log=lambda s: None):
-    """To'liq o'rnatish; qaytaradi: (yorliq yo'li, ogohlantirishlar)."""
-    log('Saytga ulanmoqda…')
-    malumot = ulash(url, login, parol)
-    paket = manba() / 'paket.zip'
-    if not paket.exists():
-        raise Xato('O‘rnatuvchi ichida paket topilmadi (paket.zip).')
-    ornat_fayllar(paket, target, malumot, rol, log)
+def _ulanish(paket, target, desktop, malumot, rol, sinov, log, printer=None):
+    """Fayllar, yorliq, avtoyuklash, nazorat va ishga tushirish — bitta rol uchun."""
+    ornat_fayllar(paket, target, malumot, rol, log, printer)
     ogoh = []
     log('Desktopda yorliq yaratilmoqda…')
-    lnk = yorliq(desktop, nom, target)
-    qoshimcha = ' sinov' if sinov else ''
+    lnk = yorliq(desktop, VARIANTLAR[rol]['nom'], target, rol)
+    qoshimcha = 'sinov' if sinov else ''
     try:
-        avtoyuklash(target, RUN_NOMI + qoshimcha.replace(' ', ''))
+        avtoyuklash(target, RUN_NOMLARI[rol] + qoshimcha)
     except OSError as exc:
         ogoh.append(f'Avtomatik ishga tushish yozilmadi: {exc}')
     try:
-        nazorat(target, VAZIFA_NOMI + qoshimcha.replace(' ', ''))
+        nazorat(target, VAZIFALAR[rol] + qoshimcha)
     except (Xato, OSError) as exc:
         ogoh.append(str(exc))
     log('Yordamchi ishga tushirilmoqda…')
@@ -324,25 +336,57 @@ def ornat(url, login, parol, target, desktop, rol, nom, sinov=False, log=lambda 
     return lnk, ogoh
 
 
-def ochir(target, desktop, sinov=False):
-    """Yordamchini to'xtatadi, avtoyuklash, nazorat va yorliqlarni olib tashlaydi (fayllar qoladi)."""
+def eski_serverni_kochir(asos, desktop, paket, sinov=False, log=lambda s: None):
+    """v3.14 gacha server ham BizaroPOS-Kassa papkasiga o'rnatilardi. Shunday bo'lsa, u o'z kaliti va
+    printeri bilan Xozmag-Server papkasiga ko'chiriladi — kassa papkasi kassa uchun bo'shaydi."""
+    kassa_papka = rol_papkasi(asos, 'kassa')
+    eski = _sozlama(kassa_papka)
+    if eski.get('rol') != 'server':
+        return False
+    log('Eski server o‘rnatishi alohida papkaga ko‘chirilmoqda…')
+    ochir(asos, desktop, 'kassa', sinov)
+    (kassa_papka / 'kassa.json').unlink(missing_ok=True)
+    server_papka = rol_papkasi(asos, 'server')
+    if not (server_papka / 'kassa.json').exists() and all(
+            isinstance(eski.get(k), str) for k in ('url', 'token', 'kassir')):
+        _ulanish(paket, server_papka, desktop, eski, 'server', sinov, log,
+                 eski.get('printer') if isinstance(eski.get('printer'), str) else '')
+    return True
+
+
+def ornat(url, login, parol, asos, desktop, rol, sinov=False, log=lambda s: None):
+    """Bitta rolni to'liq o'rnatish (ikkinchi rolga tegmaydi); qaytaradi: (yorliq yo'li, ogohlantirishlar)."""
+    log('Saytga ulanmoqda…')
+    malumot = ulash(url, login, parol)
+    paket = manba() / 'paket.zip'
+    if not paket.exists():
+        raise Xato('O‘rnatuvchi ichida paket topilmadi (paket.zip).')
+    eski_serverni_kochir(asos, desktop, paket, sinov, log)
+    return _ulanish(paket, rol_papkasi(asos, rol), desktop, malumot, rol, sinov, log)
+
+
+def ochir(asos, desktop, rol=None, sinov=False):
+    """Rolni (rol=None — ikkalasini) o'chiradi: yordamchini to'xtatadi, avtoyuklash, nazorat
+    va yorliqlarni olib tashlaydi (fayllar qoladi)."""
     import winreg
     qoshimcha = 'sinov' if sinov else ''
-    try:
-        toxtat(target)
-    except Xato:
-        pass
-    subprocess.run(['schtasks', '/Delete', '/TN', VAZIFA_NOMI + qoshimcha, '/F'], capture_output=True,
-                   creationflags=NO_WINDOW)
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KALITI, 0, winreg.KEY_SET_VALUE) as key:
-            winreg.DeleteValue(key, RUN_NOMI + qoshimcha)
-    except OSError:
-        pass
-    for nom in YORLIQLAR:
-        (desktop / nom).unlink(missing_ok=True)
-    if target.exists():
-        (target / 'yopilgan').write_text('1', encoding='ascii')
+    for r in ([rol] if rol else list(PAPKALAR)):
+        target = rol_papkasi(asos, r)
+        try:
+            toxtat(target)
+        except Xato:
+            pass
+        subprocess.run(['schtasks', '/Delete', '/TN', VAZIFALAR[r] + qoshimcha, '/F'], capture_output=True,
+                       creationflags=NO_WINDOW)
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KALITI, 0, winreg.KEY_SET_VALUE) as key:
+                winreg.DeleteValue(key, RUN_NOMLARI[r] + qoshimcha)
+        except OSError:
+            pass
+        for nom in YORLIQLAR[r]:
+            (desktop / nom).unlink(missing_ok=True)
+        if target.exists():
+            (target / 'yopilgan').write_text('1', encoding='ascii')
 
 
 # ---------------------------------------------------------------------- oyna
@@ -430,9 +474,8 @@ def oyna(args, rol):
         root.after(150, tekshir)
 
     def ish(l, p):
-        nom = rol['nom']
         try:
-            ornat(args.url, l, p, args.target, args.desktop, rol['rol'], nom, args.sinov,
+            ornat(args.url, l, p, args.target, args.desktop, rol['rol'], args.sinov,
                   log=lambda s: navbat.put(('log', s)))
             navbat.put(('tayyor', 'Successfully'))
         except Xato as exc:
@@ -442,7 +485,7 @@ def oyna(args, rol):
 
     def ochir_ish():
         try:
-            ochir(args.target, args.desktop, args.sinov)
+            ochir(args.target, args.desktop, rol['rol'], args.sinov)
             navbat.put(('tayyor', 'Successfully'))
         except Exception as exc:
             navbat.put(('xato', f'O‘chirib bo‘lmadi: {exc}'[:300]))
@@ -490,7 +533,7 @@ def main(argv=None):
     ap.add_argument('--log', type=Path, default=None)
     args = ap.parse_args(argv)
     rol = rol_malumoti(args.rol)
-    args.target = args.target or standart_papka()
+    args.target = args.target or asosiy_papka()
     args.desktop = args.desktop or desktop_papka()
 
     def log(matn):
@@ -499,14 +542,14 @@ def main(argv=None):
                 f.write(time.strftime('%H:%M:%S ') + matn + '\n')
 
     if args.ochirish:
-        ochir(args.target, args.desktop, args.sinov)
+        ochir(args.target, args.desktop, args.rol or None, args.sinov)
         log('O‘chirildi.')
         return 0
     if args.jim:
         rol = rol or VARIANTLAR['kassa']
         try:
             lnk, ogoh = ornat(args.url, args.login or rol['login'], os.environ.get('XOZMAG_PAROL', ''),
-                              args.target, args.desktop, rol['rol'], rol['nom'], args.sinov, log)
+                              args.target, args.desktop, rol['rol'], args.sinov, log)
             log(f'TAYYOR {lnk}' + ('; ' + '; '.join(ogoh) if ogoh else ''))
             return 0
         except Exception as exc:

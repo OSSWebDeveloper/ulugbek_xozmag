@@ -129,7 +129,7 @@ def run_tray(root, config, stop, state):
 
     version=(root/'versiya.txt').read_text(encoding='utf-8').strip()
     nom='Xozmag Server' if config.get('rol')=='server' else 'Xozmag Kassa'
-    icon=LeftMenuIcon('BizaroPOSKassa',Image.open(root/'bizaropos.ico'),
+    icon=LeftMenuIcon('XozmagServer' if config.get('rol')=='server' else 'BizaroPOSKassa',Image.open(root/'bizaropos.ico'),
         (nom+' — '+config.get('kassir',''))[:120],pystray.Menu(
         pystray.MenuItem('Kassani ochish',lambda icon,item:webbrowser.open(config['url'])),
         pystray.MenuItem('Chek printerini tanlash',pystray.Menu(printer_items)),

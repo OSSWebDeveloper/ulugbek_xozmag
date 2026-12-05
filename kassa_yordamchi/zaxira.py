@@ -16,6 +16,7 @@ agent.main() dan chaqiriladi:
   xabar state['zaxira_xabar'].
 """
 import ctypes
+from contextlib import contextmanager
 from datetime import date, datetime, time as dtime, timedelta
 import gzip
 import hashlib
@@ -239,11 +240,41 @@ def _holat_korinishi(holat):
     return {'oxirgi': holat.get('vaqt') or None, 'fayl': holat.get('fayl', ''), 'xato': ''}
 
 
+@contextmanager
+def kompyuter_qulfi(kutish_ms=15 * 60 * 1000):
+    """Shu kompyuterdagi boshqa Xozmag yordamchisi zaxira yuklayotgan bo'lsa, tugashini kutadi."""
+    try:
+        k = ctypes.windll.kernel32
+    except AttributeError:  # Windows emas (testlar)
+        yield
+        return
+    k.CreateMutexW.restype = ctypes.c_void_p
+    k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    k.ReleaseMutex.argtypes = [ctypes.c_void_p]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.CreateMutexW(None, False, 'Local\\XozmagZaxira')
+    natija = k.WaitForSingleObject(h, kutish_ms) if h else None
+    try:
+        yield
+    finally:
+        if natija in (0, 0x80):  # WAIT_OBJECT_0, WAIT_ABANDONED
+            k.ReleaseMutex(h)
+        if h:
+            k.CloseHandle(h)
+
+
 def urinish(root, config, state, hozir, papka=None):
     """Bitta zaxira urinishi. Muvaffaqiyatda yangi holat (dict); xatoda state ga yozib None."""
     try:
         papka = Path(papka) if papka else backup_papka()
-        yol = yukla(config, papka, hozir.date())
+        # Bir kompyuterda kassa va server yordamchisi birga bo'lsa, bugungi nusxani faqat bittasi yuklaydi.
+        with kompyuter_qulfi():
+            tayyor = papka / fayl_nomi(hozir.date())
+            if tayyor.is_file() and tayyor.stat().st_size > 0:
+                yol = tayyor
+                logging.info('Bugungi zaxira shu kompyuterda allaqachon bor: %s', yol)
+            else:
+                yol = yukla(config, papka, hozir.date())
     except Exception as e:
         matn = str(e) if isinstance(e, ZaxiraXato) else 'Kutilmagan xato (kassa.log ga qarang).'
         logging.warning('Baza zaxirasi olinmadi: %s', matn, exc_info=not isinstance(e, ZaxiraXato))
