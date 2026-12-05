@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.14.0 — 2026-12-05
+
+20:00 zaxira bilan birga PA sayti avtomatik 1 oyga uzaytiriladi
+
 ## 3.13.0 — 2026-12-05
 
 Sotuv va qarz savatida miqdordan chapda −, o'ngda + tugmasi
