@@ -1,0 +1,11 @@
+{% load l10n %}<form method="post" action="{{ amal }}" class="miqdor-qadam-forma" data-bir-marta>
+  {% csrf_token %}
+  <input type="hidden" name="amal" value="{% if oshir %}oshir{% else %}kamaytir{% endif %}">
+  <input type="hidden" name="miqdor" value="1">
+  <input type="hidden" name="eski_miqdor" value="{{ qator.miqdor|unlocalize }}">
+  {% if oshir %}
+    <button type="submit" class="tugma tinch kichik miqdor-qadam" aria-label="{{ qator.mahsulot_nomi }} — miqdorini 1 ga oshirish" title="1 ga oshirish">+</button>
+  {% else %}
+    <button type="submit" class="tugma tinch kichik miqdor-qadam" aria-label="{{ qator.mahsulot_nomi }} — miqdorini 1 ga kamaytirish" title="1 ga kamaytirish"{% if qator.miqdor <= 1 %} disabled{% endif %}>&minus;</button>
+  {% endif %}
+</form>

@@ -54,7 +54,9 @@
                   <td class="son">
                     {% url 'sotuv:qator_miqdor' qator.pk as miqdor_amali %}
                     {% include 'kassa_miqdor_tugma.html' with amal=miqdor_amali %}
+                    {% include 'kassa_miqdor_qadam.html' with amal=miqdor_amali %}
                     {{ qator.miqdor|tekis }} <span class="sust">{{ qator.birlik }}</span>
+                    {% include 'kassa_miqdor_qadam.html' with amal=miqdor_amali oshir=True %}
                   </td>
                   <td>
                     <form method="post" action="{% url 'sotuv:qator_ochirish' qator.pk %}" data-bir-marta>

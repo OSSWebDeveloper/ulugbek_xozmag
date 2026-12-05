@@ -101,3 +101,38 @@ class QatorMiqdorTests(KirganTest):
         self.assertContains(response, 'name="amal" value="kopaytirish"')
         self.assertContains(response, 'Miqdorni ko‘paytirish')
         self.assertNotContains(response, 'Miqdorni almashtirish')
+
+    def test_plus_minus_step_buttons(self):
+        from unittest.mock import patch
+        with patch('sotuv.views.oxirgi_kurs', return_value=None):
+            response = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
+        self.assertContains(response, 'name="amal" value="oshir"')
+        self.assertContains(response, 'name="amal" value="kamaytir"')
+        self.assertContains(response, 'title="1 ga kamaytirish" disabled')
+        self.client.post(self.url, {'amal': 'oshir', 'miqdor': '1', 'eski_miqdor': '1'})
+        self.client.post(self.url, {'amal': 'oshir', 'miqdor': '1', 'eski_miqdor': '2'})
+        self.row.refresh_from_db(); self.m.refresh_from_db()
+        self.assertEqual(self.row.miqdor, 3)
+        self.assertEqual(self.m.qoldiq, 100)
+        with patch('sotuv.views.oxirgi_kurs', return_value=None):
+            response = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
+        self.assertNotContains(response, 'title="1 ga kamaytirish" disabled')
+        self.client.post(self.url, {'amal': 'kamaytir', 'miqdor': '1', 'eski_miqdor': '3'})
+        self.row.refresh_from_db()
+        self.assertEqual(self.row.miqdor, 2)
+        # eskirgan so'rov yoki nolga tushirish o'zgartirmaydi
+        self.client.post(self.url, {'amal': 'kamaytir', 'miqdor': '1', 'eski_miqdor': '3'})
+        self.client.post(self.url, {'amal': 'kamaytir', 'miqdor': '2', 'eski_miqdor': '2'})
+        self.row.refresh_from_db()
+        self.assertEqual(self.row.miqdor, 2)
+
+    def test_debt_plus_minus(self):
+        person = Qarzdor.objects.create(ism='Sinov2', hudud=Hudud.objects.create(nom='Sinov2'))
+        debt = Qarz.objects.create(qarzdor=person)
+        row = hujjatga_qosh(debt.qatorlar, self.m, Decimal('2'), 'Sinov')
+        url = reverse('qarz:qator_miqdor', args=[row.pk])
+        response = self.client.get(reverse('qarz:qarz_tahrir', args=[debt.pk]))
+        self.assertContains(response, 'name="amal" value="oshir"')
+        self.client.post(url, {'amal': 'kamaytir', 'miqdor': '1', 'eski_miqdor': '2'})
+        row.refresh_from_db()
+        self.assertEqual(row.miqdor, 1)

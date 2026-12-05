@@ -9,7 +9,8 @@ from .xizmat import OmborXatosi, qator_miqdorini_qoy
 
 
 class MiqdorForm(forms.Form):
-    amal = forms.ChoiceField(choices=[('almashtirish', 'Almashtirish'), ('kopaytirish', 'Ko‘paytirish')], required=False)
+    amal = forms.ChoiceField(choices=[('almashtirish', 'Almashtirish'), ('kopaytirish', 'Ko‘paytirish'),
+                                               ('oshir', 'Oshirish'), ('kamaytir', 'Kamaytirish')], required=False)
     miqdor = VergulliDecimal(max_digits=12, decimal_places=3, min_value=Decimal('.001'))
     eski_miqdor = VergulliDecimal(max_digits=12, decimal_places=3, min_value=Decimal('.001'))
 
@@ -19,6 +20,10 @@ class MiqdorForm(forms.Form):
             yangi = data['miqdor']
             if data.get('amal') == 'kopaytirish':
                 yangi *= data['eski_miqdor']
+            elif data.get('amal') == 'oshir':
+                yangi = data['eski_miqdor'] + yangi
+            elif data.get('amal') == 'kamaytir':
+                yangi = data['eski_miqdor'] - yangi
             if yangi < Decimal('.001') or yangi > Decimal('999999999.999') or yangi != yangi.quantize(Decimal('.001')):
                 raise forms.ValidationError('Natija musbat bo‘lsin va ko‘pi bilan 3 kasr xonasi bo‘lsin.')
             data['yangi_miqdor'] = yangi

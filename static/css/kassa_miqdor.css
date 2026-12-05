@@ -1,4 +1,7 @@
 .miqdor-yulduz { margin-right: 12px; min-width: 42px; font-size: 26px; vertical-align: middle; }
+.miqdor-qadam-forma { display: inline-block; margin: 0 8px; vertical-align: middle; }
+.miqdor-qadam { min-width: 42px; font-size: 26px; font-weight: 700; line-height: 1; }
+.miqdor-qadam:disabled { opacity: .35; cursor: not-allowed; }
 #miqdor-dialog { position: fixed; inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; width: min(92vw, 560px); max-height: 92vh; overflow-y: auto; box-sizing: border-box; padding: 26px; border: 1px solid var(--chegara); border-radius: var(--radius); background: var(--panel); color: var(--matn-rang); box-shadow: var(--soya-2); }
 .miqdor-amallar { border: 0; padding: 0; margin: 12px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .miqdor-amallar legend { font-size: 13px; margin-bottom: 6px; color: var(--matn-2); }
