@@ -49,7 +49,7 @@ class HisobotTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'href="%s"' % url)
         # Tarmoq sozlamalari faqat server kompyuterida qoladi.
-        self.assertNotContains(r, 'href="%s"' % reverse("kassalar"))
+        self.assertNotContains(r, 'href="/kassalar/"')
 
     def test_report_requires_login(self):
         self.client.logout()

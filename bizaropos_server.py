@@ -231,8 +231,7 @@ class Supervisor:
         webbrowser.open(URL)
         def ready(icon):
             icon.visible = True
-            from config.tarmoq import doimiy_manzil
-            self.notify('Server ishlayapti. Doimiy manzil: ' + doimiy_manzil(PORT))
+            self.notify('Server ishlayapti.')
             threading.Thread(target=self.periodic, daemon=True).start()
         try:
             self.icon.run(setup=ready)

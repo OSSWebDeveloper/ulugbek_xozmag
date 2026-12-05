@@ -156,14 +156,12 @@ def main() -> int:
         xato_oyna("Dastur allaqachon ochiq. Ekranning pastidagi oynani qarang.")
         return 0
     try:
-        from config.tarmoq import manzillar
-
         bazani_tayyorla()
         port = bosh_port()
         manzil = f"http://127.0.0.1:{port}/"
         threading.Thread(target=serverni_boshla, args=(port,), daemon=True).start()
         webbrowser.open(manzil)
-        oyna(manzil, manzillar(port))
+        oyna(manzil, [])
     except Exception:
         xato_oyna("Dastur ochilmadi:\n\n" + traceback.format_exc(limit=4))
         return 1

@@ -43,7 +43,6 @@
       <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/></svg> Qurilmalar
     </a>
 
-    {% if server_kompyuteri %}<a class="menyu-tugma" href="{% url 'kassalar' %}" title="Kassalar va IP sozlamalari"><svg class="ikon"><use href="#i-savdo"></use></svg> Kassalar</a>{% endif %}
     <a class="menyu-tugma {% if bolim == 'akkaunt_sozlamalar' %}faol{% endif %}" href="{% url 'akkaunt_sozlamalar' %}"><svg class="ikon"><use href="#i-odamlar"></use></svg> Login / Parol</a>
     <div class="menyu-pastki">
       <button type="button" class="richag" id="mavzu-richag" role="switch" aria-pressed="true"

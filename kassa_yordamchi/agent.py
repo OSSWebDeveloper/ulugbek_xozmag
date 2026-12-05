@@ -130,7 +130,7 @@ def run_loop(config, stop, state):
                 state['uzildi'] = None  # Server javob berdi: manzil to'g'ri, xato boshqa.
                 raise
             except OSError:
-                # Server javob bermayapti: tray biroz kutib yangi IP manzilni so'raydi.
+                # Server javob bermayapti: trayda «aloqa yo'q» ko'rinadi.
                 if not state.get('uzildi'):
                     state['uzildi'] = time.monotonic()
                 raise
