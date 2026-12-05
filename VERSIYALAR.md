@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.18.2 — 2026-12-05
+
+Yorliq izohi olib tashlandi
+
 ## 3.18.1 — 2026-12-05
 
 Savatda tovar narxi va qator summasi
