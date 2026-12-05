@@ -51,13 +51,21 @@ def manba():
     return Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 
 
-def rol_malumoti():
+VARIANTLAR = {
+    'kassa': {'rol': 'kassa', 'nom': 'Xozmag Kassa', 'login': 'kassa', 'tavsif': 'Kassa kompyuteri'},
+    'server': {'rol': 'server', 'nom': 'Xozmag Server', 'login': 'server', 'tavsif': 'Asosiy (server) kompyuter'},
+}
+
+
+def rol_malumoti(tanlov=''):
+    """Variant: --rol berilsa o'sha; exe ichida rol.json bo'lsa o'sha (eski ikki exe);
+    aks holda None — oynada Kassa / Server tanlanadi (bitta exe)."""
+    if tanlov:
+        return VARIANTLAR[tanlov]
     try:
         return json.loads((manba() / 'rol.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
-        server = 'server' in Path(sys.argv[0]).name.lower()
-        return {'rol': 'server' if server else 'kassa', 'nom': 'Xozmag Server' if server else 'Xozmag Kassa',
-                'login': 'server' if server else 'kassa'}
+        return None
 
 
 def versiya():
@@ -345,9 +353,11 @@ def oyna(args, rol):
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
+    tanlash = rol is None          # bitta exe: Kassa yoki Server shu oynada tanlanadi
+    rol = dict(rol or VARIANTLAR['kassa'])
     nom = rol['nom']
     root = tk.Tk()
-    root.title(f'{nom} — o‘rnatuvchi')
+    root.title('Xozmag — o‘rnatuvchi' if tanlash else f'{nom} — o‘rnatuvchi')
     root.resizable(False, False)
     try:
         root.iconbitmap(str(manba() / 'bizaropos.ico'))
@@ -356,22 +366,39 @@ def oyna(args, rol):
     f = ttk.Frame(root, padding=18)
     f.grid(sticky='nsew')
     f.columnconfigure(1, weight=1)
-    ttk.Label(f, text=nom, font=('Segoe UI', 14, 'bold')).grid(row=0, column=0, columnspan=2, sticky='w')
+    sarlavha = ttk.Label(f, text='Xozmag' if tanlash else nom, font=('Segoe UI', 14, 'bold'))
+    sarlavha.grid(row=0, column=0, columnspan=2, sticky='w')
     v = versiya()
     ttk.Label(f, text=f'Sayt: {urllib.parse.urlsplit(args.url).netloc}' + (f'   ·   v{v}' if v else ''),
               foreground='#555').grid(row=1, column=0, columnspan=2, sticky='w', pady=(0, 12))
-    ttk.Label(f, text='Login:').grid(row=2, column=0, sticky='w', pady=3)
     login = tk.StringVar(value=args.login or rol['login'])
+    tanlangan = tk.StringVar(value=rol['rol'])
+    qator = 2
+    if tanlash:
+        ttk.Label(f, text='Bu kompyuter:').grid(row=qator, column=0, sticky='nw', pady=3)
+        q = ttk.Frame(f)
+        q.grid(row=qator, column=1, sticky='w', pady=3)
+
+        def almashdi():
+            eski = rol['login']
+            rol.update(VARIANTLAR[tanlangan.get()])
+            if not login.get().strip() or login.get().strip() == eski:
+                login.set(rol['login'])
+        for kalit in ('kassa', 'server'):
+            ttk.Radiobutton(q, text=VARIANTLAR[kalit]['tavsif'], value=kalit, variable=tanlangan,
+                            command=almashdi).pack(anchor='w')
+        qator += 1
+    ttk.Label(f, text='Login:').grid(row=qator, column=0, sticky='w', pady=3)
     e_login = ttk.Entry(f, textvariable=login, width=30)
-    e_login.grid(row=2, column=1, pady=3, sticky='ew')
-    ttk.Label(f, text='Parol:').grid(row=3, column=0, sticky='w', pady=3)
+    e_login.grid(row=qator, column=1, pady=3, sticky='ew')
+    ttk.Label(f, text='Parol:').grid(row=qator + 1, column=0, sticky='w', pady=3)
     parol = tk.StringVar()
     e_parol = ttk.Entry(f, textvariable=parol, show='•', width=30)
-    e_parol.grid(row=3, column=1, pady=3, sticky='ew')
+    e_parol.grid(row=qator + 1, column=1, pady=3, sticky='ew')
     holat = ttk.Label(f, text='Saytdagi shu kompyuter akkaunti bilan kiring.', wraplength=330, justify='left')
-    holat.grid(row=4, column=0, columnspan=2, sticky='w', pady=(10, 10))
+    holat.grid(row=qator + 2, column=0, columnspan=2, sticky='w', pady=(10, 10))
     tugma = ttk.Button(f, text='O‘rnatish')
-    tugma.grid(row=5, column=0, columnspan=2, sticky='e')
+    tugma.grid(row=qator + 3, column=0, columnspan=2, sticky='e')
     navbat = queue.Queue()
 
     def yoz(matn, rang=''):
@@ -396,6 +423,7 @@ def oyna(args, rol):
         root.after(150, tekshir)
 
     def ish(l, p):
+        nom = rol['nom']
         try:
             lnk, ogoh = ornat(args.url, l, p, args.target, args.desktop, rol['rol'], nom, args.sinov,
                               log=lambda s: navbat.put(('log', s)))
@@ -429,8 +457,9 @@ def oyna(args, rol):
 
 
 def main(argv=None):
-    rol = rol_malumoti()
-    ap = argparse.ArgumentParser(description=rol['nom'] + ' o‘rnatuvchisi')
+    ap = argparse.ArgumentParser(description='Xozmag o‘rnatuvchisi (Kassa yoki Server)')
+    ap.add_argument('--rol', choices=sorted(VARIANTLAR), default='',
+                    help='kassa yoki server; berilmasa oynada tanlanadi (--jim da: kassa)')
     ap.add_argument('--url', default=SAYT)
     ap.add_argument('--target', type=Path, default=None)
     ap.add_argument('--desktop', type=Path, default=None)
@@ -440,6 +469,7 @@ def main(argv=None):
     ap.add_argument('--ochirish', action='store_true')
     ap.add_argument('--log', type=Path, default=None)
     args = ap.parse_args(argv)
+    rol = rol_malumoti(args.rol)
     args.target = args.target or standart_papka()
     args.desktop = args.desktop or desktop_papka()
 
@@ -453,6 +483,7 @@ def main(argv=None):
         log('O‘chirildi.')
         return 0
     if args.jim:
+        rol = rol or VARIANTLAR['kassa']
         try:
             lnk, ogoh = ornat(args.url, args.login or rol['login'], os.environ.get('XOZMAG_PAROL', ''),
                               args.target, args.desktop, rol['rol'], rol['nom'], args.sinov, log)
