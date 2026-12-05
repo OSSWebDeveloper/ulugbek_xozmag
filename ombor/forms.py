@@ -266,8 +266,10 @@ class ExcelYuklashForm(forms.Form):
     izoh = forms.CharField(label="Izoh", required=False, max_length=200,
                            widget=forms.TextInput(attrs={"class": "kirish", "autocomplete": "off",
                                                          "placeholder": "Masalan: oktabr sanog'i"}))
+    # Standart: fayl omborni ALMASHTIRADI — faylda yo'q tovarlar yashiriladi (o'chmaydi: tarix va
+    # «Bekor qilish» saqlanadi). Faqat ayrim ustunli fayl (masalan Kod + Qoldiq) boshqalarga tegmaydi.
     yoqlarini_yashir = forms.BooleanField(
-        label="Faylda yo'q tovarlarni yashirish", required=False,
+        label="Oldingi omborni almashtirish", required=False, initial=True,
         widget=forms.CheckboxInput(attrs={"class": "richag-kirish"}))
 
     def clean_fayl(self):

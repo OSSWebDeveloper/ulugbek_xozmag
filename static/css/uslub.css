@@ -292,10 +292,10 @@ body {
 .richag-matn { display: flex; flex-direction: column; gap: 3px; }
 .richag-matn b { font-weight: 650; color: var(--matn-rang); }
 .richag-matn small { font-size: 12px; font-weight: 400; color: var(--matn-3); line-height: 1.35; }
-.richag.yoniq { border-color: var(--urgu-chek); background: var(--urgu-fon); }
-.richag.yoniq .yo-l { background: var(--urgu); }
-.richag.yoniq .dasta { left: 23px; }
-.richag.yoniq .richag-matn b { color: var(--urgu-matn); }
+.richag.yoniq, .richag:has(.richag-kirish:checked) { border-color: var(--urgu-chek); background: var(--urgu-fon); }
+.richag.yoniq .yo-l, .richag:has(.richag-kirish:checked) .yo-l { background: var(--urgu); }
+.richag.yoniq .dasta, .richag:has(.richag-kirish:checked) .dasta { left: 23px; }
+.richag.yoniq .richag-matn b, .richag:has(.richag-kirish:checked) .richag-matn b { color: var(--urgu-matn); }
 .richag.keng:has(.richag-kirish:focus-visible) { outline: 2px solid var(--urgu); outline-offset: 2px; }
 
 /* `.qator { display: flex }` brauzerning [hidden] qoidasini bosib ketadi */

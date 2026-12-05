@@ -484,9 +484,13 @@ def tahlil_qil(yangilanish, xom_qatorlar):
 
 
 def fayldan_qoralama(fayl, yoqlarini_yashir=False, izoh=""):
-    _ustunlar, xom = fayldan_oqi(fayl)
+    ustunlar, xom = fayldan_oqi(fayl)
     if not xom:
         raise ExcelXatosi("Faylda birorta ham tovar qatori yo'q.")
+    # Almashtirish faqat to'liq ombor fayli bilan: «Tovar nomi» va «Qoldiq» ustuni bo'lmagan
+    # fayl (Kod + Qoldiq, xarid narxlari ...) faqat o'z qatorlarini yangilaydi.
+    if not {"nom", "qoldiq"} <= set(ustunlar):
+        yoqlarini_yashir = False
     with transaction.atomic():
         y = OmborYangilanish.objects.create(
             fayl_nomi=(getattr(fayl, "name", "") or "")[:255],

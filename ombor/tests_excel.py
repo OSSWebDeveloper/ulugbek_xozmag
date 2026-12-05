@@ -158,6 +158,27 @@ class ExcelTest(KirganTest):
         y.refresh_from_db()
         self.assertEqual(y.holat, OmborYangilanish.BEKOR)
 
+    def test_yuklash_sahifasi_standart_almashtiradi(self):
+        excel.qollash(self.yukla([SHABLON, ["0001", "A", "dona", 5, 10, "UZS"],
+                                  ["0002", "B", "dona", 1, 3, "UZS"]]))
+        sahifa = self.client.get(reverse("ombor:excel_yuklash"))
+        self.assertContains(sahifa, "Oldingi omborni almashtirish")
+        self.assertContains(sahifa, 'id="id_yoqlarini_yashir" checked')
+        javob = self.client.post(reverse("ombor:excel_yuklash"), {
+            "fayl": xlsx([SHABLON, ["0001", "A", "dona", 7, 10, "UZS"]]), "yoqlarini_yashir": "on"})
+        y = OmborYangilanish.objects.latest("pk")
+        self.assertRedirects(javob, reverse("ombor:yangilanish", args=[y.pk]))
+        self.assertEqual((y.sanoq()["ozgardi"], y.sanoq()["yashirildi"]), (1, 1))
+        excel.qollash(y)
+        self.assertEqual((self.m("0001").qoldiq, self.m("0001").faol, self.m("0002").faol), (7, True, False))
+
+    def test_qisman_fayl_boshqalarni_yashirmaydi(self):
+        excel.qollash(self.yukla([SHABLON, ["0001", "A", "dona", 5, 10, "UZS"],
+                                  ["0002", "B", "dona", 1, 3, "UZS"]]))
+        y = self.yukla([["Kod", "Qoldiq"], ["0001", 9]], yoqlarini_yashir=True)
+        self.assertFalse(y.yoqlarini_yashir)
+        self.assertEqual(y.sanoq()["yashirildi"], 0)
+
     def test_keyin_ozgargan_bolsa_bekor_qilinmaydi(self):
         y1 = self.yukla([SHABLON, ["0001", "A", "dona", 5, 10, "USD"]])
         excel.qollash(y1)
