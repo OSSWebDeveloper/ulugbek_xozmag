@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.11.0 — 2026-12-05
+
+IP qismi butunlay olib tashlandi: Kassalar (IP) sahifasi, kassa IP skripti va kassa yordamchisidagi IP so'rovi
+
 ## 3.10.0 — 2026-12-05
 
 Hostga (PythonAnywhere) joylash rejimi; ombor Excel'i barcha maydonlari bilan (shtrix, tarozi kodi, olish birligi, ko'rinadi)
