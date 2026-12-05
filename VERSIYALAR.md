@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.17.0 — 2026-12-05
+
+Ombor Excel yuklash oldingisini almashtiradi
+
 ## 3.16.1 — 2026-12-05
 
 − va + tugmalari tezlashdi (sahifa qayta yuklanmaydi)
