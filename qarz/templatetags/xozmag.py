@@ -35,6 +35,31 @@ def narxi(mahsulot):
     return f"{pul(mahsulot.narx)} so'm"
 
 
+def _qator_pul(summa, valyuta):
+    if valyuta == "dollar":
+        return f"{tekis(summa)} $"
+    return f"{pul(summa)} so'm"
+
+
+@register.filter
+def qator_narxi(qator):
+    """Savat qatoridagi bitta tovar narxi (qatorga yozilgan narx, o'z valyutasida)."""
+    if qator.narx is None:
+        return ""
+    return _qator_pul(qator.narx, qator.valyuta)
+
+
+@register.filter
+def qator_summasi(qator):
+    """Narx × miqdor; dollar 2 xonagacha yaxlitlanadi (ombor/hisob.py dagidek)."""
+    if qator.narx is None:
+        return ""
+    summa = qator.narx * qator.miqdor
+    if qator.valyuta == "dollar":
+        summa = summa.quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
+    return _qator_pul(summa, qator.valyuta)
+
+
 @register.filter
 def tekis(qiymat):
     """Miqdorni o'qishga qulay qiladi: 120.000 -> '120', 5000 -> '5 000', 2.500 -> '2,5'.

@@ -31,11 +31,12 @@ class MiqdorForm(forms.Form):
 
 def _json_javob(hujjat, qator, xato=None, status=200):
     """− / + tugmasi uchun (js/kassa_qadam.js): sahifa qayta yuklanmaydi — faqat qator miqdori va «Jami»."""
-    from qarz.templatetags.xozmag import tekis
+    from qarz.templatetags.xozmag import qator_summasi, tekis
     from .hisob import hisobla
     qator.refresh_from_db(fields=['miqdor'])
     h = hisobla(list(hujjat.qatorlar.all()))
     data = {'ok': xato is None, 'miqdor': f'{qator.miqdor.normalize():f}', 'matn': tekis(qator.miqdor),
+            'summa': qator_summasi(qator) or '—',
             'jami': {'toliq': h['toliq'], 'som': tekis(h['som']), 'dollar': tekis(h['dollar'])}}
     if xato:
         data['xato'] = xato

@@ -137,3 +137,29 @@ class QatorMiqdorTests(KirganTest):
             response = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
         self.assertContains(response, 'kassa_qadam.js')
         self.assertContains(response, '<span class="miqdor-son">1</span>')
+
+    def test_row_price_and_sum_columns(self):
+        from unittest.mock import patch
+        from ombor.models import Mahsulot as M
+        d = M.objects.create(nom='Perforator', birlik='dona', qoldiq=10, narx=Decimal('12.5'), valyuta='dollar')
+        hujjatga_qosh(self.sale.qatorlar, d, Decimal('3'), 'Sinov')
+        self.row.narx = Decimal('45000'); self.row.valyuta = 'som'; self.row.miqdor = Decimal('2.5'); self.row.save()
+        with patch('sotuv.views.oxirgi_kurs', return_value=None):
+            r = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
+        self.assertContains(r, '<th class="son">Narxi</th>')
+        self.assertContains(r, '<th class="son">Summa</th>')
+        self.assertContains(r, '45 000 so&#x27;m</td>')
+        self.assertContains(r, '<b>112 500 so&#x27;m</b>')
+        self.assertContains(r, '12,5 $</td>')
+        self.assertContains(r, '<b>37,5 $</b>')
+        self.assertContains(r, 'data-narx="12.5000" data-valyuta="dollar"')
+        j = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '4', 'eski_miqdor': '2.5'},
+                             HTTP_X_REQUESTED_WITH='fetch').json()
+        self.assertEqual(j['summa'], "180 000 so'm")
+
+    def test_row_without_price_shows_dash(self):
+        from unittest.mock import patch
+        with patch('sotuv.views.oxirgi_kurs', return_value=None):
+            r = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
+        self.assertContains(r, '<td class="son qator-narx">—</td>')
+        self.assertContains(r, '<td class="son qator-summa" ><b>—</b></td>')

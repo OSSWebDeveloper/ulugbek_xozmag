@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load xozmag %}
+{% load l10n %}{% load xozmag %}
 {% load statik_versiya %}
 {% block uslub %}<link rel="stylesheet" href="{% statik 'css/kassa_miqdor.css' %}">{% endblock %}
 
@@ -35,7 +35,9 @@
               <tr>
                 <th style="width:1%">#</th>
                 <th>Tovar</th>
+                <th class="son">Narxi</th>
                 <th class="son">Miqdor</th>
+                <th class="son">Summa</th>
                 <th style="width:1%"></th>
               </tr>
             </thead>
@@ -47,12 +49,14 @@
                     <b>{{ qator.mahsulot_nomi }}</b>
                     {% if qator.mahsulot.dollarmi %}<span class="nishon dollar">$</span>{% endif %}
                   </td>
+                  <td class="son qator-narx">{{ qator|qator_narxi|default:"—" }}</td>
                   <td class="son">
                     {% url 'qarz:qator_miqdor' qator.pk as miqdor_amali %}
                     {% include 'kassa_miqdor_qadam.html' with amal=miqdor_amali %}
                     <span class="miqdor-son">{{ qator.miqdor|tekis }}</span> <span class="sust">{{ qator.birlik }}</span>
                     {% include 'kassa_miqdor_qadam.html' with amal=miqdor_amali oshir=True %}
                   </td>
+                  <td class="son qator-summa" {% if qator.narx is not None %}data-narx="{{ qator.narx|unlocalize }}" data-valyuta="{{ qator.valyuta }}"{% endif %}><b>{{ qator|qator_summasi|default:"—" }}</b></td>
                   <td>
                     <form method="post" action="{% url 'qarz:qator_ochirish' qator.pk %}">
                       {% csrf_token %}

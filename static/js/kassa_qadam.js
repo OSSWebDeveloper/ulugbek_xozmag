@@ -10,6 +10,9 @@
   "use strict";
 
   var holatlar = new Map();
+  // Bir nechta qator bir vaqtda saqlansa javoblar aralash kelishi mumkin — eskirgan «Jami» yozilmasin:
+  // ustma-ust so'rovlar bo'lsa, hammasi tugagach «Jami» bir marta qayta so'raladi.
+  var yolda = 0, jamiEskirgan = false;
 
   function son(s) { return Number(String(s).replace(/\s/g, "").replace(",", ".")); }
   function yaxlit(n) { return Math.round(n * 1000) / 1000; }
@@ -50,9 +53,21 @@
     return h;
   }
 
-  function korsat(td, h) {
+  // Qator summasi: narx × miqdor (so'm butunga, dollar 2 xonaga) — server javobi kelguncha ham to'g'ri
+  function summaMatn(el, miqdor) {
+    var narx = son(el.getAttribute("data-narx"));
+    if (el.getAttribute("data-valyuta") === "dollar") return matn(Math.round(narx * miqdor * 100) / 100) + " $";
+    return matn(Math.round(narx * miqdor)) + " so'm";
+  }
+
+  function korsat(td, h, serverSumma) {
     var s = td.querySelector(".miqdor-son");
     if (s) s.textContent = matn(h.maqsad);
+    var tr = td.closest("tr");
+    var summa = tr && tr.querySelector(".qator-summa");
+    if (summa && summa.hasAttribute("data-narx")) {
+      summa.querySelector("b").textContent = serverSumma && h.maqsad === h.server ? serverSumma : summaMatn(summa, h.maqsad);
+    }
     td.querySelectorAll(".miqdor-qadam-forma").forEach(function (f) {
       f.querySelector("[name=eski_miqdor]").value = String(h.maqsad);
       var t = f.querySelector("button");
@@ -85,10 +100,23 @@
     k.forEach(function (fn) { fn(); });
   }
 
-  function yubor(td, h) {
+  function jaminiYangila() {
+    if (!jamiEskirgan || yolda > 0 || !tinchmi()) return;
+    jamiEskirgan = false;
+    var td = holatlar.keys().next().value;
+    if (!td) return;
+    yubor(td, holat(td), true);
+  }
+
+  function yubor(td, h, faqatJami) {
     if (h.band) return;
-    if (h.maqsad === h.server) { tekshirKutganlar(); return; }
+    if (h.maqsad === h.server && !faqatJami) {
+      if (kutganlar.length) tekshirKutganlar(); else jaminiYangila();   // sahifa ketayotgan bo'lsa so'ramaymiz
+      return;
+    }
     h.band = true;
+    yolda += 1;
+    if (yolda > 1) jamiEskirgan = true;
     var maqsad = h.maqsad;
     var fd = new FormData();
     fd.append("csrfmiddlewaretoken", h.csrf);
@@ -106,8 +134,9 @@
           xabar(d.xato || "Miqdor o‘zgarmadi.");
           h.maqsad = h.server;
         }
-        korsat(td, h);
-        jamiYoz(d.jami);
+        korsat(td, h, d.summa);
+        if (yolda > 1 || jamiEskirgan) jamiEskirgan = true;
+        else jamiYoz(d.jami);
       })
       .catch(function () {
         xabar("Aloqa uzildi — sahifa yangilanadi.");
@@ -115,6 +144,7 @@
       })
       .then(function () {
         h.band = false;
+        yolda -= 1;
         yubor(td, h);
       });
   }
