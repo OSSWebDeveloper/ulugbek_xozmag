@@ -1,4 +1,4 @@
-{% load l10n %}<form method="post" action="{{ amal }}" class="miqdor-qadam-forma" data-bir-marta>
+{% load l10n %}<form method="post" action="{{ amal }}" class="miqdor-qadam-forma">
   {% csrf_token %}
   <input type="hidden" name="amal" value="{% if oshir %}oshir{% else %}kamaytir{% endif %}">
   <input type="hidden" name="miqdor" value="1">

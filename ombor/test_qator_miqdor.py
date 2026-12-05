@@ -102,3 +102,38 @@ class QatorMiqdorTests(KirganTest):
         self.client.post(self.url, {'amal': 'kopaytirish', 'miqdor': '4', 'eski_miqdor': '1'})
         self.row.refresh_from_db()
         self.assertEqual(self.row.miqdor, 1)
+
+    def test_fetch_step_returns_json_without_reload(self):
+        from ombor.models import Mahsulot as M
+        M.objects.filter(pk=self.m.pk).update(narx=1500)
+        self.row.narx = Decimal('1500'); self.row.valyuta = 'som'; self.row.save()
+        h = {'HTTP_X_REQUESTED_WITH': 'fetch'}
+        r = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '4', 'eski_miqdor': '1'}, **h)
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertEqual((d['ok'], d['miqdor'], d['matn']), (True, '4', '4'))
+        self.assertEqual(d['jami'], {'toliq': True, 'som': '6 000', 'dollar': '0'})
+        self.row.refresh_from_db(); self.m.refresh_from_db()
+        self.assertEqual(self.row.miqdor, 4)
+        self.assertEqual(self.m.qoldiq, 100)
+        # eskirgan so'rov: 409 va serverdagi haqiqiy miqdor
+        r = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '9', 'eski_miqdor': '1'}, **h)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['miqdor'], '4')
+        self.assertTrue(r.json()['xato'])
+        # noto'g'ri qiymat: 400
+        r = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '0', 'eski_miqdor': '4'}, **h)
+        self.assertEqual(r.status_code, 400)
+        # yopilgan chek: sahifani qayta yuklash so'raladi
+        self.sale.yakunlangan = True; self.sale.save()
+        r = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '5', 'eski_miqdor': '4'}, **h)
+        self.assertTrue(r.json()['qayta_yukla'])
+        self.row.refresh_from_db()
+        self.assertEqual(self.row.miqdor, 4)
+
+    def test_page_loads_step_script(self):
+        from unittest.mock import patch
+        with patch('sotuv.views.oxirgi_kurs', return_value=None):
+            response = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
+        self.assertContains(response, 'kassa_qadam.js')
+        self.assertContains(response, '<span class="miqdor-son">1</span>')
