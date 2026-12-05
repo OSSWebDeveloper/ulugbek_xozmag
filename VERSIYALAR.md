@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.15.0 — 2026-12-05
+
+Kassa va server bir kompyuterda birga o'rnatiladi
+
 ## 3.14.0 — 2026-12-05
 
 20:00 zaxira bilan birga PA sayti avtomatik 1 oyga uzaytiriladi
