@@ -73,10 +73,12 @@ def drive_papka():
 
 def fayl_yasa(sana):
     from ombor.excel import excel_yoz, tovarlar
+    from ombor.excel_qarzdor import eksport_royxati
     NAVBAT.mkdir(parents=True, exist_ok=True)
     fayl = NAVBAT / FAYL_NOMI.format(sana=sana.isoformat())
     vaqtinchalik = fayl.with_suffix('.tmp')
-    vaqtinchalik.write_bytes(excel_yoz(tovarlar()))
+    vaqtinchalik.write_bytes(excel_yoz(tovarlar(yashirilgan=True).iterator(chunk_size=2000),
+                                       eksport_royxati(), sotuvlar=True))
     vaqtinchalik.replace(fayl)
     return fayl
 

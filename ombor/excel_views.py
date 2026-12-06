@@ -43,7 +43,8 @@ def eksport(request):
     f["yashirilgan"] = True
     qism = " (kam qolganlar birinchi)" if f["kam_birinchi"] else ""
     from .excel_qarzdor import eksport_royxati
-    return _xlsx(excel.excel_yoz(excel.tovarlar(**f).iterator(chunk_size=2000), eksport_royxati()),
+    return _xlsx(excel.excel_yoz(excel.tovarlar(**f).iterator(chunk_size=2000), eksport_royxati(),
+                                 sotuvlar=True),
                  f"Ombor {date.today():%d.%m.%Y}{qism}.xlsx")
 
 

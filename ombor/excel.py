@@ -801,8 +801,9 @@ def _harf(i):
     return chr(ord("A") + i)
 
 
-def excel_yoz(mahsulotlar, qarzdorlar=()):
-    """Tovarlardan (yoki bo'sh ro'yxatdan — shablon) .xlsx baytlari; 2-varoq — qarzdorlar."""
+def excel_yoz(mahsulotlar, qarzdorlar=(), sotuvlar=False):
+    """Tovarlardan (yoki bo'sh ro'yxatdan — shablon) .xlsx baytlari; 2-varoq — qarzdorlar,
+    `sotuvlar` bo'lsa 3-varoq — oxirgi 30 kunlik sotuv tarixi (faqat ma'lumot, yuklanmaydi)."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Ombor"
@@ -846,6 +847,9 @@ def excel_yoz(mahsulotlar, qarzdorlar=()):
         dv.add(f"{h}2:{h}{oxiri}")
     from .excel_qarzdor import varaq_yoz
     varaq_yoz(wb, qarzdorlar)
+    if sotuvlar:
+        from .excel_sotuv import varaq_yoz as sotuv_varaq
+        sotuv_varaq(wb)
     _yoriqnoma(wb)
     buf = io.BytesIO()
     wb.save(buf)
@@ -893,6 +897,9 @@ def _yoriqnoma(wb):
                                "Qarzdor familiya + ism + telefon bo'yicha topiladi, bo'lmasa yangisi "
                                "qo'shiladi; qolgan qarz fayldagidek bo'ladi (farq «Boshlang'ich qarz» "
                                "yoki to'lov bo'lib yoziladi). Faylda yo'q qarzdorlarga tegilmaydi."),
+        ("Sotuvlar varag'i", "Oxirgi 30 kunlik sotuv tarixi: har qator — chekdagi bitta tovar. Chekning "
+                             "puli (to'landi / qarzga) chekning birinchi qatorida. Faqat ma'lumot uchun — "
+                             "fayl qayta yuklanganda bu varaq o'qilmaydi."),
     ]:
         ws.append([a, b])
     for row in ws.iter_rows(min_row=2):
