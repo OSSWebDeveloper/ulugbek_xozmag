@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.19.0 — 2026-12-06
+
+Excel zaxirasiga oxirgi 1 oylik sotuv tarixi (3-varoq «Sotuvlar»)
+
 ## 3.18.2 — 2026-12-05
 
 Yorliq izohi olib tashlandi
