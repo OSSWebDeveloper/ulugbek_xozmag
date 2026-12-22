@@ -45,8 +45,12 @@ try {
     if (-not $doc.PrinterSettings.IsValid) { throw 'Printer topilmadi' }
     # Uzilgan printerga yuborilgan yorliq Windows navbatida qolib, keyin chiqib ketmasin.
     $target = $doc.PrinterSettings.PrinterName
-    $state = Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $target } | Select-Object -First 1
-    if ($state -and $state.WorkOffline) { throw 'Printer ulanmagan' }
+    # WMI sekin kompyuterda soniyalab (ba'zan o'nlab soniya) javob beradi: kassa yordamchisining
+    # ochiq jarayonida bu tekshiruvni yordamchi o'zi oxirgi printer skaneridan qiladi.
+    if (-not $global:XozmagXizmat) {
+     $state = Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $target } | Select-Object -First 1
+     if ($state -and $state.WorkOffline) { throw 'Printer ulanmagan' }
+    }
     $doc.DocumentName = 'BizaroPOS yorliq ' + $data.kod
     $doc.PrintController = New-Object Drawing.Printing.StandardPrintController
     $doc.DefaultPageSettings.PaperSize = New-Object Drawing.Printing.PaperSize('BizaroPOS yorliq', [int][Math]::Round($w/25.4*100), [int][Math]::Round($h/25.4*100))
@@ -60,5 +64,9 @@ try {
     })
     try { $doc.Print() } finally { $doc.Dispose() }
   }
-} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+} catch {
+ [Console]::Error.WriteLine($_.Exception.Message)
+ # Kassa yordamchisining ochiq PowerShell jarayonida (ps_xizmat.py) exit uni yopib qo'yardi
+ if ($global:XozmagXizmat) { throw } else { exit 1 }
+}
 finally { $nameFont.Dispose(); $priceFont.Dispose(); $codeFont.Dispose(); $small.Dispose(); $center.Dispose() }

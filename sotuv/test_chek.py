@@ -46,7 +46,10 @@ class SavdoChekTests(KirganTest):
     @patch('sotuv.chek.chop_et')
     def test_finalize_prints_once_even_on_repeated_post(self, printer):
         response = self.finish()
-        self.assertRedirects(response, reverse('sotuv:boshlash'), fetch_redirect_response=False)
+        # Yakunlangach to'g'ri yangi ochiq chekka (oraliq /sotuv/yangi/ so'rovisiz)
+        yangi = Sotuv.objects.exclude(pk=self.s.pk).get(yakunlangan=False)
+        self.assertNotEqual(yangi.pk, self.s.pk)
+        self.assertRedirects(response, reverse('sotuv:tahrir', args=[yangi.pk]), fetch_redirect_response=False)
         self.finish()
         printer.assert_called_once()
         self.s.refresh_from_db()

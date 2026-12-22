@@ -104,8 +104,12 @@ try {
   # Uzilgan printerga yuborilsa Windows chekni navbatda saqlab, printer
   # ulanganda chiqarib yuboradi. Shuning uchun avval ulanganini tekshiramiz.
   $target = $doc.PrinterSettings.PrinterName
-  $state = Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $target } | Select-Object -First 1
-  if ($state -and $state.WorkOffline) { throw 'Printer ulanmagan' }
+  # WMI sekin kompyuterda soniyalab (ba'zan o'nlab soniya) javob beradi: kassa yordamchisining
+  # ochiq jarayonida bu tekshiruvni yordamchi o'zi oxirgi printer skaneridan qiladi.
+  if (-not $global:XozmagXizmat) {
+   $state = Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $target } | Select-Object -First 1
+   if ($state -and $state.WorkOffline) { throw 'Printer ulanmagan' }
+  }
   $doc.DocumentName = 'BizaroPOS ' + $(if($data.test){'printer test'}else{'chek '+$data.barcode})
   $doc.PrintController = New-Object Drawing.Printing.StandardPrintController
   $doc.DefaultPageSettings.PaperSize = New-Object Drawing.Printing.PaperSize('Receipt 80mm',315,($height+15))
@@ -113,5 +117,9 @@ try {
   $doc.add_PrintPage({param($sender,$e) $null = Draw-Receipt $e.Graphics $true; $e.HasMorePages=$false})
   try { $doc.Print() } finally { $doc.Dispose() }
  }
-} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+} catch {
+ [Console]::Error.WriteLine($_.Exception.Message)
+ # Kassa yordamchisining ochiq PowerShell jarayonida (ps_xizmat.py) exit uni yopib qo'yardi
+ if ($global:XozmagXizmat) { throw } else { exit 1 }
+}
 finally { $font.Dispose();$bold.Dispose();$title.Dispose();$totalFont.Dispose();$small.Dispose();$pen.Dispose();$framePen.Dispose();$center.Dispose();$rightFormat.Dispose() }

@@ -7,6 +7,7 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -31,10 +32,25 @@ def powershell(code):
     return result.stdout.strip().lstrip('\ufeff')
 
 
-def printer_scan():
-    """Bitta PowerShell chaqiruvi: (onlayn printerlar holati bilan, {nom: holat} — barchasi)."""
+def printer_scan(skan=None):
+    """Bitta PowerShell chaqiruvi: (onlayn printerlar holati bilan, {nom: holat} — barchasi).
+
+    `skan` — ochiq PowerShell jarayoni (ps_xizmat.PsXizmat): har 30 soniyada yangi
+    powershell.exe ochilmaydi (sekin kompyuterda bu ~5 soniya protsessor vaqti).
+    """
     import printer_kuzatuv
-    return printer_kuzatuv.tahlil(json.loads(powershell(printer_kuzatuv.SKRIPT)))
+    matn = skan.kod(printer_kuzatuv.SKRIPT, timeout=60) if skan else powershell(printer_kuzatuv.SKRIPT)
+    return printer_kuzatuv.tahlil(json.loads(matn.strip().lstrip('\ufeff')))
+
+
+def usb_scan(skan=None):
+    import local_devices
+    if skan is None or not hasattr(local_devices, '_SCRIPT'):
+        return local_devices.aniqlash()
+    rows = json.loads(skan.kod(local_devices._SCRIPT, timeout=60).strip().lstrip('\ufeff') or '[]')
+    if isinstance(rows, dict):
+        rows = [rows]
+    return local_devices.sarala(rows)
 
 
 def printer_list():
@@ -140,12 +156,74 @@ def main():
         flag.write_text('1', encoding='ascii')
 
 
-def run_loop(config, stop, state):
-    devices = []
-    printer = ''
-    printers = []
+def scan_loop(config, stop, state, shared, skan):
+    """Printer va USB skaneri alohida oqimda: sekin WMI/PnP so'rovi chek navbatini to'xtatmaydi."""
     next_scan = 0
+    while not stop.is_set():
+        if time.monotonic() >= next_scan or state.pop('refresh', False):
+            next_scan = time.monotonic() + 30
+            try:
+                shared['devices'] = usb_scan(skan)
+            except Exception:
+                logging.exception('USB ro‘yxati yangilanmadi')
+            try:
+                printers, holatlar = printer_scan(skan)
+                printer = printer_name(config, printers)
+                shared.update(printers=printers, holatlar=holatlar, printer=printer)
+                state['printers'] = printers
+                state['printer'] = printer
+                try:
+                    monitor(config, state, printer, holatlar)
+                except Exception:
+                    logging.exception('Printer holati tekshirilmadi')
+            except Exception:
+                logging.exception('Printerlar ro‘yxati yangilanmadi')
+        stop.wait(1)
+
+
+def isit(chop):
+    """Chop jarayonini oldindan ochib, chek skriptini bir marta chizdirib qo'yadi:
+    birinchi haqiqiy chek ham kutmasin (sovuq ishga tushish ~10 soniya)."""
+    try:
+        data = ROOT / 'isitish.json'
+        atomic_json(data, {'blocks': [{'kind': 'title', 'text': 'XOZMAG'}, {'kind': 'item', 'text': 'tayyor', 'right': '0'}],
+                           'printer': '', 'barcode': '', 'width': 0, 'bars': []})
+        chop.skript(ROOT / 'chek_print.ps1', data, preview=ROOT / 'isitish.png')
+    except Exception:
+        logging.exception('Chop jarayoni oldindan ochilmadi')
+
+
+def chop_et(chop, script, path):
+    """Chek/etiketkani ochiq jarayonda chizadi; u ishlamasa eski usulda (yangi powershell.exe)."""
+    if chop is not None:
+        try:
+            chop.skript(script, path, timeout=40)
+            return None
+        except (RuntimeError, ValueError) as exc:
+            logging.warning('Chop xatosi: %s', exc)
+            return 'USB printerga yuborilmadi: ' + str(exc)[:150]
+        except TimeoutError:
+            # Chiqqan-chiqmagani noma'lum: qayta chiqarilmaydi (ikki chek bo'lmasin)
+            logging.exception('Chop javobi kelmadi')
+            return 'Printer javob bermadi; qog‘ozni tekshirib, kerak bo‘lsa qayta chiqaring.'
+        except OSError:
+            logging.exception('Ochiq chop jarayoni ishlamadi, eski usulda chiqariladi')
+    process = subprocess.run([PS, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+        '-File', str(script), '-DataFile', str(path)], capture_output=True, timeout=40, creationflags=NO_WINDOW)
+    return None if process.returncode == 0 else 'USB printerga yuborilmadi.'
+
+
+def run_loop(config, stop, state):
     pending = ROOT / 'joriy_vazifa.json'
+    shared = {'devices': [], 'printers': [], 'holatlar': {}, 'printer': ''}
+    try:
+        from ps_xizmat import PsXizmat
+        chop, skan = PsXizmat(), PsXizmat()
+        threading.Thread(target=isit, args=(chop,), daemon=True).start()
+    except Exception:
+        logging.exception('Ochiq PowerShell jarayoni tayyorlanmadi')
+        chop = skan = None
+    threading.Thread(target=scan_loop, args=(config, stop, state, shared, skan), daemon=True).start()
     try:
         # Rongta tarozisi: sayt hostda bo'lsa katalog shu kompyuter orqali yuboriladi
         import tarozi as tarozi_moduli
@@ -153,81 +231,77 @@ def run_loop(config, stop, state):
     except Exception:
         logging.exception('Tarozi bo‘limi ishga tushmadi')
         tarozi = None
-    while not stop.is_set():
-        try:
-            if time.monotonic() >= next_scan or state.pop('refresh', False):
-                next_scan = time.monotonic() + 30
-                try:
-                    from local_devices import aniqlash
-                    devices = aniqlash()
-                except Exception:
-                    logging.exception('USB ro‘yxati yangilanmadi')
-                printers, holatlar = printer_scan()
-                printer = printer_name(config, printers)
-                state['printers'] = printers
-                try:
-                    monitor(config, state, printer, holatlar)
-                except Exception:
-                    logging.exception('Printer holati tekshirilmadi')
-            ack = None
-            if pending.exists():
-                stored = json.loads(pending.read_text(encoding='ascii'))
-                # A crash after the spooler accepted a job is ambiguous. Never print
-                # the same job automatically a second time.
-                ack = {'id': stored['id'], 'claim': stored['claim'], 'ok': stored.get('ok', False),
-                       'xato': stored.get('xato', 'Oldingi chop holati noma’lum; chekni tekshirib qo‘lda qayta chiqaring.')}
-            state['printer'] = printer
-            payload = {'nom': socket.gethostname(), 'printer': printer,
-                'qurilmalar': devices, 'printerlar': printers, 'etiketka': True, 'tayyor': bool(printers) and not pending.exists(), 'ack': ack}
-            tarozi_qism = None
-            if tarozi:
-                try:
-                    tarozi_qism = payload['tarozi'] = tarozi.yuborish()
-                except Exception:
-                    logging.exception('Tarozi holati olinmadi')
+    try:
+        while not stop.is_set():
+            darhol = False
             try:
-                result = exchange(config, payload)
-            except urllib.error.HTTPError:
-                state['uzildi'] = None  # Server javob berdi: manzil to'g'ri, xato boshqa.
-                raise
-            except OSError:
-                # Server javob bermayapti: trayda «aloqa yo'q» ko'rinadi.
-                if not state.get('uzildi'):
-                    state['uzildi'] = time.monotonic()
-                raise
-            state['uzildi'] = None
-            state['soraldi'] = False
-            if tarozi:
+                printers, printer, holatlar = shared['printers'], shared['printer'], shared['holatlar']
+                ack = None
+                if pending.exists():
+                    stored = json.loads(pending.read_text(encoding='ascii'))
+                    # A crash after the spooler accepted a job is ambiguous. Never print
+                    # the same job automatically a second time.
+                    ack = {'id': stored['id'], 'claim': stored['claim'], 'ok': stored.get('ok', False),
+                           'xato': stored.get('xato', 'Oldingi chop holati noma’lum; chekni tekshirib qo‘lda qayta chiqaring.')}
+                payload = {'nom': socket.gethostname(), 'printer': printer,
+                    'qurilmalar': shared['devices'], 'printerlar': printers, 'etiketka': True,
+                    'tayyor': bool(printers) and not pending.exists(), 'ack': ack}
+                tarozi_qism = None
+                if tarozi:
+                    try:
+                        tarozi_qism = payload['tarozi'] = tarozi.yuborish()
+                    except Exception:
+                        logging.exception('Tarozi holati olinmadi')
                 try:
-                    if tarozi_qism:
-                        tarozi.yetkazildi(tarozi_qism)
-                    tarozi.javob(result.get('tarozi'))
-                except Exception:
-                    logging.exception('Tarozi vazifasi')
-            if ack:
-                pending.unlink(missing_ok=True)
-            job = result.get('vazifa')
-            if job:
-                atomic_json(pending, {'id': job['id'], 'claim': job['claim']})
-                data = job['data']
-                is_label = data.get('kind') == 'etiketka'
-                if is_label:
-                    if data.get('printer') not in {p['nom'] for p in printers}:
-                        atomic_json(pending, {'id':job['id'],'claim':job['claim'],'ok':False,'xato':'Tanlangan mahalliy printer topilmadi.'})
+                    result = exchange(config, payload)
+                except urllib.error.HTTPError:
+                    state['uzildi'] = None  # Server javob berdi: manzil to'g'ri, xato boshqa.
+                    raise
+                except OSError:
+                    # Server javob bermayapti: trayda «aloqa yo'q» ko'rinadi.
+                    if not state.get('uzildi'):
+                        state['uzildi'] = time.monotonic()
+                    raise
+                state['uzildi'] = None
+                state['soraldi'] = False
+                if tarozi:
+                    try:
+                        if tarozi_qism:
+                            tarozi.yetkazildi(tarozi_qism)
+                        tarozi.javob(result.get('tarozi'))
+                    except Exception:
+                        logging.exception('Tarozi vazifasi')
+                if ack:
+                    pending.unlink(missing_ok=True)
+                job = result.get('vazifa')
+                if job:
+                    darhol = True  # natija (ack) va navbatdagi chek kutmasdan
+                    atomic_json(pending, {'id': job['id'], 'claim': job['claim']})
+                    data = job['data']
+                    is_label = data.get('kind') == 'etiketka'
+                    if is_label:
+                        if data.get('printer') not in {p['nom'] for p in printers}:
+                            atomic_json(pending, {'id':job['id'],'claim':job['claim'],'ok':False,'xato':'Tanlangan mahalliy printer topilmadi.'})
+                            continue
+                    else:
+                        data['printer'] = printer  # Never use a server printer name.
+                    # WMI tekshiruvi skriptdan olib tashlangan (sekin): oxirgi skaner aytgan holat
+                    if (holatlar.get(data['printer']) or {}).get('kod') == 'oflayn':
+                        atomic_json(pending, {'id': job['id'], 'claim': job['claim'], 'ok': False,
+                                              'xato': 'Printer ulanmagan.'})
                         continue
-                else:
-                    data['printer'] = printer  # Never use a server printer name.
-                path = ROOT / 'chek.json'
-                atomic_json(path, data)
-                process = subprocess.run([PS, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-                    '-File', str(ROOT / ('etiketka_print.ps1' if is_label else 'chek_print.ps1')), '-DataFile', str(path)], capture_output=True,
-                    timeout=40, creationflags=NO_WINDOW)
-                atomic_json(pending, {'id': job['id'], 'claim': job['claim'], 'ok': process.returncode == 0,
-                    'xato': '' if process.returncode == 0 else 'USB printerga yuborilmadi.'})
-        except Exception:
-            logging.exception('Kassa qurilmalari bilan aloqa xatosi')
-        stop.wait(2)
-
+                    path = ROOT / 'chek.json'
+                    atomic_json(path, data)
+                    xato = chop_et(chop, ROOT / ('etiketka_print.ps1' if is_label else 'chek_print.ps1'), path)
+                    atomic_json(pending, {'id': job['id'], 'claim': job['claim'], 'ok': xato is None, 'xato': xato or ''})
+            except Exception:
+                logging.exception('Kassa qurilmalari bilan aloqa xatosi')
+            if not darhol:
+                stop.wait(1)
+    finally:
+        for w in (chop, skan):
+            if w:
+                w.toxtat()
 
 if __name__ == '__main__':
     try:

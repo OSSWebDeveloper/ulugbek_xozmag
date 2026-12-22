@@ -56,13 +56,16 @@ def yopiq_chek(request, sotuv):
     return redirect(kun_manzili(sotuv))
 
 
+def ochiq_chek(kassir):
+    """Kassirning tugallanmagan cheki, bo'lmasa yangisi."""
+    sotuv = Sotuv.objects.filter(kassir=kassir, yakunlangan=False, bekor_qilingan=False).first()
+    return sotuv or Sotuv.objects.create(kassir=kassir)
+
+
 @transaction.atomic
 def sotuv_boshlash(request):
     """Yangi (yoki tugallanmagan) sotuv chekini ochadi."""
-    sotuv = Sotuv.objects.filter(kassir=request.user, yakunlangan=False, bekor_qilingan=False).first()
-    if sotuv is None:
-        sotuv = Sotuv.objects.create(kassir=request.user)
-    return redirect("sotuv:tahrir", pk=sotuv.pk)
+    return redirect("sotuv:tahrir", pk=ochiq_chek(request.user).pk)
 
 
 def tahrir(request, pk):
@@ -244,7 +247,9 @@ def yakunlash(request, pk):
     from .chek import avtomatik
     sotuv.refresh_from_db()
     avtomatik(request, sotuv)
-    return redirect("sotuv:boshlash")
+    # To'g'ri yangi chekka: /sotuv/yangi/ orqali o'tsa internetdagi hostda yana bir so'rov (~0.3 s)
+    with transaction.atomic():
+        return redirect("sotuv:tahrir", pk=ochiq_chek(request.user).pk)
 
 
 @transaction.atomic
