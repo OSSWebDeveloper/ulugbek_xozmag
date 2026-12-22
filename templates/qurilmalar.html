@@ -45,7 +45,10 @@
     <progress id="rongta-progress" max="100" value="0" hidden aria-label="Mahsulotlarni taroziga yuklash"></progress>
     <form hidden id="rongta-csrf">{% csrf_token %}</form>
     {% include "_rongta_royxat.html" %}
-    <p class="sust">Faqat kg tovarlar, sotish narxi bilan.</p>
+    <p class="sust">Faqat kg tovarlar, sotish narxi bilan. Sayt internetda (hostda) bo'lsa, tarozi bilan
+      do'kon tarmog'idagi kompyuterning kassa yordamchisi ishlaydi: o'sha kompyuterda Rongta dasturi
+      (RLS_setup_V2.0.19.37) o'rnatilgan yoki yordamchi papkasidagi <code>rongta</code> ga uning .dll fayllari
+      ko'chirilgan bo'lsin.</p>
   </section>
   <section class="quti qurilma-kirish">
     <h2>Skaner va etiketkani sinash</h2>

@@ -146,6 +146,13 @@ def run_loop(config, stop, state):
     printers = []
     next_scan = 0
     pending = ROOT / 'joriy_vazifa.json'
+    try:
+        # Rongta tarozisi: sayt hostda bo'lsa katalog shu kompyuter orqali yuboriladi
+        import tarozi as tarozi_moduli
+        tarozi = tarozi_moduli.Tarozi(ROOT)
+    except Exception:
+        logging.exception('Tarozi bo‘limi ishga tushmadi')
+        tarozi = None
     while not stop.is_set():
         try:
             if time.monotonic() >= next_scan or state.pop('refresh', False):
@@ -170,9 +177,16 @@ def run_loop(config, stop, state):
                 ack = {'id': stored['id'], 'claim': stored['claim'], 'ok': stored.get('ok', False),
                        'xato': stored.get('xato', 'Oldingi chop holati noma’lum; chekni tekshirib qo‘lda qayta chiqaring.')}
             state['printer'] = printer
+            payload = {'nom': socket.gethostname(), 'printer': printer,
+                'qurilmalar': devices, 'printerlar': printers, 'etiketka': True, 'tayyor': bool(printers) and not pending.exists(), 'ack': ack}
+            tarozi_qism = None
+            if tarozi:
+                try:
+                    tarozi_qism = payload['tarozi'] = tarozi.yuborish()
+                except Exception:
+                    logging.exception('Tarozi holati olinmadi')
             try:
-                result = exchange(config, {'nom': socket.gethostname(), 'printer': printer,
-                    'qurilmalar': devices, 'printerlar': printers, 'etiketka': True, 'tayyor': bool(printers) and not pending.exists(), 'ack': ack})
+                result = exchange(config, payload)
             except urllib.error.HTTPError:
                 state['uzildi'] = None  # Server javob berdi: manzil to'g'ri, xato boshqa.
                 raise
@@ -183,6 +197,13 @@ def run_loop(config, stop, state):
                 raise
             state['uzildi'] = None
             state['soraldi'] = False
+            if tarozi:
+                try:
+                    if tarozi_qism:
+                        tarozi.yetkazildi(tarozi_qism)
+                    tarozi.javob(result.get('tarozi'))
+                except Exception:
+                    logging.exception('Tarozi vazifasi')
             if ack:
                 pending.unlink(missing_ok=True)
             job = result.get('vazifa')

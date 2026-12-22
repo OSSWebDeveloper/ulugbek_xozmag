@@ -11,6 +11,7 @@ import time
 import unicodedata
 import uuid
 from collections import Counter
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -118,6 +119,16 @@ def prepare():
     return rows, skipped
 
 
+def mahalliy():
+    """Drayver shu server kompyuterida bormi (sayt do'kondagi Windows'da ishlaganda).
+
+    Yo'q bo'lsa (masalan sayt PythonAnywhere'da) tarozi bilan do'kondagi kassa
+    yordamchisi ishlaydi: tekshiruv va yuborish unga vazifa bo'lib ketadi.
+    """
+    _, driver = folders()
+    return os.name == 'nt' and (driver / 'rtslabelscale.dll').is_file()
+
+
 def bridge(mode='probe', **paths):
     _, driver = folders()
     if os.name != 'nt' or not (driver / 'rtslabelscale.dll').is_file():
@@ -173,6 +184,8 @@ def start_sync(background=True):
     rows, skipped = prepare()
     if not rows:
         raise RuntimeError('Taroziga yuboriladigan narxli mahsulot yo‘q.')
+    if not mahalliy():
+        return agent_vazifasi(rows, skipped)
     try:
         fd = os.open(data / 'rongta_sync.lock', os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:
@@ -188,6 +201,194 @@ def start_sync(background=True):
     return token
 
 
+# ---------- Do'kondagi kassa yordamchisi orqali (sayt hostda bo'lganda) ----------
+#
+# Yordamchi har ~2 soniyada /qurilmalar/kassa-agent/almashish/ ga keladi. U «tarozi»
+# bo'limida drayveri bor-yo'qligini, tekshiruv natijasini, yuborish jarayonini va
+# yakuniy natijani beradi; sayt javobida IP, «hozir tekshir» so'rovi va vazifa
+# (taroziga ketadigan qatorlar) qaytadi. Hamma holat qurilmalar_data/ fayllarida.
+
+AGENT_JONLI = 60        # s: yordamchi shuncha vaqt ichida bog'langan bo'lsa tirik
+VAZIFA_KUTISH = 180     # s: hech bir yordamchi vazifani olmasa — xato
+VAZIFA_JIM = 600        # s: vazifani olgan yordamchidan xabar kelmasa — xato
+YOQOLDI = 30            # s: olgan yordamchi vazifani «band» demasa — yo'qotilgan
+TEKSHIR_KUTISH = 8      # s: «Aloqani tekshirish» yangi natijani shuncha kutadi
+
+
+def _oqi(path):
+    try:
+        return json.loads(path.read_text(encoding='ascii'))
+    except (OSError, ValueError):
+        return None
+
+
+def agentlar():
+    """Tirik yordamchilarning tarozi hisobotlari: eng yaxshisi birinchi."""
+    from sotuv.models import KassaTerminal
+    data, _ = folders()
+    hisobotlar = {}
+    for path in data.glob('rongta_agent_*.json'):
+        h = _oqi(path)
+        if isinstance(h, dict) and isinstance(h.get('terminal'), int):
+            hisobotlar[h['terminal']] = h
+    chegara = timezone.now() - timedelta(seconds=AGENT_JONLI)
+    tirik = set(KassaTerminal.objects.filter(pk__in=hisobotlar, oxirgi_aloqa__gte=chegara,
+                                             kassir__is_active=True).values_list('pk', flat=True))
+    natija = [h for pk, h in hisobotlar.items() if pk in tirik]
+    natija.sort(key=lambda h: (h.get('ok') is True, h.get('drayver') is True, h.get('t', 0)), reverse=True)
+    return natija
+
+
+def _yakunla(data, vazifa, holat):
+    token = vazifa['id']
+    save(data / (token + '.json'), holat)
+    if holat.get('holat') == 'tayyor':
+        save(data / 'rongta_last_sync.json', holat)
+    lock = data / 'rongta_sync.lock'
+    try:
+        if lock.read_text(encoding='ascii') == token:
+            lock.unlink()
+    except OSError:
+        pass
+    (data / 'rongta_vazifa.json').unlink(missing_ok=True)
+    (data / (token + '.claim')).unlink(missing_ok=True)
+
+
+def eskirgan_vazifa():
+    """Olinmay qolgan yoki javobsiz qolgan yordamchi vazifasini xato bilan yopadi."""
+    data, _ = folders()
+    vazifa = _oqi(data / 'rongta_vazifa.json')
+    if not isinstance(vazifa, dict) or 'id' not in vazifa:
+        return
+    hozir = time.time()
+    if vazifa.get('terminal') is None and hozir - vazifa.get('t', 0) > VAZIFA_KUTISH:
+        _yakunla(data, vazifa, {'holat': 'xato', 'xato': 'Tarozi ulangan kassa kompyuteri vazifani olmadi.',
+                                'izoh': 'Do‘kon kompyuterida Xozmag kassa yordamchisi ochiqligini tekshiring.'})
+    elif vazifa.get('terminal') is not None and hozir - vazifa.get('oxirgi', 0) > VAZIFA_JIM:
+        _yakunla(data, vazifa, {'holat': 'xato', 'xato': 'Kassa kompyuteridan javob kelmay qoldi.',
+                                'izoh': 'Qisman yuborilgan bo‘lishi mumkin. Aloqani tekshirib, qayta yuboring.'})
+
+
+def agent_vazifasi(rows, skipped):
+    """Yuborishni do'kondagi yordamchiga navbatga qo'yadi; progress id sini qaytaradi."""
+    data, _ = folders()
+    eskirgan_vazifa()
+    tayyor = [h for h in agentlar() if h.get('drayver') is True]
+    if not tayyor:
+        raise RuntimeError(agent_xatosi())
+    try:
+        fd = os.open(data / 'rongta_sync.lock', os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise RuntimeError('Yuklash davom etmoqda. Tugashini kuting.')
+    token = str(uuid.uuid4())
+    os.write(fd, token.encode('ascii'))
+    os.close(fd)
+    save(data / (token + '_input.json'), rows)
+    save(data / (token + '_otkazilgan.json'), skipped)
+    save(data / (token + '.json'), {'holat': 'kutilmoqda', 'jami': len(rows), 'yuborildi': 0})
+    save(data / 'rongta_vazifa.json', {'id': token, 't': time.time(), 'terminal': None})
+    return token
+
+
+def agent_xatosi():
+    """Yordamchi orqali ishlab bo'lmasa — nima qilish kerakligini aytadigan matn."""
+    a = agentlar()
+    if not a:
+        return ('Sayt internetda turibdi, tarozi esa do‘kon tarmog‘ida — u bilan do‘kondagi kompyuterdagi '
+                'Xozmag kassa yordamchisi ishlaydi. Tarozi tarmog‘idagi kompyuterda yordamchi ochiq va yangilangan '
+                'bo‘lsin (trayda «Yangilash»).')
+    h = a[0]
+    if h.get('drayver') is not True:
+        return (f'{h.get("nom") or "Kassa kompyuteri"}: Rongta drayveri topilmadi. Shu kompyuterga '
+                'RLS_setup_V2.0.19.37 ni o‘rnating yoki rtslabelscale.dll va yonidagi .dll fayllarni '
+                f'{h.get("papka") or "yordamchi papkasidagi rongta"} papkasiga ko‘chiring.')
+    return f'{h.get("nom") or "Kassa kompyuteri"} orqali: {h.get("xato") or "Tarozi javob bermadi."}'
+
+
+def agent_tekshir(kutish=TEKSHIR_KUTISH):
+    """Yordamchilardan darhol tekshiruv so'raydi va yangi natijani qisqa kutadi."""
+    data, _ = folders()
+    soraldi = time.time()
+    save(data / 'rongta_tekshir.json', {'t': soraldi})
+    ip = tarozi_ip()
+    tugash = time.monotonic() + kutish
+    while True:
+        a = agentlar()
+        yangi = [h for h in a if h.get('t', 0) >= soraldi and h.get('address') == ip]
+        if yangi or not a or time.monotonic() >= tugash:
+            break
+        time.sleep(.5)
+    a = [h for h in a if h.get('address') == ip] or a
+    if not a or a[0].get('ok') is not True or a[0].get('address') != ip:
+        if a and a[0].get('drayver') is True and a[0].get('address') != ip:
+            raise RuntimeError(f'{a[0].get("nom")}: yangi manzil {ip} hali tekshirilmoqda. Birozdan keyin qayta bosing.')
+        raise RuntimeError(agent_xatosi())
+    h = a[0]
+    return {'ok': True, 'protocol': h.get('protocol', ''), 'address': ip, 'orqali': h.get('nom', '')}
+
+
+def agent_almashish(terminal, kelgan):
+    """Yordamchining tarozi bo'limini qabul qiladi va javobini qaytaradi."""
+    data, _ = folders()
+    javob = {'ip': tarozi_ip(), 'tekshir': (_oqi(data / 'rongta_tekshir.json') or {}).get('t', 0)}
+    holat = kelgan.get('holat')
+    if isinstance(holat, dict):
+        save(data / f'rongta_agent_{terminal.pk}.json', {
+            'terminal': terminal.pk, 'nom': terminal.nom[:100], 't': time.time(),
+            'drayver': holat.get('drayver') is True, 'ok': holat.get('ok') is True,
+            'xato': str(holat.get('xato', ''))[:500], 'protocol': str(holat.get('protocol', ''))[:50],
+            'address': str(holat.get('address', ''))[:40], 'papka': str(holat.get('papka', ''))[:300]})
+    eskirgan_vazifa()
+    natija = kelgan.get('natija') if isinstance(kelgan.get('natija'), dict) else None
+    vazifa = _oqi(data / 'rongta_vazifa.json')
+    if isinstance(vazifa, dict) and 'id' in vazifa:
+        token = vazifa['id']
+        input_file = data / (token + '_input.json')
+        if vazifa.get('terminal') == terminal.pk:
+            if natija and natija.get('id') == token:
+                if natija.get('ok') is True:
+                    jami = len(json.loads(input_file.read_text(encoding='ascii')))
+                    otkazilgan = _oqi(data / (token + '_otkazilgan.json')) or []
+                    _yakunla(data, vazifa, {
+                        'holat': 'tayyor', 'yuborildi': jami, 'jami': jami,
+                        'tekshirildi': int(natija.get('tekshirildi') or 0), 'otkazildi': len(otkazilgan),
+                        'vaqt': timezone.now().isoformat(), 'backup': str(natija.get('backup', ''))[:300],
+                        'protocol': str(natija.get('protocol', ''))[:50], 'orqali': terminal.nom[:100]})
+                else:
+                    _yakunla(data, vazifa, {
+                        'holat': 'xato', 'xato': f'{terminal.nom}: ' + str(natija.get('xato') or 'Yuborilmadi.')[:900],
+                        'izoh': 'Qisman yuborilgan bo‘lishi mumkin. Tarozidagi eski ro‘yxat zaxirasi kassa '
+                                'kompyuterida saqlanadi. Sababni tuzatib, qayta yuboring.'})
+            elif kelgan.get('band') == token:
+                vazifa['oxirgi'] = time.time()
+                save(data / 'rongta_vazifa.json', vazifa)
+                p = kelgan.get('progress')
+                if isinstance(p, dict) and p.get('holat') in ('yuborilmoqda', 'tekshirilmoqda'):
+                    save(data / (token + '.json'), {
+                        'holat': p['holat'], 'yuborildi': int(p.get('yuborildi') or 0),
+                        'jami': int(p.get('jami') or 0), 'orqali': terminal.nom[:100]})
+            elif time.time() - vazifa.get('olingan', 0) > YOQOLDI:
+                _yakunla(data, vazifa, {'holat': 'xato', 'xato': f'{terminal.nom}: yuborish to‘xtab qoldi '
+                                        '(yordamchi qayta ishga tushgan bo‘lishi mumkin).',
+                                        'izoh': 'Qisman yuborilgan bo‘lishi mumkin. Qayta yuboring.'})
+        elif (vazifa.get('terminal') is None and kelgan.get('drayver') is True and not kelgan.get('band')
+              and not natija):
+            try:
+                os.close(os.open(data / (token + '.claim'), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            except FileExistsError:
+                pass
+            else:
+                rows = json.loads(input_file.read_text(encoding='ascii'))
+                vazifa.update(terminal=terminal.pk, olingan=time.time(), oxirgi=time.time())
+                save(data / 'rongta_vazifa.json', vazifa)
+                save(data / (token + '.json'), {'holat': 'yuborilmoqda', 'yuborildi': 0, 'jami': len(rows),
+                                                'orqali': terminal.nom[:100]})
+                javob['vazifa'] = {'id': token, 'ip': tarozi_ip(), 'rows': rows}
+    if natija and isinstance(natija.get('id'), str):
+        javob['qabul'] = natija['id']  # yordamchi natijani o'chirsin (qayta yubormasin)
+    return javob
+
+
 def counts(rows, skipped):
     return {'tayyor': len(rows), 'otkazildi': len(skipped),
             'sabablar': dict(Counter(r['sabab'] for r in skipped))}
@@ -199,13 +400,15 @@ def counts(rows, skipped):
 def status(request):
     data, _ = folders()
     rows, skipped = prepare()
+    if not mahalliy():
+        eskirgan_vazifa()
     try:
         lock = data / 'rongta_sync.lock'
         if lock.exists():
             return JsonResponse({'ok': True, 'band': True, 'id': lock.read_text(encoding='ascii'),
                                  'address': tarozi_ip(), 'tayyor': len(rows),
                                  'otkazildi': len(skipped)})
-        result = bridge()
+        result = bridge() if mahalliy() else agent_tekshir()
         result.update({'model': 'RLS1100C', **counts(rows, skipped)})
         last = data / 'rongta_last_sync.json'
         if last.exists():
@@ -246,6 +449,8 @@ def sync(request):
 @never_cache
 def progress(request, token):
     data, _ = folders()
+    if not mahalliy():
+        eskirgan_vazifa()
     path = data / (str(token) + '.json')
     if not path.exists():
         return JsonResponse({'xato': 'Yuklash topilmadi'}, status=404)

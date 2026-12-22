@@ -35,7 +35,9 @@ def key_path(user_id):
 
 # Yordamchi bilan birga yuboriladigan (kassa_yordamchi/ dan tashqari) fayllar.
 QOSHIMCHA_FAYLLAR = [('chek_print.ps1', 'sotuv/chek_print.ps1'), ('etiketka_print.ps1', 'config/etiketka_print.ps1'),
-                     ('bizaropos.ico', 'static/img/bizaropos.ico'), ('versiya.txt', 'versiya.txt')]
+                     ('bizaropos.ico', 'static/img/bizaropos.ico'), ('versiya.txt', 'versiya.txt'),
+                     # Eski yangilovchi ildizda faqat ma'lum fayllarni oladi — tarozi skripti tray_deps/ da
+                     ('tray_deps/rongta_bridge.ps1', 'config/rongta_bridge.ps1')]
 # v3.11 gacha bo'lgan yangilovchi faqat shu modullarni qabul qiladi; qolganlari
 # unga tray_deps/ ichida yuboriladi (agent.py u yerni ham sys.path ga qo'shadi).
 ESKI_MODULLAR = {'agent.py', 'tray.py', 'updater.py'}
@@ -242,6 +244,14 @@ def almashish(request):
         terminal.cheklar.filter(holat='kutilmoqda', yaratilgan__lt=chegara).update(
             holat='xato', xato=ESKIRGAN)
         result = {'ok': True, 'vazifa': None}
+        if isinstance(data.get('tarozi'), dict):
+            # Sayt hostda bo'lsa Rongta tarozisi bilan shu yordamchi ishlaydi (config/rongta.py)
+            from . import rongta
+            try:
+                result['tarozi'] = rongta.agent_almashish(terminal, data['tarozi'])
+            except (OSError, ValueError, TypeError, KeyError):
+                import logging
+                logging.getLogger(__name__).exception('Tarozi almashuvi')
         if data.get('tayyor') is True and (terminal.printer or terminal.etiketka_tayyor):
             jobs = terminal.cheklar.filter(holat='kutilmoqda')
             if data.get('etiketka') is not True:

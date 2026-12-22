@@ -39,6 +39,16 @@ ulanish/PLU o'qish va yuborish funksiyalarini chaqiradi. DLL'larni system32 ga
 ko'chirish va registratsiya qilish talab qilinmaydi. Drayver va mahalliy hisobotlar
 git'ga kiritilmaydi. Ularni tarqatish huquqi Rongta ishlab chiqaruvchisiga tegishli.
 
+Sayt hostda (PythonAnywhere) bo'lsa drayver serverda bo'lmaydi va tarozi do'kon
+tarmog'ida — shuning uchun tekshiruv va yuborishni do'kondagi kassa yordamchisi qiladi
+(`kassa_yordamchi/tarozi.py`). U har almashishda «tarozi» bo'limini yuboradi (drayver bor-yo'q,
+tekshiruv natijasi, jarayon, yakuniy natija), saytdan IP, «hozir tekshir» belgisi va vazifa
+(taroziga ketadigan qatorlar) oladi. Drayver yordamchi papkasidagi `rongta\` dan yoki
+o'rnatilgan RLS dasturidan (Program Files) topiladi. Tarozidagi eski ro'yxat zaxirasi o'sha
+kompyuterning `tarozi\` papkasida qoladi. Holat fayllari: `qurilmalar_data/rongta_agent_<id>.json`,
+`rongta_vazifa.json`, `rongta_tekshir.json`. Vazifa 3 daqiqada olinmasa yoki yordamchidan
+10 daqiqa xabar kelmasa xato bilan yopiladi.
+
 Mahalliy SDK manbasi: Rongta RLS_setup_V2.0.19.37, DataBird One ishlab chiqaruvchi
 utilitasi sifatida taqdim etgan nusxa:
 https://databird.one/rls1s/files/RLS_setup_V2.0.19.37.exe

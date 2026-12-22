@@ -69,7 +69,7 @@
     try {
       const data = await json(panel.dataset.status);
       if (data.band) { watch(data.id); return; }
-      status.textContent = `Aloqa bor: ${data.address}. Tarozi protokoli javob berdi.`;
+      status.textContent = `Aloqa bor: ${data.address}` + (data.orqali ? ` (${data.orqali} kompyuteri orqali)` : '') + '. Tarozi protokoli javob berdi.';
       count.textContent = counts(data) + ' ' +
         (data.oxirgi ? `Oxirgi yuklash: ${data.oxirgi.tekshirildi} ta mahsulot qayta o‘qib tekshirilgan (${new Date(data.oxirgi.vaqt).toLocaleString()}).` : 'Hali to‘liq yuklash tekshirilmagan.');
       send.disabled = false;
@@ -92,13 +92,16 @@
       progress.value = data.yuborildi || 0;
       if (data.holat === 'xato') throw new Error(data.xato + ' ' + (data.izoh || ''));
       if (data.holat === 'tayyor') {
-        status.textContent = `Tayyor: ${data.tekshirildi} ta mahsulot taroziga yuborildi va qayta o‘qib tekshirildi. ${data.otkazildi} ta o‘tkazildi.`;
+        status.textContent = `Tayyor: ${data.tekshirildi} ta mahsulot taroziga yuborildi va qayta o‘qib tekshirildi. ${data.otkazildi} ta o‘tkazildi.` + (data.orqali ? ` (${data.orqali} orqali)` : '');
         syncing = false;
         test.disabled = false;
         send.disabled = false;
         list();
       } else {
-        status.textContent = data.holat === 'tekshirilmoqda' ? 'Tarozidan qayta o‘qib tekshirilmoqda…' : `Tarozi katalogi yangilanmoqda: ${data.yuborildi || 0} / ${data.jami} amal. Tarozini o‘chirmang.`;
+        const orqali = data.orqali ? ` (${data.orqali} orqali)` : '';
+        status.textContent = data.holat === 'kutilmoqda' ? 'Vazifa do‘kondagi kassa kompyuteriga yuborildi, olinishi kutilmoqda…'
+          : data.holat === 'tekshirilmoqda' ? `Tarozidan qayta o‘qib tekshirilmoqda${orqali}…`
+          : `Tarozi katalogi yangilanmoqda${orqali}: ${data.yuborildi || 0} / ${data.jami} amal. Tarozini o‘chirmang.`;
         setTimeout(() => watch(id), 2000);
       }
     } catch (e) {
