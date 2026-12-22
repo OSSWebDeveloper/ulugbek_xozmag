@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.22.0 — 2026-12-22
+
+Tarozi hostdagi saytdan kassa yordamchisi orqali
+
 ## 3.21.0 — 2026-12-22
 
 Cheklar importida ombor qoldig'idan ayirish
