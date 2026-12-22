@@ -296,7 +296,7 @@ def agent_xatosi():
     if not a:
         return ('Sayt internetda turibdi, tarozi esa do‘kon tarmog‘ida — u bilan do‘kondagi kompyuterdagi '
                 'Xozmag kassa yordamchisi ishlaydi. Tarozi tarmog‘idagi kompyuterda yordamchi ochiq va yangilangan '
-                'bo‘lsin (trayda «Yangilash»).')
+                'bo‘lsin (trayda «Dasturni yangilash»).')
     h = a[0]
     if h.get('drayver') is not True:
         return (f'{h.get("nom") or "Kassa kompyuteri"}: Rongta drayveri topilmadi. Shu kompyuterga '
