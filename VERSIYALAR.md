@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.21.0 — 2026-12-22
+
+Cheklar importida ombor qoldig'idan ayirish
+
 ## 3.20.0 — 2026-12-22
 
 Hisobot: cheklar importi (boshqa dasturdan Excel orqali)
