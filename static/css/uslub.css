@@ -1407,6 +1407,8 @@ body.kunduzgi .xato-yozuv { color: var(--xato); }
   cursor: pointer;
   transition: border-color .12s ease, background .12s ease;
 }
+/* display: flex [hidden] ni bosib ketadi — qidiruvda mos kelmaganlar yashirinsin */
+.qarzdor-karta[hidden] { display: none; }
 .qarzdor-karta:hover { border-color: var(--urgu); background: var(--panel-3); }
 .qarzdor-karta.tanlangan { border-color: var(--kok); background: var(--kok-fon); }
 .qarzdor-karta .q-nom {
