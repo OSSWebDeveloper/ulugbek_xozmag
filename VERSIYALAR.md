@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.22.1 — 2026-12-22
+
+Tarozi xabarida tray menyusi nomi tuzatildi
+
 ## 3.22.0 — 2026-12-22
 
 Tarozi hostdagi saytdan kassa yordamchisi orqali
