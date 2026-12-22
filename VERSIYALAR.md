@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.20.0 — 2026-12-22
+
+Hisobot: cheklar importi (boshqa dasturdan Excel orqali)
+
 ## 3.19.0 — 2026-12-06
 
 Excel zaxirasiga oxirgi 1 oylik sotuv tarixi (3-varoq «Sotuvlar»)
