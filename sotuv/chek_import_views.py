@@ -20,6 +20,9 @@ class ImportForm(forms.Form):
     izoh = forms.CharField(label="Izoh", required=False, max_length=200,
                            widget=forms.TextInput(attrs={"class": "kirish", "autocomplete": "off",
                                                          "placeholder": "Masalan: eski dasturdan, noyabr"}))
+    qoldiqdan_ayir = forms.BooleanField(
+        label="Ombor qoldig'idan ayirish", required=False, initial=False,
+        widget=forms.CheckboxInput(attrs={"class": "richag-kirish"}))
 
     def clean_fayl(self):
         f = self.cleaned_data["fayl"]
@@ -36,7 +39,8 @@ def sahifa(request):
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
-            imp = chek_import.fayldan_qoralama(d["fayl"], d["izoh"], request.user)
+            imp = chek_import.fayldan_qoralama(d["fayl"], d["izoh"], request.user,
+                                               qoldiqdan_ayir=d["qoldiqdan_ayir"])
         except chek_import.ImportXatosi as e:
             for sabab in e.sabablar:
                 form.add_error("fayl", sabab)
@@ -93,6 +97,11 @@ def amal(request, pk):
                                       f"{len(n['qarzlar'])} ta qarz hujjati, "
                                       f"{len(n['qarzdorlar'])} ta yangi qarzdor, "
                                       f"{len(n['tovarlar'])} ta yangi tovar.")
+            if imp.qoldiqdan_ayir:
+                yetmadi = n.get("yetmadi", [])
+                messages.info(request, f"Ombor qoldig'idan ayirildi ({len(n.get('harakatlar', []))} ta "
+                                       f"chiqim)." + (f" {len(yetmadi)} ta qatorda qoldiq yetmadi — "
+                                                      f"0 gacha tushdi." if yetmadi else ""))
         elif amal_ == "bekor":
             imp = chek_import.bekor_qil(imp)
             qolgan = imp.natija.get("qolgan", {})

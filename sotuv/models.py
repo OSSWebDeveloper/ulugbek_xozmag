@@ -166,6 +166,9 @@ class ChekImport(models.Model):
     fayl_nomi = models.CharField("Fayl nomi", max_length=255, blank=True)
     varaq = models.CharField("Varaq", max_length=100, blank=True)
     izoh = models.CharField("Izoh", max_length=200, blank=True)
+    qoldiqdan_ayir = models.BooleanField(
+        "Ombor qoldig'idan ayirish", default=False,
+        help_text="Sotilgan tovarlar ombordan ayriladi (yetmasa 0 gacha); bekor qilinsa qaytadi.")
     foydalanuvchi = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                       on_delete=models.SET_NULL, related_name="chek_importlari")
     reja = models.JSONField("Reja", default=dict)

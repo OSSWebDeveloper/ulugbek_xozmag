@@ -22,6 +22,15 @@
         <label for="{{ form.izoh.id_for_label }}">{{ form.izoh.label }}</label>
         {{ form.izoh }}
       </div>
+      <label class="richag keng">
+        {{ form.qoldiqdan_ayir }}
+        <span class="yo-l"><span class="dasta"></span></span>
+        <span class="richag-matn">
+          <b>{{ form.qoldiqdan_ayir.label }}</b>
+          <small>Sizning omboringizdan sotilgan cheklar uchun yoqing: tovarlar qoldiqdan ayriladi
+            (yetmasa 0 gacha), «Bekor qilish» bilan qaytadi. Qoldiq boshqa yo'l bilan olinsa — o'chiq qoldiring.</small>
+        </span>
+      </label>
       <button class="tugma asosiy keng" type="submit" style="margin-top:var(--oraliq)">
         <svg class="ikon"><use href="#i-yuklash"></use></svg> Faylni tekshirish
       </button>
@@ -42,7 +51,8 @@
         <li>Qarz bo'lsa qarzdor familiya + ism + telefon bo'yicha topiladi, topilmasa hududi bilan
           yangisi yaratiladi.</li>
         <li>Tovar <b>nomi</b> bo'yicha topiladi; topilmasa yashirin yangi tovar yaratiladi.</li>
-        <li><b>Ombor qoldig'i o'zgarmaydi</b> — sotuvlar tarix bo'lib kiradi.</li>
+        <li>Ombor qoldig'i faqat «Ombor qoldig'idan ayirish» yoqilganda kamayadi; aks holda sotuvlar
+          faqat tarix bo'lib kiradi.</li>
         <li>Avval kiritilgan chek (raqami va kuni bir xil) qayta kiritilmaydi.</li>
       </ol>
       <div class="qator tor" style="margin-top:var(--oraliq)">

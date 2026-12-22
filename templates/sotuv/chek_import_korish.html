@@ -32,8 +32,19 @@
     <div class="sust" style="margin-top:10px">
       Faylda {{ imp.reja.qatorlar }} qator, {{ sanoq.jami }} ta chek.
       Yuklangan: {{ imp.yaratilgan|date:"d.m.Y H:i" }}{% if imp.foydalanuvchi %} ({{ imp.foydalanuvchi.username }}){% endif %}{% if imp.qollangan %} · qo'llangan: {{ imp.qollangan|date:"d.m.Y H:i" }}{% endif %}{% if imp.bekor_qilingan %} · bekor qilingan: {{ imp.bekor_qilingan|date:"d.m.Y H:i" }}{% endif %}.
-      Ombor qoldig'i o'zgarmaydi.
+      {% if imp.qoldiqdan_ayir %}<b>Sotilgan tovarlar ombor qoldig'idan ayriladi</b> (yetmasa 0 gacha).{% else %}Ombor qoldig'i o'zgarmaydi.{% endif %}
     </div>
+    {% if imp.holat == 'qoralama' and imp.reja.qoldiq_yetmaydi %}
+      <div class="xabar warning" style="margin-top:var(--oraliq)">
+        <svg class="ikon"><use href="#i-ogoh"></use></svg>
+        <span><b>{{ imp.reja.qoldiq_yetmaydi|length }} ta tovarda qoldiq yetmaydi</b> — ular 0 gacha tushadi:
+          {% for t in imp.reja.qoldiq_yetmaydi|slice:":30" %}<br>{{ t.nom }}: kerak {{ t.kerak|tekis }}, omborda {{ t.bor|tekis }} {{ t.birlik }}{% endfor %}
+          {% if imp.reja.qoldiq_yetmaydi|length > 30 %}<br>… yana {{ imp.reja.qoldiq_yetmaydi|length|add:"-30" }} ta{% endif %}</span>
+      </div>
+    {% endif %}
+    {% if imp.holat != 'qoralama' and imp.natija.yetmadi %}
+      <div class="sust" style="margin-top:6px">Qoldiq yetmagan qatorlar: {{ imp.natija.yetmadi|length }} ta (0 gacha tushirilgan).</div>
+    {% endif %}
 
     {% if imp.holat == 'qoralama' %}
       {% if sanoq.xato or sanoq.takror %}
@@ -68,7 +79,8 @@
               data-tasdiq="Import bekor qilinsinmi? Shu importda kiritilgan cheklar, qarzlar va to'lovlar o'chadi.">
           {% csrf_token %}<input type="hidden" name="amal" value="bekor">
           <button class="tugma xato" type="submit">↶ Bekor qilish</button>
-          <span class="sust">Kiritilgan cheklar, qarz hujjatlari va to'lovlar o'chadi; yangi qarzdor va
+          <span class="sust" style="flex:1 1 260px;min-width:0">Kiritilgan cheklar, qarz hujjatlari va to'lovlar o'chadi{% if imp.qoldiqdan_ayir %},
+            ombordan ayirilgan tovarlar qoldiqqa qaytadi{% endif %}; yangi qarzdor va
             tovarlar keyin ishlatilmagan bo'lsa ular ham o'chadi.</span>
         </form>
       {% endif %}

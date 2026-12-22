@@ -51,13 +51,14 @@ class ChekImportTest(KirganTest):
                                              valyuta='dollar')
         self.karimov = yangi_qarzdor('Karimov', 'Anvar', telefon='901234567', hudud='Hudud 3')
 
-    def yukla(self, baytlar, nom='eski dastur.xlsx'):
-        r = self.client.post(reverse('sotuv:hisobot_import'), {
-            'fayl': SimpleUploadedFile(nom, baytlar), 'izoh': 'sinov'})
-        return r
+    def yukla(self, baytlar, nom='eski dastur.xlsx', ayir=False):
+        data = {'fayl': SimpleUploadedFile(nom, baytlar), 'izoh': 'sinov'}
+        if ayir:
+            data['qoldiqdan_ayir'] = 'on'
+        return self.client.post(reverse('sotuv:hisobot_import'), data)
 
-    def qoralama(self, satrlar, **k):
-        r = self.yukla(xlsx(satrlar, **k))
+    def qoralama(self, satrlar, ayir=False, **k):
+        r = self.yukla(xlsx(satrlar, **k), ayir=ayir)
         self.assertEqual(r.status_code, 302, getattr(r, 'context', None) and r.context['form'].errors)
         return ChekImport.objects.latest('pk')
 
@@ -310,6 +311,43 @@ class ChekImportTest(KirganTest):
         self.assertTrue(Qarzdor.objects.filter(pk=toshmatov.pk).exists())
         imp.refresh_from_db()
         self.assertEqual(imp.natija['qolgan']['qarzdorlar'], [toshmatov.pk])
+
+    # ---------- Ombor qoldig'idan ayirish ----------
+
+    def test_stock_deducted_when_option_on_and_restored_on_undo(self):
+        imp = self.qoralama([
+            satr(KUN1, 1, "Naqd", "Sement M400", 3, 65000),
+            satr(KUN1, 1, "Naqd", "Bo'yoq oq", 12, 45, valyuta="$"),   # omborda 10 ta
+            satr(KUN2, 2, "Qarz", "Sement M400", 2, 65000, familiya="Karimov", ism="Anvar"),
+        ], ayir=True)
+        self.assertTrue(imp.qoldiqdan_ayir)
+        yetmaydi = imp.reja['qoldiq_yetmaydi']
+        self.assertEqual([(t['nom'], t['kerak'], t['bor']) for t in yetmaydi],
+                         [("Bo'yoq oq", '12.000', '10.000')])
+        r = self.client.get(reverse('sotuv:hisobot_import_korish', args=[imp.pk]))
+        self.assertContains(r, 'qoldiq yetmaydi')
+        r = self.amal(imp, 'qollash')
+        self.assertContains(r, 'Ombor qoldig')
+        self.sement.refresh_from_db()
+        self.boyoq.refresh_from_db()
+        self.assertEqual((self.sement.qoldiq, self.boyoq.qoldiq), (35, 0))
+        chiqimlar = OmborHarakati.objects.filter(tur='chiqim').order_by('pk')
+        self.assertEqual([h.miqdor for h in chiqimlar], [3, 10, 2])
+        self.assertEqual(timezone.localtime(chiqimlar[0].sana).replace(tzinfo=None), KUN1)
+        imp.refresh_from_db()
+        self.assertEqual(len(imp.natija['yetmadi']), 1)
+        self.amal(imp, 'bekor')
+        self.sement.refresh_from_db()
+        self.boyoq.refresh_from_db()
+        self.assertEqual((self.sement.qoldiq, self.boyoq.qoldiq), (40, 10))
+        self.assertFalse(OmborHarakati.objects.exists())
+
+    def test_stock_untouched_when_option_off(self):
+        imp = self.qoralama([satr(KUN1, 1, "Naqd", "Sement M400", 3, 65000)])
+        self.assertNotIn('qoldiq_yetmaydi', imp.reja)
+        self.amal(imp, 'qollash')
+        self.sement.refresh_from_db()
+        self.assertEqual(self.sement.qoldiq, 40)
 
     def test_delete_draft(self):
         imp = self.qoralama(self.asosiy_fayl())

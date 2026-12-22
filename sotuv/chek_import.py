@@ -574,15 +574,56 @@ def sanoq(reja):
     return n
 
 
-def fayldan_qoralama(fayl, izoh="", foydalanuvchi=None):
+def qoldiq_tekshiruvi(reja):
+    """Qoldiqdan ayirilsa yetmaydigan tovarlar: [{nom, kerak, bor}] (qoralamada ko'rsatiladi)."""
+    from ombor.models import Mahsulot
+    kerak = {}
+    for c in reja.get("cheklar", []):
+        if c["xato"] or c["takror"]:
+            continue
+        for s in c["satrlar"]:
+            if s["mahsulot"]:
+                kerak[s["mahsulot"]] = kerak.get(s["mahsulot"], NOL) + Decimal(s["miqdor"])
+    yetmaydi = []
+    for m in Mahsulot.objects.filter(pk__in=kerak).only("nom", "qoldiq", "birlik"):
+        if kerak[m.pk] > m.qoldiq:
+            yetmaydi.append({"nom": m.nom, "kerak": str(kerak[m.pk]), "bor": str(m.qoldiq),
+                             "birlik": m.birlik})
+    return sorted(yetmaydi, key=lambda x: x["nom"])
+
+
+def fayldan_qoralama(fayl, izoh="", foydalanuvchi=None, qoldiqdan_ayir=False):
     from .models import ChekImport
     varaq, qatorlar = fayldan_oqi(fayl)
     if not qatorlar:
         raise ImportXatosi(f"«{varaq}» varag'ida birorta ham chek qatori yo'q.")
     reja = tahlil(qatorlar)
+    if qoldiqdan_ayir:
+        reja["qoldiq_yetmaydi"] = qoldiq_tekshiruvi(reja)
     return ChekImport.objects.create(
         fayl_nomi=(getattr(fayl, "name", "") or "")[:255], varaq=varaq[:100], izoh=izoh[:200],
+        qoldiqdan_ayir=bool(qoldiqdan_ayir),
         foydalanuvchi=foydalanuvchi if getattr(foydalanuvchi, "pk", None) else None, reja=reja)
+
+
+def _ombordan_ayir(hujjat, qatorlar, sana, imp, natija):
+    """Sotilgan tovarni qoldiqdan ayiradi. Sotuv bo'lib o'tgan — qoldiq yetmasa rad etilmaydi,
+    0 gacha tushadi (yetmagani natijaga yoziladi). Har qator chek sanasi bilan tarixga tushadi."""
+    from django.db.models import F
+    from ombor.models import HarakatTuri, Mahsulot, OmborHarakati
+    for q in qatorlar:
+        m = Mahsulot.objects.select_for_update().get(pk=q.mahsulot_id)
+        miqdor = min(q.miqdor, max(m.qoldiq, NOL))
+        if miqdor < q.miqdor:
+            natija["yetmadi"].append({"nom": m.nom, "kerak": str(q.miqdor), "ayirildi": str(miqdor)})
+        if miqdor <= 0:
+            continue
+        Mahsulot.objects.filter(pk=m.pk).update(qoldiq=F("qoldiq") - miqdor)
+        h = OmborHarakati.objects.create(
+            mahsulot=m, tur=HarakatTuri.CHIQIM, miqdor=miqdor,
+            izoh=f"{hujjat._meta.verbose_name} #{hujjat.pk}: cheklar importi #{imp.pk}"[:200])
+        OmborHarakati.objects.filter(pk=h.pk).update(sana=sana)
+        natija["harakatlar"].append(h.pk)
 
 
 # ---------- Qo'llash ----------
@@ -605,7 +646,7 @@ def qollash(imp):
             raise ImportXatosi("Bu import allaqachon qo'llangan yoki bekor qilingan.")
         qollangan = qollangan_kalitlar(imp.pk)
         natija = {"sotuvlar": [], "qarzlar": [], "tolovlar": [], "qarzdorlar": [],
-                  "tovarlar": [], "kalitlar": [], "otkazildi": 0}
+                  "tovarlar": [], "kalitlar": [], "otkazildi": 0, "harakatlar": [], "yetmadi": []}
         nomlar, _ = _tovarlar()
         qtoliq, qnomlar = _qarzdorlar()
         yangi_qarzdorlar = {}
@@ -682,9 +723,11 @@ def qollash(imp):
             if c["hujjat"] == "sotuv":
                 s = Sotuv.objects.create(kassir_id=c["kassir"], jami=tolandi, jami_dollar=tolandi_d,
                                          kurs=kurs, izoh=izoh, yakunlangan=True)
-                SotuvQator.objects.bulk_create(qator_obyektlari(SotuvQator, sotuv=s))
+                yaratilgan = SotuvQator.objects.bulk_create(qator_obyektlari(SotuvQator, sotuv=s))
                 Sotuv.objects.filter(pk=s.pk).update(sana=sana)
                 natija["sotuvlar"].append(s.pk)
+                if imp.qoldiqdan_ayir:
+                    _ombordan_ayir(s, yaratilgan, sana, imp, natija)
                 if qarzga or qarzga_d:
                     q = Qarz.objects.create(kassir_id=c["kassir"], qarzdor_id=qarzdor(c["qarzdor"]),
                                             sotuv=s, jami=qarzga, jami_dollar=qarzga_d, kurs=kurs,
@@ -696,9 +739,11 @@ def qollash(imp):
                 q = Qarz.objects.create(kassir_id=c["kassir"], qarzdor_id=qid,
                                         jami=qarzga + tolandi, jami_dollar=qarzga_d + tolandi_d,
                                         kurs=kurs, izoh=izoh, yakunlangan=True)
-                QarzQator.objects.bulk_create(qator_obyektlari(QarzQator, qarz=q))
+                yaratilgan = QarzQator.objects.bulk_create(qator_obyektlari(QarzQator, qarz=q))
                 Qarz.objects.filter(pk=q.pk).update(sana=sana)
                 natija["qarzlar"].append(q.pk)
+                if imp.qoldiqdan_ayir:
+                    _ombordan_ayir(q, yaratilgan, sana, imp, natija)
                 # Qarz yozilayotganda darrov to'langan qismi — oldindan to'lov
                 for summa, valyuta in ((tolandi, Valyuta.SOM), (tolandi_d, Valyuta.DOLLAR)):
                     if summa > 0:
@@ -751,6 +796,12 @@ def bekor_qil(imp):
         if toqnash:
             raise ImportXatosi(["Bekor qilib bo'lmaydi — keyin qaytarish bo'lgan:"] + toqnash[:10])
         n = imp.natija or {}
+        # Ombordan ayirilgani qaytadi; import yozgan chiqim yozuvlari tarixdan o'chadi
+        from django.db.models import F
+        from ombor.models import OmborHarakati
+        for h in OmborHarakati.objects.filter(pk__in=n.get("harakatlar", [])):
+            Mahsulot.objects.filter(pk=h.mahsulot_id).update(qoldiq=F("qoldiq") + h.miqdor)
+            h.delete()
         Tolov.objects.filter(pk__in=n.get("tolovlar", [])).delete()
         Qarz.objects.filter(pk__in=n.get("qarzlar", [])).delete()
         Sotuv.objects.filter(pk__in=n.get("sotuvlar", [])).delete()
