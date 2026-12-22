@@ -151,6 +151,38 @@ class KassaTerminal(models.Model):
     etiketka_tayyor = models.BooleanField(default=False)
 
 
+class ChekImport(models.Model):
+    """Boshqa dasturdan (Excel) cheklarni ko'chirish: fayl -> qoralama -> qo'llash -> bekor qilish.
+
+    `reja` — fayldan o'qilgan cheklar (qoralama), `natija` — qo'llashda yaratilgan yozuvlar
+    (bekor qilish shu ro'yxat bo'yicha o'chiradi). Mexanizmi `sotuv/chek_import.py` da.
+    """
+
+    QORALAMA, QOLLANDI, BEKOR = "qoralama", "qollandi", "bekor"
+    HOLATLAR = [(QORALAMA, "Qoralama"), (QOLLANDI, "Qo'llangan"), (BEKOR, "Bekor qilingan")]
+
+    holat = models.CharField("Holat", max_length=10, choices=HOLATLAR, default=QORALAMA,
+                             db_index=True)
+    fayl_nomi = models.CharField("Fayl nomi", max_length=255, blank=True)
+    varaq = models.CharField("Varaq", max_length=100, blank=True)
+    izoh = models.CharField("Izoh", max_length=200, blank=True)
+    foydalanuvchi = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                      on_delete=models.SET_NULL, related_name="chek_importlari")
+    reja = models.JSONField("Reja", default=dict)
+    natija = models.JSONField("Natija", null=True, blank=True)
+    yaratilgan = models.DateTimeField("Yuklangan", auto_now_add=True)
+    qollangan = models.DateTimeField("Qo'llangan", null=True, blank=True)
+    bekor_qilingan = models.DateTimeField("Bekor qilingan", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Cheklar importi"
+        verbose_name_plural = "Cheklar importlari"
+        ordering = ["-yaratilgan"]
+
+    def __str__(self):
+        return f"Import #{self.pk} ({self.fayl_nomi})"
+
+
 class ChekVazifa(models.Model):
     request_key = models.UUIDField(null=True, blank=True, unique=True)
     sotuv = models.OneToOneField(Sotuv, null=True, blank=True, on_delete=models.CASCADE, related_name='chop_vazifa')

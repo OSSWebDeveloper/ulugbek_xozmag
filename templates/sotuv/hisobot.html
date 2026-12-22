@@ -42,7 +42,12 @@
         </tbody>
       </table>
     </div>
-    <h3>Cheklar ro'yxati (oxirgi 500 ta)</h3>
+    <div class="qator tor" style="align-items:center;justify-content:space-between">
+      <h3>Cheklar ro'yxati (oxirgi 500 ta)</h3>
+      <a class="tugma kichik" href="{% url 'sotuv:hisobot_import' %}"
+         title="Boshqa dasturdagi cheklarni Excel fayl orqali kiritish">
+        <svg class="ikon"><use href="#i-yuklash"></use></svg> Import</a>
+    </div>
     <div style="overflow-x:auto">
       <table class="jadval" style="width:100%">
         <thead><tr><th>Chek</th><th>Sana</th><th>Kassir</th><th>Naqd so'm</th><th>Naqd dollar</th></tr></thead>

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load xozmag %}
+
+{% block sarlavha %}Cheklar importi{% endblock %}
+
+{% block tana %}
+<div class="sahifa-keng" style="max-width:1100px">
+  <div class="sarlavha">
+    Cheklar importi
+    <span class="kichik">boshqa dasturdagi sotuvlarni Excel orqali kiritish</span>
+  </div>
+
+  <div class="qator" style="align-items:flex-start">
+    <form method="post" enctype="multipart/form-data" class="quti">
+      {% csrf_token %}
+      <div class="maydon">
+        <label for="{{ form.fayl.id_for_label }}">{{ form.fayl.label }}</label>
+        {{ form.fayl }}
+        {% if form.fayl.errors %}{% for x in form.fayl.errors %}<div class="xato-yozuv">{{ x }}</div>{% endfor %}{% endif %}
+      </div>
+      <div class="maydon">
+        <label for="{{ form.izoh.id_for_label }}">{{ form.izoh.label }}</label>
+        {{ form.izoh }}
+      </div>
+      <button class="tugma asosiy keng" type="submit" style="margin-top:var(--oraliq)">
+        <svg class="ikon"><use href="#i-yuklash"></use></svg> Faylni tekshirish
+      </button>
+      <p class="sust" style="margin-top:10px">Fayl yuklanganda hech narsa yozilmaydi — avval cheklarni
+        ko'rib chiqasiz, keyin «Qo'llash».</p>
+    </form>
+
+    <div class="quti">
+      <div class="ichki-sarlavha">Fayl qanday bo'lishi kerak</div>
+      <p>Har qator — chekdagi bitta tovar. Ustunlar: <b>Sana</b>, <b>Chek</b>, <b>Turi</b> (Naqd / Qarz),
+        <b>Kassir</b>, <b>Tovar nomi</b>, <b>Miqdor</b>, <b>Narxi</b>, <b>Valyuta</b>,
+        <b>To'landi</b>, <b>Qarzga</b>, qarzdor uchun <b>Familiya</b>, <b>Ism</b>, <b>Telefon</b>,
+        <b>Hudud</b>, <b>Izoh</b>. Tartibi muhim emas, ruscha nomlar ham bo'ladi.</p>
+      <ol class="ombor-qadamlar">
+        <li>Bir xil <b>Chek</b> raqamli qatorlar bitta chek bo'ladi.</li>
+        <li>Pul «To'landi» / «Qarzga» ustunlaridan olinadi (so'm va $ alohida); ular bo'sh bo'lsa
+          narx × miqdor, «Turi»ga qarab naqd yoki qarzga.</li>
+        <li>Qarz bo'lsa qarzdor familiya + ism + telefon bo'yicha topiladi, topilmasa hududi bilan
+          yangisi yaratiladi.</li>
+        <li>Tovar <b>nomi</b> bo'yicha topiladi; topilmasa yashirin yangi tovar yaratiladi.</li>
+        <li><b>Ombor qoldig'i o'zgarmaydi</b> — sotuvlar tarix bo'lib kiradi.</li>
+        <li>Avval kiritilgan chek (raqami va kuni bir xil) qayta kiritilmaydi.</li>
+      </ol>
+      <div class="qator tor" style="margin-top:var(--oraliq)">
+        <a class="tugma kichik tinch" href="{% url 'sotuv:hisobot_import_shablon' %}">
+          <svg class="ikon"><use href="#i-yuklab-ol"></use></svg> Bo'sh shablon (namunasi bilan)</a>
+      </div>
+    </div>
+  </div>
+
+  {% if importlar %}
+  <div class="quti">
+    <div class="ichki-sarlavha">Oldingi importlar</div>
+    <div style="overflow-x:auto">
+      <table class="jadval" style="width:100%">
+        <thead><tr><th>#</th><th>Yuklangan</th><th>Fayl</th><th>Holat</th><th class="son">Cheklar</th>
+          <th class="son">Naqd so'm</th><th class="son">Qarzga so'm</th><th class="son">Xato</th></tr></thead>
+        <tbody>
+        {% for i, s in importlar %}
+          <tr>
+            <td><a href="{% url 'sotuv:hisobot_import_korish' i.pk %}">#{{ i.pk }}</a></td>
+            <td>{{ i.yaratilgan|date:"d.m.Y H:i" }}</td>
+            <td>{{ i.fayl_nomi }}{% if i.izoh %} <span class="sust">· {{ i.izoh }}</span>{% endif %}</td>
+            <td>{% if i.holat == 'qoralama' %}<span class="nishon ogoh">qoralama</span>
+                {% elif i.holat == 'qollandi' %}<span class="nishon yashil">qo'llangan</span>
+                {% else %}<span class="nishon">bekor qilingan</span>{% endif %}</td>
+            <td class="son">{{ s.qollanadi }}</td>
+            <td class="son">{{ s.tolandi|pul }}</td>
+            <td class="son">{{ s.qarzga|pul }}</td>
+            <td class="son">{{ s.xato }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <a class="tugma tinch" href="{% url 'sotuv:hisobot' %}">
+    <svg class="ikon"><use href="#i-chap"></use></svg> Hisobotga qaytish
+  </a>
+</div>
+{% endblock %}

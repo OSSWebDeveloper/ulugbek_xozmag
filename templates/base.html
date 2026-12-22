@@ -21,11 +21,11 @@
        href="{% url 'qarz:boshlash' %}">
       <svg class="ikon"><use href="#i-uy"></use></svg> Bosh
     </a>
-    <a class="menyu-tugma {% if ilova == 'sotuv' and bolim != 'hisobot' %}faol{% endif %}"
+    <a class="menyu-tugma {% if ilova == 'sotuv' and bolim|slice:':7' != 'hisobot' %}faol{% endif %}"
        href="{% url 'sotuv:boshlash' %}">
       <svg class="ikon"><use href="#i-savdo"></use></svg> Sotuv
     </a>
-    <a class="menyu-tugma {% if bolim == 'hisobot' and ilova == 'sotuv' %}faol{% endif %}"
+    <a class="menyu-tugma {% if bolim|slice:':7' == 'hisobot' and ilova == 'sotuv' %}faol{% endif %}"
        href="{% url 'sotuv:hisobot' %}">
       <svg class="ikon"><use href="#i-savdo"></use></svg> Hisobot
     </a>
