@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.23.1 — 2026-12-22
+
+Qarz oynasida qarzdor qidiruvi tuzatildi
+
 ## 3.23.0 — 2026-12-22
 
 Kassa tezlashtirildi: chek ochiq PowerShell'da, skaner fonda, to'g'ri yangi chek
