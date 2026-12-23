@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.24.0 — 2026-12-23
+
+Hisobot: «Sof foyda» — so'm va dollarda kelgan tovarlar foydasi, kurs Markaziy bankdan
+
 ## 3.23.1 — 2026-12-22
 
 Qarz oynasida qarzdor qidiruvi tuzatildi
