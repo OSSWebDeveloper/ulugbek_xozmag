@@ -3,6 +3,12 @@ package uz.xozmag.sms
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
+
+/** Telefonning ochiq belgisi — serverda shu yoziladi (`qarz/sms.py` dagi `_belgi` bilan bir xil). */
+fun belgi(kalit: String): String = MessageDigest.getInstance("SHA-256").digest(kalit.toByteArray())
+    .joinToString("") { "%02x".format(it) }.take(16)
 
 /** Bitta SMS ning yakuni. [kod]: saytdagi `natija` qabul qiladigan qiymatlar. */
 data class Natija(val kod: String, val xato: String = "") {
@@ -70,13 +76,12 @@ class Daftar(private val oqi: () -> String, private val yoz: (String) -> Unit) {
 class Sozlama(context: Context) {
     private val p = context.applicationContext.getSharedPreferences("xozmag_sms", Context.MODE_PRIVATE)
 
-    var manzil: String
-        get() = p.getString("manzil", null) ?: "https://xozmag.pythonanywhere.com"
-        set(q) = p.edit().putString("manzil", q).apply()
-
-    var kalit: String
-        get() = p.getString("kalit", "") ?: ""
-        set(q) { p.edit().putString("kalit", q).commit() }
+    /** Shu telefonning o'zi yasagan maxfiy belgisi: sayt telefonni shundan taniydi. */
+    val kalit: String
+        get() = synchronized(qulf) {
+            p.getString("kalit", null) ?: ByteArray(32).also { SecureRandom().nextBytes(it) }
+                .joinToString("") { "%02x".format(it) }.also { p.edit().putString("kalit", it).commit() }
+        }
 
     /** Tanlangan SIM ning o'rni (0, 1); -1 — telefonning standart SIM kartasi. */
     var sim: Int
@@ -95,4 +100,8 @@ class Sozlama(context: Context) {
 
     // commit(): SMS ketishidan oldin albatta diskda bo'lsin
     val daftar = Daftar({ p.getString("daftar", "[]") ?: "[]" }, { p.edit().putString("daftar", it).commit() })
+
+    private companion object {
+        val qulf = Any()
+    }
 }

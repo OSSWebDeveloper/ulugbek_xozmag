@@ -1,19 +1,20 @@
 """Qarzdorlarga oylik SMS (qarz/sms.py): kimga, qachon va ikki marta bormasligi."""
+import hashlib
 import json
+import tempfile
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from ombor.models import Valyuta
 
 from . import sms
-from .models import Hudud, Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov
+from .models import Hudud, Qarz, Qarzdor, SmsXabar, Tolov
 
 GSM7 = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 '.,()/-$!")
 
@@ -62,24 +63,25 @@ class MatnTest(SimpleTestCase):
 
 
 class SmsTest(TestCase):
-    PAROL = "Telefon-parol-2026"
+    kalit = "a" * 64
 
     def setUp(self):
-        cache.clear()
-        self.addCleanup(cache.clear)
-        self.user = get_user_model().objects.create_user(username="egasi", password=self.PAROL)
+        papka = tempfile.TemporaryDirectory()
+        self.addCleanup(papka.cleanup)
+        self.fayl = Path(papka.name) / ".sms_telefon"
+        soz = override_settings(MALUMOT_DIR=Path(papka.name))
+        soz.enable()
+        self.addCleanup(soz.disable)
         self.hudud = Hudud.objects.create(nom="Hudud 1")
         self.soat = vaqt(2027, 1, 3)
         p = patch("django.utils.timezone.now", side_effect=lambda: self.soat)
         p.start()
         self.addCleanup(p.stop)
-        self.kalit = self.ulan()
+        self.tanla(self.kalit)
 
-    def ulan(self):
-        j = Client().post(reverse("qarz:sms_ulash"), json.dumps(
-            {"username": "egasi", "password": self.PAROL, "telefon": "Sinov"}), content_type="application/json")
-        self.assertEqual(j.status_code, 200, j.content)
-        return j.json()["kalit"]
+    def tanla(self, kalit):
+        self.kalit = kalit
+        self.fayl.write_text(hashlib.sha256(kalit.encode()).hexdigest()[:16] + "\n")
 
     def post(self, nom, tana=None, kalit=None):
         return Client().post(reverse("qarz:sms_" + nom), json.dumps(tana or {}),
@@ -101,20 +103,24 @@ class SmsTest(TestCase):
         Qarz.objects.create(qarzdor=q, jami=som, jami_dollar=dollar, yakunlangan=True)
         return q
 
-    def test_kalitsiz_kirib_bolmaydi(self):
-        for nom in ("navbat", "natija"):
-            self.assertEqual(self.post(nom, kalit="a" * 64).status_code, 401)
-            self.assertEqual(self.post(nom, kalit="ў").status_code, 401)
-        self.assertEqual(Client().get(reverse("qarz:sms_holat")).status_code, 401)
-        self.user.is_active = False
-        self.user.save()
-        self.assertEqual(self.post("navbat").status_code, 401)
+    def test_tanlanmagan_telefon_hech_narsa_olmaydi(self):
+        self.qarzdor("Maxfiy")
+        for kalit in ("b" * 64, "ў", "A" * 64, "qisqa"):
+            for nom in ("ulash", "navbat", "natija"):
+                j = self.post(nom, kalit=kalit)
+                self.assertEqual((j.status_code, j.json()), (403, {"xato": "Bu telefon tanlanmagan."}))
+        for ichi in (None, "", "qisqa", "z" * 16):  # fayl yo'q yoki buzuq — hech kimga
+            self.fayl.unlink(missing_ok=True)
+            if ichi is not None:
+                self.fayl.write_text(ichi)
+            self.assertEqual(self.post("navbat").status_code, 403)
+            self.assertEqual(Client().post(reverse("qarz:sms_navbat")).status_code, 403)
+        self.assertFalse(SmsXabar.objects.exists())
 
-    def test_notogri_parol(self):
-        with patch("config.kassa_agent.ULASH_KUTISH", 0):
-            j = Client().post(reverse("qarz:sms_ulash"), {"username": "egasi", "password": "xato"})
-        self.assertEqual(j.status_code, 401)
-        self.assertEqual(SmsTelefon.objects.count(), 1)
+    def test_saytda_korinadigan_narsa_yoq(self):
+        ildiz = Path(__file__).resolve().parent.parent
+        for f in [*(ildiz / "templates").rglob("*.html"), *(ildiz / "static").rglob("*.js")]:
+            self.assertNotRegex(f.read_text(encoding="utf-8"), r"(?i)\bsms", f)
 
     def test_faqat_uchinchi_sanadan(self):
         self.qarzdor()
@@ -221,24 +227,22 @@ class SmsTest(TestCase):
         self.assertEqual(x["telefon"], "+998935554433")
         self.assertFalse(yangi.smslar.exists())
 
-    def test_yangi_telefon_eskisini_uzadi(self):
+    def test_boshqa_telefon_tanlansa_takror_ketmaydi(self):
         self.qarzdor()
         x, = self.navbat()["xabarlar"]
-        eski, self.kalit = self.kalit, self.ulan()
-        self.assertEqual(self.post("navbat", kalit=eski).status_code, 401)
+        self.tanla("b" * 64)
+        self.assertEqual(self.post("navbat", kalit="a" * 64).status_code, 403)
         self.soat = vaqt(2027, 1, 4)
-        self.assertEqual(self.navbat()["xabarlar"], [])
+        self.assertEqual(self.navbat(), {"ochiq": True, "xabarlar": [], "qolgan": 0})
         self.assertEqual(SmsXabar.objects.get(pk=x["id"]).holat, "xato")
 
     def test_holat(self):
         self.qarzdor("Bor")
         self.qarzdor("Raqamsiz", telefon="")
         self.soat = vaqt(2026, 12, 23)
-        j = Client().get(reverse("qarz:sms_holat"), HTTP_AUTHORIZATION="Bearer " + self.kalit)
-        d = j.json()
+        d = self.post("ulash").json()
         self.assertEqual((d["ochiq"], d["keyingi"], d["oladi"], d["raqamsiz"]),
                          (False, "2027-01-03", 1, ["Aliyev Raqamsiz"]))
-        self.assertIn("Aliyev Bor", d["namuna"])
         self.assertFalse(SmsXabar.objects.exists())
 
     def test_buzuq_natija(self):

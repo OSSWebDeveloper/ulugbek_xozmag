@@ -1,6 +1,10 @@
 """Ilovaning `SaytBilanTest` sinovi uchun sayt: xotiradagi baza, haqiqiy qarzdorlarga tegmaydi.
 
-    py -3 sms_ilova/sinov_server.py            (8123-port, 10 daqiqadan keyin o'zi to'xtaydi)
+    py -3 sms_ilova/sinov_server.py                  (8123-port, 30 daqiqadan keyin o'zi to'xtaydi)
+    py -3 sms_ilova/sinov_server.py 901234567        bitta qarzdor, shu raqam bilan — telefonda sinash uchun
+                                                     (`qur.bat assembleDebug`, `adb reverse tcp:8123 tcp:8123`)
+
+Sayt sahifalarini ko'rish: login `egasi`, parol `sinov-parol-2026`.
 """
 import os
 import sys
@@ -20,18 +24,18 @@ django.setup()
 
 from django.contrib.auth import get_user_model  # noqa: E402
 from django.contrib.auth.decorators import login_not_required  # noqa: E402
+from django.contrib.staticfiles.handlers import StaticFilesHandler  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 from django.core.wsgi import get_wsgi_application  # noqa: E402
 from django.http import HttpResponse  # noqa: E402
 from django.urls import path  # noqa: E402
 from wsgiref.simple_server import make_server  # noqa: E402
 
-from config import kassa_agent, urls  # noqa: E402
+from config import urls  # noqa: E402
 from qarz import sms  # noqa: E402
 from qarz.models import Hudud, Qarz, Qarzdor, SmsXabar  # noqa: E402
 
 call_command("migrate", verbosity=0)
-kassa_agent.ULASH_KUTISH = 0
 sms.oyna_ochiq = lambda hozir: True
 
 
@@ -41,10 +45,17 @@ def boshla(request):
     get_user_model().objects.filter(username="egasi").delete()
     get_user_model().objects.create_user("egasi", password="sinov-parol-2026")
     hudud, _ = Hudud.objects.get_or_create(nom="Sinov")
-    for i in range(16):
+    raqam = sys.argv[1] if len(sys.argv) > 1 else ""
+    for i in range(1 if raqam else 16):
         q = Qarzdor.objects.create(ism=f"Ism{i}", familiya="Sinovov", hudud=hudud,
-                                   telefon=f"+998 90 000 00 {i:02}" if i else "")
+                                   telefon=raqam or (f"+998 90 000 00 {i:02}" if i else ""))
         Qarz.objects.create(qarzdor=q, jami=10000 * (i + 1), yakunlangan=True)
+    return HttpResponse("ok")
+
+
+@login_not_required
+def tanla(request, belgi):
+    (Path(papka.name) / ".sms_telefon").write_text(belgi)
     return HttpResponse("ok")
 
 
@@ -55,8 +66,10 @@ def ikki_soat(request):
     return HttpResponse("ok")
 
 
-urls.urlpatterns[:0] = [path("sinov/boshla/", boshla), path("sinov/ikki_soat/", ikki_soat)]
-server = make_server("127.0.0.1", 8123, get_wsgi_application())
-threading.Timer(600, server.shutdown).start()
+urls.urlpatterns[:0] = [path("sinov/boshla/", boshla), path("sinov/tanla/<str:belgi>/", tanla),
+                       path("sinov/ikki_soat/", ikki_soat)]
+boshla(None)
+server = make_server("127.0.0.1", 8123, StaticFilesHandler(get_wsgi_application()))
+threading.Timer(1800, server.shutdown).start()
 print("tayyor", flush=True)
 server.serve_forever()

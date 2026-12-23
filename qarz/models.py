@@ -247,24 +247,6 @@ class Tolov(models.Model):
         return self.valyuta == Valyuta.DOLLAR
 
 
-class SmsTelefon(models.Model):
-    """Qarzdorlarga SMS jo'natadigan telefon (sms_ilova/). Bir vaqtda faqat bittasi ulanadi."""
-
-    kalit_hash = models.CharField(max_length=64, unique=True)
-    nom = models.CharField("Telefon", max_length=100, blank=True)
-    foydalanuvchi = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-                                      related_name="+")
-    ulangan = models.DateTimeField(auto_now_add=True)
-    oxirgi_aloqa = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        verbose_name = "SMS telefon"
-        verbose_name_plural = "SMS telefonlar"
-
-    def __str__(self):
-        return self.nom or f"Telefon #{self.pk}"
-
-
 class SmsXabar(models.Model):
     """Bitta qarzdorga bir oylik eslatma. Oyiga bir kishiga ko'pi bilan bitta."""
 
@@ -284,6 +266,7 @@ class SmsXabar(models.Model):
     xato = models.CharField("Xato", max_length=200, blank=True)
     urinish = models.PositiveSmallIntegerField("Urinish", default=0)
     vaqt = models.DateTimeField("Oxirgi o'zgarish", null=True, blank=True)
+    qurilma = models.CharField("Jo'natgan telefon belgisi", max_length=16, blank=True)
 
     class Meta:
         verbose_name = "SMS"

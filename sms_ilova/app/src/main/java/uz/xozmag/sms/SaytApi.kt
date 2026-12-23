@@ -13,31 +13,21 @@ class SaytXatosi(val kod: Int, matn: String) : Exception(matn)
 
 data class Navbat(val ochiq: Boolean, val xabarlar: List<Xabar>, val qolgan: Int)
 
+/** Faqat tanlangan telefonga keladi. */
 data class SaytHolati(
-    val ochiq: Boolean, val keyingi: String, val oladi: Int, val raqamsiz: List<String>, val namuna: String,
-    val jonatildi: Int, val kutilmoqda: Int, val xato: Int, val xatolar: List<Pair<String, String>>,
+    val ochiq: Boolean, val keyingi: String, val oladi: Int, val raqamsiz: List<String>,
+    val jonatildi: Int, val qolgan: Int, val xato: Int,
 )
 
 /** Sayt bilan aloqa (`qarz/sms.py`). Tarmoq so'rovlari — faqat fon oqimidan chaqiriladi. */
-class SaytApi(manzil: String, private val kalit: String) {
-    private val asos = tartibla(manzil)
+class SaytApi(private val asos: String, private val kalit: String) {
 
-    fun ulash(login: String, parol: String, telefon: String): String =
-        sorov("ulash", JSONObject().put("username", login).put("password", parol).put("telefon", telefon))
-            .getString("kalit")
-
-    fun holat(): SaytHolati {
-        val j = sorov("holat", null)
-        val son = j.getJSONObject("sonlar")
-        val raqamsiz = j.getJSONArray("raqamsiz")
-        val xatolar = j.getJSONArray("xatolar")
-        return SaytHolati(
-            j.getBoolean("ochiq"), j.getString("keyingi"), j.getInt("oladi"),
-            (0 until raqamsiz.length()).map { raqamsiz.getString(it) }, j.getString("namuna"),
-            son.optInt("jonatildi"), son.optInt("kutilmoqda") + son.optInt("berildi"), son.optInt("xato"),
-            (0 until xatolar.length()).map { xatolar.getJSONObject(it) }
-                .map { it.getString("nom") to it.getString("xato") },
-        )
+    /** Telefon tanlanmagan bo'lsa [SaytXatosi] 403. */
+    fun ulash(): SaytHolati {
+        val j = sorov("ulash", JSONObject())
+        val r = j.getJSONArray("raqamsiz")
+        return SaytHolati(j.getBoolean("ochiq"), j.getString("keyingi"), j.getInt("oladi"),
+            (0 until r.length()).map { r.getString(it) }, j.getInt("jonatildi"), j.getInt("qolgan"), j.getInt("xato"))
     }
 
     fun navbat(): Navbat {
@@ -58,7 +48,7 @@ class SaytApi(manzil: String, private val kalit: String) {
         sorov("natija", JSONObject().put("natijalar", m))
     }
 
-    private fun sorov(yol: String, tana: JSONObject?): JSONObject {
+    private fun sorov(yol: String, tana: JSONObject): JSONObject {
         var u: HttpURLConnection? = null
         try {
             u = URL("$asos/sms/$yol/").openConnection() as HttpURLConnection
@@ -66,34 +56,25 @@ class SaytApi(manzil: String, private val kalit: String) {
             u.readTimeout = 60_000  // bepul hostda birinchi javob sekin
             u.useCaches = false
             u.setRequestProperty("User-Agent", "XozmagSms")
-            if (kalit.isNotEmpty()) u.setRequestProperty("Authorization", "Bearer $kalit")
-            if (tana != null) {
-                u.requestMethod = "POST"
-                u.doOutput = true
-                u.setRequestProperty("Content-Type", "application/json")
-                u.outputStream.use { it.write(tana.toString().toByteArray()) }
-            }
+            u.setRequestProperty("Authorization", "Bearer $kalit")
+            u.setRequestProperty("Content-Type", "application/json")
+            u.requestMethod = "POST"
+            u.doOutput = true
+            u.outputStream.use { it.write(tana.toString().toByteArray()) }
             val kod = u.responseCode
             val matn = (if (kod in 200..299) u.inputStream else u.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             val j = try { JSONObject(matn) } catch (e: Exception) { null }
             if (kod !in 200..299) throw SaytXatosi(kod, j?.optString("xato")?.ifBlank { null } ?: "Sayt xatosi ($kod)")
-            return j ?: throw SaytXatosi(kod, "Sayt javobi tushunarsiz. Manzilni tekshiring.")
+            return j ?: throw SaytXatosi(kod, "Sayt javobi tushunarsiz.")
         } catch (e: UnknownHostException) {
-            throw SaytXatosi(0, "Internet yo'q yoki sayt manzili noto'g'ri.")
+            throw SaytXatosi(0, "Internet yo'q.")
         } catch (e: SocketTimeoutException) {
             throw SaytXatosi(0, "Sayt javob bermadi.")
         } catch (e: IOException) {
             throw SaytXatosi(0, "Sayt bilan aloqa bo'lmadi.")
         } finally {
             u?.disconnect()
-        }
-    }
-
-    companion object {
-        fun tartibla(manzil: String): String {
-            val m = manzil.trim().trimEnd('/')
-            return if ("://" in m) m else "https://$m"
         }
     }
 }

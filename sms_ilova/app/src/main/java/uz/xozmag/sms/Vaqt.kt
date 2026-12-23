@@ -15,7 +15,8 @@ object Vaqt {
 
     fun hozir(): ZonedDateTime = Instant.now().atZone(ZONA)
 
-    fun ochiq(v: ZonedDateTime) =
+    /** Sinov nusxasida ([BuildConfig.SINOV]) sana kutilmaydi. */
+    fun ochiq(v: ZonedDateTime) = BuildConfig.SINOV ||
         v.dayOfMonth in KUN..OXIRGI_KUN && v.hour in SOAT_BOSH until SOAT_OXIR
 
     /** Oyna yopiq paytda: keyingi ochilish vaqti (3, 4 yoki 5-sana, soat 10:00). */

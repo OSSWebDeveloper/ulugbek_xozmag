@@ -77,13 +77,13 @@ class SaytBilanTest {
     @Test fun toliq_yol() = runBlocking {
         assumeTrue("Sinov serveri yo'q", asos.isNotEmpty())
         sinov("boshla")  // 15 ta raqamli, 1 ta raqamsiz qarzdor
-        try { SaytApi(asos, "").ulash("egasi", "xato", "T"); error("xato parol o'tdi") } catch (e: SaytXatosi) {
-            assertEquals(401, e.kod)
+        val api = SaytApi(asos, "a".repeat(64))
+        try { motor(api).ishla(); error("tanlanmagan telefon navbat oldi") } catch (e: SaytXatosi) {
+            assertEquals(403, e.kod)
         }
-        val api = SaytApi(asos, SaytApi(asos, "").ulash("egasi", "sinov-parol-2026", "Sinov telefoni"))
-        val h = api.holat()
-        assertEquals(15, h.oladi)
-        assertEquals(1, h.raqamsiz.size)
+        sinov("tanla/${belgi("a".repeat(64))}")
+        assertEquals(15, api.ulash().oladi)
+        assertEquals(1, api.ulash().raqamsiz.size)
 
         // 1-qism: 12 ta; natija saytga yetmay qolsa ham SMS takrorlanmaydi
         val a = motor(api).ishla()
@@ -94,7 +94,6 @@ class SaytBilanTest {
         val b = motor(api) { Natija(Natija.XATO, "SIM da aloqa yo'q") }.ishla()
         assertEquals(3, b.xato)
         assertEquals(125L, b.keyinDaqiqa)
-        assertEquals("SIM da aloqa yo'q", api.holat().xatolar.first().second)
         assertEquals(0, motor(api).ishla().jonatildi)
 
         // 2 soat o'tgach qolgani ketadi. SMS ketib, aytishdan oldin ilova o'chib qoldi deylik
@@ -108,11 +107,12 @@ class SaytBilanTest {
 
         assertEquals(15, ketgan.size)
         assertEquals(15, ketgan.map { it.telefon }.toSet().size)
-        assertEquals(15, api.holat().jonatildi)
+        assertEquals(15, api.ulash().jonatildi)
         assertTrue(daftar.aytilmagan().isEmpty())
 
-        val yangi = SaytApi(asos, "").ulash("egasi", "sinov-parol-2026", "Ikkinchi")
-        try { motor(api).ishla(); error("eski telefon uzilmadi") } catch (e: SaytXatosi) { assertEquals(401, e.kod) }
-        assertEquals(0, motor(SaytApi(asos, yangi)).ishla().jonatildi)
+        val yangi = SaytApi(asos, "b".repeat(64))
+        sinov("tanla/${belgi("b".repeat(64))}")
+        try { motor(api).ishla(); error("eski telefon uzilmadi") } catch (e: SaytXatosi) { assertEquals(403, e.kod) }
+        assertEquals(0, motor(yangi).ishla().jonatildi)
     }
 }

@@ -48,14 +48,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.concurrent.futures.await
 import androidx.core.content.IntentCompat
 import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -85,11 +88,38 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val telefonNomi =
+    if (Build.MODEL.startsWith(Build.MANUFACTURER, true)) Build.MODEL else "${Build.MANUFACTURER} ${Build.MODEL}"
+
 @Composable
 private fun Ekran(qaytish: Int) {
     val c = LocalContext.current
     val s = remember { Sozlama(c) }
-    var ulangan by remember { mutableStateOf(s.kalit.isNotEmpty()) }
+    var holat by remember { mutableStateOf<SaytHolati?>(null) }
+    var xato by remember { mutableStateOf("") }
+    val belgi = remember { belgi(s.kalit).chunked(4).joinToString("-") }
+    val egasi = LocalLifecycleOwner.current
+
+    // Ekran ochiq turganda saytda tanlansa — shu zahoti ko'rinadi
+    LaunchedEffect(Unit) {
+        egasi.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                try {
+                    holat = withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit).ulash() }
+                    xato = ""
+                } catch (e: SaytXatosi) {
+                    if (e.kod == 403) holat = null
+                    xato = when (e.kod) {
+                        403 -> "SMS bu telefondan jo'natilmaydi: hali tanlanmagan"
+                        404 -> "Sayt hali yangilanmagan"
+                        else -> e.message ?: ""
+                    }
+                }
+                delay(30_000)
+            }
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().background(Color.White).safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -99,113 +129,28 @@ private fun Ekran(qaytish: Int) {
             Text("Xozmag SMS", fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("v${BuildConfig.VERSIYA}", color = Color.Gray)
         }
-        if (ulangan) Asosiy(s, qaytish) { ulangan = false } else Kirish(s) { ulangan = true }
-    }
-}
-
-@Composable
-private fun Kirish(s: Sozlama, ulandi: () -> Unit) {
-    val c = LocalContext.current
-    val ish = rememberCoroutineScope()
-    var manzil by rememberSaveable { mutableStateOf(s.manzil.removePrefix("https://")) }
-    var login by rememberSaveable { mutableStateOf("") }
-    var parol by remember { mutableStateOf("") }
-    var xato by remember { mutableStateOf("") }
-    var band by remember { mutableStateOf(false) }
-
-    Text("Saytga kiradigan login va parolingizni yozing.")
-    Maydon(manzil, { manzil = it }, "Sayt", KeyboardType.Uri)
-    Maydon(login, { login = it }, "Login")
-    Maydon(parol, { parol = it }, "Parol", KeyboardType.Password)
-    if (xato.isNotEmpty()) Text(xato, color = Qizil)
-    Tugma(if (band) "Ulanmoqda…" else "Ulash", yoniq = !band && login.isNotBlank() && parol.isNotEmpty()) {
-        band = true
-        ish.launch {
-            try {
-                val toliq = SaytApi.tartibla(manzil)
-                val kalit = withContext(Dispatchers.IO) {
-                    SaytApi(toliq, "").ulash(login.trim(), parol, "${Build.MANUFACTURER} ${Build.MODEL}")
-                }
-                s.manzil = toliq
-                s.kalit = kalit
-                Reja.qoy(c)
-                ulandi()
-            } catch (e: SaytXatosi) {
-                xato = e.message ?: ""
-            } finally {
-                band = false
-            }
-        }
-    }
-}
-
-@Composable
-private fun Asosiy(s: Sozlama, qaytish: Int, uzildi: () -> Unit) {
-    val c = LocalContext.current
-    val ish = rememberCoroutineScope()
-    var holat by remember { mutableStateOf<SaytHolati?>(null) }
-    var xato by remember { mutableStateOf("") }
-    var yangila by remember { mutableIntStateOf(0) }
-    var uzish by remember { mutableStateOf(false) }
-
-    Ruxsatlar(qaytish)
-
-    LaunchedEffect(qaytish, yangila) {
-        try {
-            holat = withContext(Dispatchers.IO) { SaytApi(s.manzil, s.kalit).holat() }
-            xato = ""
-        } catch (e: SaytXatosi) {
-            xato = e.message ?: ""
-            if (e.kod == 401) {
-                s.kalit = ""
-                Reja.toxtat(c)
-                uzildi()
-            }
-        }
-    }
-
-    val h = holat
-    if (xato.isNotEmpty()) Text(xato, color = Qizil)
-    if (h == null) {
-        if (xato.isEmpty()) Text("Yuklanmoqda…", color = Color.Gray)
-    } else {
+        val h = holat
         Quti {
-            val sana = LocalDate.parse(h.keyingi)
-            Text(if (h.ochiq) "Hozir jo'natilmoqda" else "Keyingi SMS", color = Color.Gray)
-            Text("${sana.dayOfMonth}-${OYLAR[sana.monthValue - 1]}, soat ${Vaqt.SOAT_BOSH}:00",
-                fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("Hozirgi hisobda ${h.oladi} ta qarzdorga boradi")
-            if (h.namuna.isNotEmpty()) {
-                Text("SMS matni:", color = Color.Gray)
-                Text("«${h.namuna}»")
+            Text(telefonNomi, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(belgi, color = Color.Gray)
+            if (h == null && xato.isEmpty()) Text("Tekshirilmoqda…", color = Color.Gray)
+            if (h != null) {
+                Text("✓ SMS shu telefondan jo'natiladi", color = Yashil, fontWeight = FontWeight.Bold)
+                val sana = LocalDate.parse(h.keyingi)
+                if (h.ochiq) Text("Hozir jo'natilmoqda")
+                else Text("Keyingisi: ${sana.dayOfMonth}-${OYLAR[sana.monthValue - 1]}, soat ${Vaqt.SOAT_BOSH}:00 · " +
+                    "${h.oladi} ta qarzdorga")
+                if (h.jonatildi + h.qolgan + h.xato > 0)
+                    Text("Shu oy ketdi: ${h.jonatildi}, qoldi: ${h.qolgan}, xato: ${h.xato}")
+                if (h.raqamsiz.isNotEmpty())
+                    Text("Raqami yo'q, SMS bormaydi: ${h.raqamsiz.joinToString(", ")}", fontSize = 14.sp, color = Qizil)
             }
+            if (xato.isNotEmpty()) Text(xato, color = Qizil)
+            if (s.oxirgiXabar.isNotEmpty()) Text("Oxirgi ish: ${s.oxirgiXabar}", fontSize = 14.sp, color = Color.Gray)
         }
-        if (h.jonatildi + h.kutilmoqda + h.xato > 0) Quti {
-            Text("Shu oy", fontWeight = FontWeight.Bold)
-            Text("Jo'natildi: ${h.jonatildi}", color = Yashil)
-            if (h.kutilmoqda > 0) Text(if (h.ochiq) "Navbatda: ${h.kutilmoqda}" else "Jo'natilmay qoldi: ${h.kutilmoqda}")
-            if (h.xato > 0) Text("Xato: ${h.xato}", color = Qizil)
-            for ((nom, x) in h.xatolar) Text("$nom — $x", fontSize = 14.sp)
-        }
-        if (h.raqamsiz.isNotEmpty()) Quti {
-            Text("Telefon raqami yo'q yoki noto'g'ri: ${h.raqamsiz.size} ta", fontWeight = FontWeight.Bold, color = Qizil)
-            Text("Ularga SMS bormaydi. Raqamini saytda qarzdor kartasiga yozing.", fontSize = 14.sp)
-            for (nom in h.raqamsiz) Text(nom, fontSize = 14.sp)
-        }
-        if (h.ochiq) Tugma("Hozir jo'natish") { Reja.ishniBoshla(c) }
-    }
-    if (s.oxirgiXabar.isNotEmpty()) Text("Oxirgi ish: ${s.oxirgiXabar}", fontSize = 14.sp, color = Color.Gray)
-    Tugma("Yangilash", rang = Color.Gray) { yangila++ }
-
-    SimTanlash(s, qaytish)
-    SinovSms(s, h?.namuna.orEmpty())
-
-    Tugma(if (uzish) "Aniqmi? SMS lar ketmay qoladi" else "Saytdan uzish", rang = if (uzish) Qizil else Color.Gray) {
-        if (uzish) {
-            s.kalit = ""
-            Reja.toxtat(c)
-            uzildi()
-        } else uzish = true
+        Ruxsatlar(qaytish)
+        SimTanlash(s, qaytish)
+        SinovSms(s)
     }
 }
 
@@ -272,7 +217,7 @@ private fun SimTanlash(s: Sozlama, qaytish: Int) {
 }
 
 @Composable
-private fun SinovSms(s: Sozlama, namuna: String) {
+private fun SinovSms(s: Sozlama) {
     val c = LocalContext.current
     val ish = rememberCoroutineScope()
     var raqam by rememberSaveable { mutableStateOf("") }
@@ -287,7 +232,7 @@ private fun SinovSms(s: Sozlama, namuna: String) {
             yoniq = !band && r.length == 12 && r.startsWith("998")) {
             band = true
             ish.launch {
-                val n = SmsYuboruvchi(c, s.sim).yubor("+$r", namuna.ifEmpty { "Xozmag SMS: sinov xabari." })
+                val n = SmsYuboruvchi(c, s.sim).yubor("+$r", "Xozmag SMS: sinov xabari.")
                 natija = if (n.kod == Natija.JONATILDI) "SMS ketdi" else n.xato
                 band = false
             }
@@ -320,6 +265,4 @@ private fun Tugma(matn: String, rang: Color = Kok, yoniq: Boolean = true, bos: (
 @Composable
 private fun Maydon(qiymat: String, ozgardi: (String) -> Unit, nom: String, tur: KeyboardType = KeyboardType.Text) =
     OutlinedTextField(qiymat, ozgardi, Modifier.fillMaxWidth(), label = { Text(nom) }, singleLine = true,
-        shape = Burchaksiz, keyboardOptions = KeyboardOptions(keyboardType = tur, autoCorrectEnabled = false),
-        visualTransformation = if (tur == KeyboardType.Password) PasswordVisualTransformation()
-        else androidx.compose.ui.text.input.VisualTransformation.None)
+        shape = Burchaksiz, keyboardOptions = KeyboardOptions(keyboardType = tur, autoCorrectEnabled = false))

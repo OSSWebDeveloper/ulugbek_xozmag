@@ -46,7 +46,6 @@ object Reja {
     private val tarmoq = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     fun qoy(c: Context, keyinDaqiqa: Long? = null) {
-        if (Sozlama(c).kalit.isEmpty()) return
         val hozir = Vaqt.hozir()
         val vaqt = when {
             keyinDaqiqa != null && Vaqt.ochiq(hozir.plusMinutes(keyinDaqiqa)) -> hozir.plusMinutes(keyinDaqiqa)
@@ -65,11 +64,6 @@ object Reja {
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build())
     }
 
-    fun toxtat(c: Context) {
-        c.getSystemService(AlarmManager::class.java).cancel(budilnik(c))
-        WorkManager.getInstance(c).cancelAllWork()
-    }
-
     private fun budilnik(c: Context) = PendingIntent.getBroadcast(c, 1, Intent(c, VaqtKeldi::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
@@ -86,7 +80,6 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
 
     override suspend fun doWork(): Result {
         val s = Sozlama(applicationContext)
-        if (s.kalit.isEmpty()) return Result.success()
         // Soatlik ish bilan budilnik ustma-ust tushsa bittasi yetadi
         if (!qulf.tryLock()) return Result.success()
         try {
@@ -102,7 +95,7 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                 return Result.success()
             }
             val sms = SmsYuboruvchi(applicationContext, s.sim)
-            val x = Motor(SaytApi(s.manzil, s.kalit), s.daftar, { sms.yubor(it.telefon, it.matn) },
+            val x = Motor(SaytApi(BuildConfig.SAYT, s.kalit), s.daftar, { sms.yubor(it.telefon, it.matn) },
                 { s.oxirgiQism = System.currentTimeMillis() }).ishla(yangi = !yaqinda)
             if (x.jonatildi + x.xato > 0) {
                 val matn = buildString {
@@ -116,8 +109,8 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
             Reja.qoy(applicationContext, if (yaqinda) Motor.ORALIQ - otgan else x.keyinDaqiqa)
         } catch (e: SaytXatosi) {
             s.oxirgiXabar = e.message ?: ""
-            if (e.kod == 401) xabarBer("${e.message} SMS jo'natilmayapti.")
-            Reja.qoy(applicationContext, Motor.ORALIQ)
+            // Boshqa telefon tanlangan bo'lsa bu telefonda ish yo'q; tanlansa bir soat ichida o'zi boshlaydi
+            Reja.qoy(applicationContext, if (e.kod == 403) 60 else Motor.ORALIQ)
         } catch (e: CancellationException) {
             // Android ishni to'xtatdi: qolgani soatlik ishda davom etadi
             Reja.qoy(applicationContext, Motor.ORALIQ)

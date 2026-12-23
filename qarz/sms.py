@@ -3,8 +3,14 @@
 Har oyning 3-sanasida qarzi bor har bir qarzdorga bitta SMS boradi. SMS telefonning SIM
 kartasidan ketadi; sayt faqat kimga va nima yozilishini aytadi:
 
+    ilova → ulash/    shu telefon tanlanganmi, tanlangan bo'lsa holati
     ilova → navbat/   navbatdagi xabarlar (ko'pi bilan LIMIT ta)
     ilova → natija/   har bir xabar ketdimi yoki xatomi
+
+Saytda sahifasi yo'q, ilovada login-parol yo'q. SMS qaysi telefondan ketishi serverdagi
+`MALUMOT_DIR/.sms_telefon` faylida: ichida o'sha telefonning ilovada ko'rinadigan 16 belgili belgisi
+(`python sms_ilova/telefon_tanla.py` yozadi). Belgi — telefondagi maxfiy kalitning xeshi, undan
+kalitni topib bo'lmaydi. Boshqa telefonlarga qarzdorlar haqida hech narsa berilmaydi.
 
 Bir kishiga ikki marta SMS bormasligi uchun:
   * oy + qarzdor bo'yicha bitta yozuv (`sms_oyiga_bitta`);
@@ -16,24 +22,24 @@ import hashlib
 import hmac
 import json
 import re
-import secrets
 import unicodedata
 from datetime import timedelta
 from decimal import Decimal
 from functools import wraps
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.db.models import Count, F, Sum
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_POST
 
-from config.kassa_agent import login_tekshir, sayt_manzili
 from ombor.models import Valyuta
 
-from .models import Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov
+from .models import Qarz, Qarzdor, SmsXabar, Tolov
 
 # Ilovadagi Vaqt.kt bilan bir xil bo'lishi shart
 KUN = 3              # shu sanada boshlanadi
@@ -144,71 +150,50 @@ def sonlar(oy):
 
 # ---------- Ilova bilan aloqa ----------
 
-def _digest(kalit):
-    return hashlib.sha256(kalit.encode("utf-8")).hexdigest()
+def tanlangan_belgi():
+    try:
+        belgi = (Path(settings.MALUMOT_DIR) / ".sms_telefon").read_text(encoding="utf-8").strip().lower()
+    except (OSError, UnicodeError):
+        return ""
+    return belgi if re.fullmatch(r"[0-9a-f]{16}", belgi) else ""
+
+
+def _belgi(request):
+    """So'rov yuborgan telefonning belgisi; kalit noto'g'ri ko'rinishda bo'lsa ''."""
+    bosh, _, kalit = request.headers.get("Authorization", "").partition(" ")
+    if bosh != "Bearer" or not re.fullmatch(r"[0-9a-f]{64}", kalit):
+        return ""
+    return hashlib.sha256(kalit.encode()).hexdigest()[:16]
 
 
 def telefon_kerak(view):
-    """Bearer kaliti ulangan telefonniki bo'lsa `view` ga uni uzatadi."""
+    """Faqat tanlangan telefon uchun."""
     @wraps(view)
     def ichki(request):
-        bosh, _, kalit = request.headers.get("Authorization", "").partition(" ")
-        xesh = _digest(kalit)
-        telefon = None
-        if bosh == "Bearer" and len(kalit) == 64:
-            telefon = SmsTelefon.objects.filter(kalit_hash=xesh, foydalanuvchi__is_active=True).first()
-        if not telefon or not hmac.compare_digest(telefon.kalit_hash, xesh):
-            return JsonResponse({"xato": "Telefon saytdan uzilgan. Qayta ulang."}, status=401)
-        SmsTelefon.objects.filter(pk=telefon.pk).update(oxirgi_aloqa=timezone.now())
+        belgi = _belgi(request)
+        if not belgi or not hmac.compare_digest(belgi, tanlangan_belgi()):
+            return JsonResponse({"xato": "Bu telefon tanlanmagan."}, status=403)
+        request.sms_belgi = belgi
         javob = view(request)
         javob["Cache-Control"] = "no-store"
         return javob
     return csrf_exempt(login_not_required(ichki))
 
 
-@csrf_exempt
-@login_not_required
+@telefon_kerak
 @require_POST
 def ulash(request):
-    """Login-parol → telefon kaliti. Yangi telefon ulansa eskisi uziladi."""
-    user, xato = login_tekshir(request)
-    if xato:
-        return xato
-    nom = ""
-    if request.content_type == "application/json":
-        nom = str(json.loads(request.body).get("telefon", ""))[:100]
-    kalit = secrets.token_hex(32)
-    with transaction.atomic():
-        SmsTelefon.objects.all().delete()
-        SmsTelefon.objects.create(kalit_hash=_digest(kalit), nom=nom, foydalanuvchi=user)
-        # Oldingi telefonga berilgani ketgan-ketmagani noma'lum — ikki marta bormasin
-        SmsXabar.objects.filter(holat=H.BERILDI).update(
-            holat=H.XATO, xato="Natijasi noma'lum: telefon qayta ulangan", vaqt=timezone.now())
-    javob = JsonResponse({"url": sayt_manzili(request), "kalit": kalit})
-    javob["Cache-Control"] = "no-store"
-    return javob
-
-
-@telefon_kerak
-@require_GET
-def holat(request):
-    """Ilova ekrani uchun: keyingi safar kimlarga boradi, shu oy nima bo'ldi."""
+    """Ilova ekrani uchun: keyingi safar nechta odamga, shu oy nima bo'ldi, kimga bormaydi."""
     hozir = timezone.localtime()
     oy = hozir.date().replace(day=1)
     qarzlar = qarzi_borlar()
     odamlar = [q for q in Qarzdor.objects.all() if q.pk in qarzlar]
-    raqamli = [q for q in odamlar if telefon_raqami(q.telefon)]
+    raqamsiz = [q.toliq_ism for q in odamlar if not telefon_raqami(q.telefon)]
+    son = sonlar(oy)
     return JsonResponse({
-        "ochiq": oyna_ochiq(hozir),
-        "keyingi": keyingi_sana(hozir).isoformat(),
-        "oladi": len(raqamli),
-        "raqamsiz": [q.toliq_ism for q in odamlar if not telefon_raqami(q.telefon)],
-        "namuna": xabar_matni(raqamli[0], *qarzlar[raqamli[0].pk]) if raqamli else "",
-        "oy": oy.isoformat(),
-        "sonlar": sonlar(oy),
-        "xatolar": [{"nom": x.qarzdor.toliq_ism, "xato": x.xato}
-                    for x in SmsXabar.objects.filter(oy=oy).exclude(xato="")
-                    .exclude(holat=H.JONATILDI).select_related("qarzdor")],
+        "ochiq": oyna_ochiq(hozir), "keyingi": keyingi_sana(hozir).isoformat(),
+        "oladi": len(odamlar) - len(raqamsiz), "raqamsiz": raqamsiz,
+        "jonatildi": son[H.JONATILDI], "qolgan": son[H.KUTILMOQDA] + son[H.BERILDI], "xato": son[H.XATO],
     })
 
 
@@ -232,6 +217,11 @@ def navbat(request):
             if len(beriladi) == LIMIT:
                 break
             if x.holat == H.BERILDI:
+                if x.qurilma != request.sms_belgi:
+                    # Oldingi telefonga berilgan, ketgan-ketmagani noma'lum — ikki marta bormasin
+                    x.holat, x.xato, x.vaqt = H.XATO, "Natijasi noma'lum: telefon almashtirilgan", hozir
+                    x.save()
+                    continue
                 if hozir - x.vaqt < QAYTA_BERISH:
                     continue
             else:
@@ -251,7 +241,7 @@ def navbat(request):
                         x.vaqt = hozir
                         x.save()
                     continue
-            x.vaqt = hozir
+            x.vaqt, x.qurilma = hozir, request.sms_belgi
             x.save()
             beriladi.append({"id": x.pk, "urinish": x.urinish, "telefon": x.telefon, "matn": x.matn})
     son = sonlar(oy)
@@ -285,4 +275,4 @@ def natija(request):
                 x.holat, x.xato = H.XATO, xato or "Natijasi noma'lum"
             x.vaqt = hozir
             x.save()
-    return JsonResponse({"ok": True, "sonlar": sonlar(timezone.localdate().replace(day=1))})
+    return JsonResponse({"ok": True})

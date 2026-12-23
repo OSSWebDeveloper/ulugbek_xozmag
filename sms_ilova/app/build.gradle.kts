@@ -27,6 +27,8 @@ android {
         versionCode = katta * 10000 + orta * 100 + kichik
         versionName = versiya
         buildConfigField("String", "VERSIYA", "\"$versiya\"")
+        buildConfigField("String", "SAYT", "\"https://xozmag.pythonanywhere.com\"")
+        buildConfigField("boolean", "SINOV", "false")
     }
     signingConfigs {
         if (kalitFayl.exists()) create("chiqarish") {
@@ -37,6 +39,12 @@ android {
         }
     }
     buildTypes {
+        // Telefonda sinash uchun alohida nusxa: kompyuterdagi sinov_server.py ga (adb reverse) ulanadi
+        debug {
+            applicationIdSuffix = ".sinov"
+            buildConfigField("String", "SAYT", "\"http://127.0.0.1:8123\"")
+            buildConfigField("boolean", "SINOV", "true")
+        }
         release {
             isMinifyEnabled = false
             // Kalitsiz yig'ilgan APK eskisining ustiga o'rnatilmaydi — debug kalitiga jimgina o'tmaymiz
@@ -54,7 +62,7 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.1.0")

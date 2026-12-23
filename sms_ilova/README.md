@@ -7,12 +7,14 @@ bitta SMS jo'natadi. SMS telefonning o'z SIM kartasidan ketadi. Kimga va nima yo
 - Telefon 3-sanada o'chiq bo'lsa, 4–5-sanada (10:00–20:00) davom etadi. 5-sanadan keyin o'sha oy uchun jo'natmaydi.
 - Android bitta ilovaga 30 daqiqada 30 ta SMS ga ruxsat beradi, shuning uchun 16 daqiqada 12 tadan ketadi.
 - Summa jo'natish paytida hisoblanadi: shu orada to'lagan odamga SMS bormaydi.
-- Bir vaqtda bitta telefon ulanadi; yangisi ulansa eskisi uziladi.
+- Ilovada login-parol, saytda esa hech qanday sahifa yo'q. Ilova faqat SMS qaysi telefondan ketishini bildiradi:
+  ekranida telefonning 16 belgili belgisi turadi, serverda shu belgi yozilgan telefon jo'natadi.
 
 ## O'rnatish
 
 1. APK ni telefonga o'tkazing (USB: `adb install -r Xozmag-SMS.apk`, yoki o'zingizga Telegram orqali yuborib oching).
-2. Ilovada saytning login va parolini kiriting.
+2. Ilovani oching va ekrandagi belgini serverga yozing: `py -3 sms_ilova/telefon_tanla.py 1a2b-3c4d-5e6f-7a8b`
+   (`--ochir` — SMS butunlay to'xtaydi).
 3. Ruxsatlarni bering, qizil ogohlantirishlar qolmasin. «Ruxsat» tugmasi ishlamasa:
    Sozlamalar → Ilovalar → Xozmag SMS → ⋮ → «Allow restricted settings».
    TECNO/Infinix/Xiaomi da qo'shimcha: ilova uchun «Autostart» ni yoqing.
