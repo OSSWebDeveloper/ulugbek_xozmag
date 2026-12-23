@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.25.1 — 2026-12-23
+
+SMS: telefon login-parolsiz tanlanadi, saytda ko'rinadigan o'zgarish yo'q
+
 ## 3.25.0 — 2026-12-23
 
 Qarzdorlarga har oyning 3-sanasida SMS eslatma — telefondagi «Xozmag SMS» ilovasi orqali
