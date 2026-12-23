@@ -1,7 +1,7 @@
 """Naqd sotuv manzillari."""
 from django.urls import path
 
-from . import views, hisobot
+from . import views, foyda, hisobot
 from . import chek_views
 from . import chek_import_views
 
@@ -10,6 +10,7 @@ app_name = "sotuv"
 urlpatterns = [
     path("hisobot/", hisobot.sahifa, name="hisobot"),
     # «hisobot» bilan boshlanadi — yon menyuda «Hisobot» faol turadi (base.html)
+    path("hisobot/foyda/", foyda.natija, name="hisobot_foyda"),
     path("hisobot/import/", chek_import_views.sahifa, name="hisobot_import"),
     path("hisobot/import/shablon/", chek_import_views.shablon, name="hisobot_import_shablon"),
     path("hisobot/import/<int:pk>/", chek_import_views.korish, name="hisobot_import_korish"),

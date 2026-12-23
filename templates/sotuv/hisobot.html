@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load xozmag %}
+{% load xozmag statik_versiya %}
 
 {% block sarlavha %}Kassa hisoboti — Ulug'bek Xozmag{% endblock %}
 {% block tana %}
@@ -27,7 +27,10 @@
     <div class="maydon"><label>&nbsp;</label><button class="tugma yashil" type="submit">Ko'rsatish</button></div>
   </form>
   <div class="quti">
-    <h3>Jami: {{ soni }} ta chek</h3>
+    <div class="qator tor" style="align-items:center;justify-content:space-between">
+      <h3>Jami: {{ soni }} ta chek</h3>
+      <button type="button" class="tugma yashil" id="foyda-tugma">Sof foyda</button>
+    </div>
     <p><b>Naqd so'm:</b> {{ jami_som|pul }} so'm</p>
     <p><b>Naqd dollar:</b> {{ jami_dollar|tekis }} $</p>
     <h3>Kassalar kesimida</h3>
@@ -63,4 +66,36 @@
     {% if soni > 500 %}<p class="kichik">Faqat oxirgi 500 ta chek ko'rsatildi; jami hisob barcha cheklar bo'yicha.</p>{% endif %}
   </div>
 </div>
+
+<div class="oyna-fon" id="foyda-oyna">
+  <div class="oyna foyda-oyna" role="dialog" aria-modal="true" aria-labelledby="foyda-nom">
+    <div class="oyna-bosh">
+      <span id="foyda-nom">Sof foyda</span>
+      <button type="button" class="tugma tinch kichik" data-yop>
+        <svg class="ikon"><use href="#i-yopish"></use></svg> Yopish (Esc)
+      </button>
+    </div>
+    <div class="oyna-tana">
+      <form id="foyda-forma" class="foyda-forma" action="{% url 'sotuv:hisobot_foyda' %}" autocomplete="off">
+        <div class="maydon">
+          <label for="foyda-dan">Boshlanish sanasi</label>
+          <input class="kirish" type="date" id="foyda-dan" name="dan" value="{{ bugun|date:'Y-m-d' }}" required>
+        </div>
+        <div class="maydon">
+          <label for="foyda-gacha">Tugash sanasi</label>
+          <input class="kirish" type="date" id="foyda-gacha" name="gacha" value="{{ bugun|date:'Y-m-d' }}" required>
+        </div>
+        <div class="maydon">
+          <label for="foyda-kurs">Dollar kursi (so'm)</label>
+          <input class="kirish raqam-maydon pul-maydon" type="text" inputmode="decimal" id="foyda-kurs" name="kurs"
+                 value="{% if oxirgi_kurs %}{{ oxirgi_kurs.qiymat|tekis }}{% endif %}" required>
+        </div>
+        <button class="tugma yashil" type="submit" id="foyda-hisobla">Hisoblash</button>
+        <div class="kichik foyda-manba" id="foyda-manba"></div>
+      </form>
+      <div id="foyda-natija" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+<script src="{% statik 'js/foyda.js' %}"></script>
 {% endblock %}

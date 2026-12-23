@@ -1633,3 +1633,14 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 .tarozi-oyna #rongta-holat { margin: 0 0 6px; line-height: 1.5; overflow-wrap: anywhere; }
 .tarozi-oyna #rongta-hisob { margin: 0 0 var(--oraliq); line-height: 1.5; }
 @media (max-width: 600px) { .tarozi-korsatkichlar { grid-template-columns: 1fr; } }
+
+/* ================= Hisobot: «Sof foyda» oynasi ================= */
+.oyna.foyda-oyna { max-width: 900px; }
+.foyda-forma { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px var(--oraliq); align-items: end; }
+.foyda-forma .maydon { margin-bottom: 0; }
+.foyda-manba { grid-column: 1 / -1; min-height: 18px; }
+.foyda-korsatkichlar { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--oraliq); margin: 12px 0 10px; }
+.foyda-korsatkichlar .qiymati { white-space: nowrap; }
+.foyda-royxat summary { cursor: pointer; padding: 6px 0; }
+.foyda-royxat .jadval { width: 100%; }
+@media (max-width: 684px) { .foyda-forma, .foyda-korsatkichlar { grid-template-columns: 1fr; } }

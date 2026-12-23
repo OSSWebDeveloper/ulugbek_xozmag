@@ -1,5 +1,6 @@
 """Server kassa hisobotlari va mahsulot xarid narxi testlari."""
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -15,6 +16,10 @@ class HisobotTests(TestCase):
         self.kassir1 = user_model.objects.create_user(username="kassa_one", password="test-password")
         self.kassir2 = user_model.objects.create_user(username="kassa_two", password="test-password")
         self.client.force_login(self.kassir1)
+        # «Sof foyda» oynasi kursni so'raydi — sinov tarmoqqa chiqmasin
+        bank = patch("ombor.markaziy_bank.bankdan_sora", return_value=None)
+        bank.start()
+        self.addCleanup(bank.stop)
 
     def test_only_finished_non_cancelled_sales_and_returns(self):
         Sotuv.objects.create(

@@ -6,6 +6,7 @@ from django.db.models import Count, F, Sum
 from django.shortcuts import render
 from django.utils import timezone
 
+from ombor.xizmat import oxirgi_kurs
 from sotuv.models import Sotuv
 
 NOL = Decimal("0")
@@ -62,4 +63,5 @@ def sahifa(request):
         "sotuvlar": sotuvlar[:500], "soni": sotuvlar.count(),
         "jami_som": hisob["som"] or NOL,
         "jami_dollar": hisob["dollar"] or NOL,
+        "bugun": bugun, "oxirgi_kurs": oxirgi_kurs(),
     })

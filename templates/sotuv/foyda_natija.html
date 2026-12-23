@@ -1,0 +1,48 @@
+{% load xozmag %}
+{% if xato %}
+<div class="xato-yozuv">{{ xato }}</div>
+{% else %}
+<div class="foyda-korsatkichlar">
+  <div class="korsatkich">
+    <div class="nomi">Sotildi</div>
+    <div class="qiymati">{{ tushum|pul }} so'm</div>
+  </div>
+  <div class="korsatkich">
+    <div class="nomi">Kelish narxi</div>
+    <div class="qiymati">{{ tannarx|pul }} so'm</div>
+  </div>
+  <div class="korsatkich {% if foyda < 0 %}ogoh{% else %}diqqat{% endif %}" id="foyda-jami">
+    <div class="nomi">Sof foyda</div>
+    <div class="qiymati">{{ foyda|pul }} so'm</div>
+  </div>
+</div>
+<p class="kichik">
+  {{ dan|date:"d.m.Y" }}{% if dan != gacha %} — {{ gacha|date:"d.m.Y" }}{% endif %}, {{ cheklar }} ta savdo,
+  1 $ = {{ kurs|tekis }} so'm{% if foiz is not None %}, foyda tushumning {{ foiz|floatformat:1 }} foizi{% endif %}.
+  Qarzga sotilgani ham kirgan. Ijara, oylik kabi xarajatlar ayirilmagan.
+</p>
+{% if kirmagan_soni %}
+<details class="foyda-royxat" id="foyda-kirmagan">
+  <summary class="ogoh-yozuv">{{ kirmagan_soni }} xil tovar hisobga kirmadi ({{ chiqarilgan|pul }} so'mlik savdo): kelish narxini to'g'rilang</summary>
+  <table class="jadval">
+    <thead><tr><th>Kod</th><th>Tovar</th><th>Sabab</th></tr></thead>
+    <tbody>{% for m, sabab in kirmagan %}
+      <tr><td>{{ m.kod }}</td><td><a href="{% url 'ombor:mahsulot_tahrir' m.pk %}">{{ m.nom }}</a></td><td>{{ sabab }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% if kirmagan_soni > kirmagan|length %}<p class="kichik">Birinchi {{ kirmagan|length }} tasi ko'rsatildi.</p>{% endif %}
+</details>
+{% endif %}
+{% if qadoqli_soni %}
+<details class="foyda-royxat">
+  <summary>{{ qadoqli_soni }} xil tovarning kelish narxi butun qadoqniki deb olindi va bo'lindi</summary>
+  <table class="jadval">
+    <thead><tr><th>Kod</th><th>Tovar</th><th>Qadoq</th><th>Bittasining kelishi</th></tr></thead>
+    <tbody>{% for m, birlik in qadoqli %}
+      <tr><td>{{ m.kod }}</td><td><a href="{% url 'ombor:mahsulot_tahrir' m.pk %}">{{ m.nom }}</a></td>
+      <td>{{ m.birlik_qoidasi }}</td><td>{{ birlik|pul }} so'm</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</details>
+{% endif %}
+{% endif %}
