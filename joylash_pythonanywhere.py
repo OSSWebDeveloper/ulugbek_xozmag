@@ -35,7 +35,7 @@ API = 'https://www.pythonanywhere.com/api/v0/user/%s/'
 PYTHON = 'python313'
 TALABLAR = 'Django==6.1.1\nopenpyxl==3.1.5\n'
 # Hostda kerak bo'lmaydigan narsalar (o'rnatuvchi, server kompyuteri skriptlari)
-KERAKSIZ = ('db.sqlite3', '.claude/', '.github/', 'ornatuvchi/', 'soruda_kompyuter/')
+KERAKSIZ = ('db.sqlite3', '.claude/', '.github/', 'ornatuvchi/', 'soruda_kompyuter/', 'sms_ilova/')
 
 
 def token_ol():

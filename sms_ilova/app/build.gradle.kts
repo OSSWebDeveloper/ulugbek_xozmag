@@ -1,0 +1,67 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Imzo kaliti ombordan tashqarida turadi (ombor ochiq). U yo'qolsa ilovani yangilab bo'lmaydi.
+val kalitFayl = file("D:/android/kalitlar/xozmag_sms.properties")
+val kalit = Properties().apply { if (kalitFayl.exists()) kalitFayl.inputStream().use { load(it) } }
+
+val versiya = rootProject.file("versiya.txt").readText().trim()
+val (katta, orta, kichik) = versiya.split(".").map(String::toInt)
+
+// C: da joy kam
+layout.buildDirectory.set(file("D:/android/build/xozmag_sms"))
+
+android {
+    namespace = "uz.xozmag.sms"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "uz.xozmag.sms"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = katta * 10000 + orta * 100 + kichik
+        versionName = versiya
+        buildConfigField("String", "VERSIYA", "\"$versiya\"")
+    }
+    signingConfigs {
+        if (kalitFayl.exists()) create("chiqarish") {
+            storeFile = file(kalit.getProperty("storeFile"))
+            storePassword = kalit.getProperty("storePassword")
+            keyAlias = kalit.getProperty("keyAlias")
+            keyPassword = kalit.getProperty("keyPassword")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Kalitsiz yig'ilgan APK eskisining ustiga o'rnatilmaydi — debug kalitiga jimgina o'tmaymiz
+            if (kalitFayl.exists()) signingConfig = signingConfigs.getByName("chiqarish")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true; buildConfig = true }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.1.0")
+    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}

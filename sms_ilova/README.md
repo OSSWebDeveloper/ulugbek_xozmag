@@ -1,0 +1,31 @@
+# Xozmag SMS — telefon ilovasi
+
+Har oyning **3-sanasida soat 10:00 dan** qarzi bor har bir qarzdorga «qarzingizni to'lang» mazmunida
+bitta SMS jo'natadi. SMS telefonning o'z SIM kartasidan ketadi. Kimga va nima yozilishini sayt aytadi
+(`qarz/sms.py`), telefon faqat internet bo'lsa bo'ldi — do'konda turishi shart emas.
+
+- Telefon 3-sanada o'chiq bo'lsa, 4–5-sanada (10:00–20:00) davom etadi. 5-sanadan keyin o'sha oy uchun jo'natmaydi.
+- Android bitta ilovaga 30 daqiqada 30 ta SMS ga ruxsat beradi, shuning uchun 16 daqiqada 12 tadan ketadi.
+- Summa jo'natish paytida hisoblanadi: shu orada to'lagan odamga SMS bormaydi.
+- Bir vaqtda bitta telefon ulanadi; yangisi ulansa eskisi uziladi.
+
+## O'rnatish
+
+1. APK ni telefonga o'tkazing (USB: `adb install -r Xozmag-SMS.apk`, yoki o'zingizga Telegram orqali yuborib oching).
+2. Ilovada saytning login va parolini kiriting.
+3. Ruxsatlarni bering, qizil ogohlantirishlar qolmasin. «Ruxsat» tugmasi ishlamasa:
+   Sozlamalar → Ilovalar → Xozmag SMS → ⋮ → «Allow restricted settings».
+   TECNO/Infinix/Xiaomi da qo'shimcha: ilova uchun «Autostart» ni yoqing.
+4. «Sinov SMS» bilan o'z raqamingizga jo'natib ko'ring.
+
+## Yig'ish va sinash
+
+    qur.bat assembleRelease        APK: D:\android\build\xozmag_sms\outputs\apk\release\
+
+Imzo kaliti ombordan tashqarida: `D:\android\kalitlar\xozmag_sms.*`. **Yo'qolsa ilovani yangilab bo'lmaydi** —
+zaxirasini saqlang. Versiya: `versiya.txt` (saytnikidan alohida).
+
+    py -3 sms_ilova/sinov_server.py                                   (alohida oynada)
+    set XOZMAG_SINOV=http://127.0.0.1:8123 && qur.bat testReleaseUnitTest
+
+Jo'natish vaqti ikki joyda yozilgan, birga o'zgartiring: `qarz/sms.py` va `Vaqt.kt`.

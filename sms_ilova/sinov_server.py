@@ -1,0 +1,62 @@
+"""Ilovaning `SaytBilanTest` sinovi uchun sayt: xotiradagi baza, haqiqiy qarzdorlarga tegmaydi.
+
+    py -3 sms_ilova/sinov_server.py            (8123-port, 10 daqiqadan keyin o'zi to'xtaydi)
+"""
+import os
+import sys
+import tempfile
+import threading
+from datetime import timedelta
+from pathlib import Path
+
+papka = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+os.environ["XOZMAG_MALUMOT"] = papka.name  # bo'sh baza, do'kon bazasi emas
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import django  # noqa: E402
+
+django.setup()
+
+from django.contrib.auth import get_user_model  # noqa: E402
+from django.contrib.auth.decorators import login_not_required  # noqa: E402
+from django.core.management import call_command  # noqa: E402
+from django.core.wsgi import get_wsgi_application  # noqa: E402
+from django.http import HttpResponse  # noqa: E402
+from django.urls import path  # noqa: E402
+from wsgiref.simple_server import make_server  # noqa: E402
+
+from config import kassa_agent, urls  # noqa: E402
+from qarz import sms  # noqa: E402
+from qarz.models import Hudud, Qarz, Qarzdor, SmsXabar  # noqa: E402
+
+call_command("migrate", verbosity=0)
+kassa_agent.ULASH_KUTISH = 0
+sms.oyna_ochiq = lambda hozir: True
+
+
+@login_not_required
+def boshla(request):
+    Qarzdor.objects.all().delete()
+    get_user_model().objects.filter(username="egasi").delete()
+    get_user_model().objects.create_user("egasi", password="sinov-parol-2026")
+    hudud, _ = Hudud.objects.get_or_create(nom="Sinov")
+    for i in range(16):
+        q = Qarzdor.objects.create(ism=f"Ism{i}", familiya="Sinovov", hudud=hudud,
+                                   telefon=f"+998 90 000 00 {i:02}" if i else "")
+        Qarz.objects.create(qarzdor=q, jami=10000 * (i + 1), yakunlangan=True)
+    return HttpResponse("ok")
+
+
+@login_not_required
+def ikki_soat(request):
+    for x in SmsXabar.objects.exclude(vaqt=None):
+        SmsXabar.objects.filter(pk=x.pk).update(vaqt=x.vaqt - timedelta(hours=2))
+    return HttpResponse("ok")
+
+
+urls.urlpatterns[:0] = [path("sinov/boshla/", boshla), path("sinov/ikki_soat/", ikki_soat)]
+server = make_server("127.0.0.1", 8123, get_wsgi_application())
+threading.Timer(600, server.shutdown).start()
+print("tayyor", flush=True)
+server.serve_forever()

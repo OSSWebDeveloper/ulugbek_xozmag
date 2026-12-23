@@ -245,3 +245,53 @@ class Tolov(models.Model):
     @property
     def dollarmi(self):
         return self.valyuta == Valyuta.DOLLAR
+
+
+class SmsTelefon(models.Model):
+    """Qarzdorlarga SMS jo'natadigan telefon (sms_ilova/). Bir vaqtda faqat bittasi ulanadi."""
+
+    kalit_hash = models.CharField(max_length=64, unique=True)
+    nom = models.CharField("Telefon", max_length=100, blank=True)
+    foydalanuvchi = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                      related_name="+")
+    ulangan = models.DateTimeField(auto_now_add=True)
+    oxirgi_aloqa = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "SMS telefon"
+        verbose_name_plural = "SMS telefonlar"
+
+    def __str__(self):
+        return self.nom or f"Telefon #{self.pk}"
+
+
+class SmsXabar(models.Model):
+    """Bitta qarzdorga bir oylik eslatma. Oyiga bir kishiga ko'pi bilan bitta."""
+
+    class Holat(models.TextChoices):
+        KUTILMOQDA = "kutilmoqda", "Kutilmoqda"
+        BERILDI = "berildi", "Telefonga berildi"
+        JONATILDI = "jonatildi", "Jo'natildi"
+        XATO = "xato", "Xato"
+        RAQAMSIZ = "raqamsiz", "Telefon raqami yo'q"
+        TOLANGAN = "tolangan", "Qarzini to'lab bo'lgan"
+
+    oy = models.DateField("Oy", help_text="Oyning birinchi kuni")
+    qarzdor = models.ForeignKey(Qarzdor, on_delete=models.CASCADE, related_name="smslar")
+    telefon = models.CharField("Telefon", max_length=20, blank=True)
+    matn = models.CharField("Matn", max_length=200, blank=True)
+    holat = models.CharField("Holat", max_length=12, choices=Holat, default=Holat.KUTILMOQDA)
+    xato = models.CharField("Xato", max_length=200, blank=True)
+    urinish = models.PositiveSmallIntegerField("Urinish", default=0)
+    vaqt = models.DateTimeField("Oxirgi o'zgarish", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "SMS"
+        verbose_name_plural = "SMS xabarlar"
+        ordering = ["-oy", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["oy", "qarzdor"], name="sms_oyiga_bitta"),
+        ]
+
+    def __str__(self):
+        return f"{self.oy:%Y-%m} {self.qarzdor} — {self.get_holat_display()}"

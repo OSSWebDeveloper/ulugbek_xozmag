@@ -144,38 +144,49 @@ def _sana(key):
             cache.set(key, 1, ULASH_OYNA)
 
 
-@csrf_exempt
-@login_not_required
-@require_POST
-def ulash(request):
-    """POST username+password (JSON yoki forma) → {url, token, kassir}."""
+def login_tekshir(request):
+    """Login-parol (JSON yoki forma) va urinishlar chegarasi → (user, None) yoki (None, xato javobi).
+
+    Kassa o'rnatuvchisi ham, SMS ilovasi (qarz/sms.py) ham shu tekshiruvdan o'tadi.
+    """
     if len(request.body) > 4096:
-        return JsonResponse({'xato': 'So‘rov juda katta.'}, status=400)
+        return None, JsonResponse({'xato': 'So‘rov juda katta.'}, status=400)
     if request.content_type == 'application/json':
         try:
             body = json.loads(request.body)
             if not isinstance(body, dict):
                 raise ValueError
         except (ValueError, UnicodeError):
-            return JsonResponse({'xato': 'JSON kerak.'}, status=400)
+            return None, JsonResponse({'xato': 'JSON kerak.'}, status=400)
     else:
         body = request.POST
     username, password = body.get('username'), body.get('password')
     if not isinstance(username, str) or not isinstance(password, str) or not username.strip() or not password:
-        return JsonResponse({'xato': 'Login va parolni kiriting.'}, status=400)
+        return None, JsonResponse({'xato': 'Login va parolni kiriting.'}, status=400)
     username = username.strip()[:150]
     login_key = 'kassa-ulash:u:' + hashlib.sha256(username.lower().encode('utf-8')).hexdigest()
     ip_key = 'kassa-ulash:ip:' + hashlib.sha256(_mijoz_ip(request).encode('utf-8')).hexdigest()
     if cache.get(login_key, 0) >= ULASH_LOGIN_CHEGARA or cache.get(ip_key, 0) >= ULASH_IP_CHEGARA:
-        return JsonResponse({'xato': 'Noto‘g‘ri urinishlar juda ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.'},
-                            status=429)
+        return None, JsonResponse({'xato': 'Noto‘g‘ri urinishlar juda ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.'},
+                                  status=429)
     user = authenticate(request, username=username, password=password)
     if user is None or not user.is_active:
         _sana(login_key)
         _sana(ip_key)
         time.sleep(ULASH_KUTISH)
-        return JsonResponse({'xato': 'Login yoki parol noto‘g‘ri.'}, status=401)
+        return None, JsonResponse({'xato': 'Login yoki parol noto‘g‘ri.'}, status=401)
     cache.delete(login_key)
+    return user, None
+
+
+@csrf_exempt
+@login_not_required
+@require_POST
+def ulash(request):
+    """POST username+password (JSON yoki forma) → {url, token, kassir}."""
+    user, xato = login_tekshir(request)
+    if xato:
+        return xato
     response = JsonResponse({'url': sayt_manzili(request), 'token': terminal_kaliti(user), 'kassir': user.username})
     response['Cache-Control'] = 'no-store'
     return response
