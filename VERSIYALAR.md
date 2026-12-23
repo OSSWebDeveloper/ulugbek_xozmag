@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.24.1 — 2026-12-23
+
+Sof foyda: dollar kursi sanaga bog'liq emas, doim bugungi; ustidan yozib o'zgartiriladi
+
 ## 3.24.0 — 2026-12-23
 
 Hisobot: «Sof foyda» — so'm va dollarda kelgan tovarlar foydasi, kurs Markaziy bankdan
