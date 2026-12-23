@@ -2,8 +2,9 @@
 
    Dollar kursi Markaziy bankdan shu yerda, brauzerda so'raladi: bepul hostdagi
    server cbu.uz ga chiqa olmaydi, bank esa brauzerga ruxsat beradi. Kurs
-   «Tugash sanasi» kuniniki; javob kelmasa server bergan oxirgi kurs qoladi.
-   Kursni odam o'zi yozgan bo'lsa ustidan yozilmaydi. */
+   doim bugungi — tanlangan sanalarga bog'liq emas; javob kelmasa server bergan
+   oxirgi kurs qoladi. Odam ustidan o'zi yozsa o'shanisi turadi, maydonni
+   bo'shatib chiqsa bugungi kurs qaytadi. */
 (function () {
   "use strict";
 
@@ -14,7 +15,8 @@
     var tugma = document.getElementById("foyda-tugma");
     if (!oyna || !tugma) return;
     var forma = document.getElementById("foyda-forma");
-    var gacha = document.getElementById("foyda-gacha");
+    // Server qo'ygan boshlang'ich sana — bugun (keyin o'zgartirilsa ham shu qoladi)
+    var bugun = document.getElementById("foyda-gacha").defaultValue;
     var kurs = document.getElementById("foyda-kurs");
     var manba = document.getElementById("foyda-manba");
     var joy = document.getElementById("foyda-natija");
@@ -22,12 +24,12 @@
     var ozi = false, sorov = 0, kursKutilmoqda = Promise.resolve();
 
     function kursOl() {
-      var kun = gacha.value, n = ++sorov;
-      if (ozi || !kun) return;
+      var n = ++sorov;
+      if (ozi) return;
       var bekor = new AbortController();
       var soat = setTimeout(function () { bekor.abort(); }, 5000);
       manba.textContent = "Markaziy bankdan olinmoqda…";
-      kursKutilmoqda = fetch(BANK + kun + "/", { signal: bekor.signal, credentials: "omit" })
+      kursKutilmoqda = fetch(BANK + bugun + "/", { signal: bekor.signal, credentials: "omit" })
         .then(function (j) { if (!j.ok) throw new Error(j.status); return j.json(); })
         .then(function (m) {
           var q = Math.round(parseFloat(m[0].Rate));
@@ -65,7 +67,9 @@
       ozi = kurs.value.trim() !== "";
       manba.textContent = ozi ? "O'zingiz yozgan kurs" : "";
     });
-    gacha.addEventListener("change", kursOl);
+    // Bosilganda eski kurs belgilanadi — yangisi darrov ustidan yoziladi
+    kurs.addEventListener("focus", function () { kurs.select(); });
+    kurs.addEventListener("change", function () { if (!ozi) kursOl(); });
     // Shartlar o'zgarsa eski natija yangi sanalar yonida turib chalg'itmasin
     forma.addEventListener("input", function () { joy.textContent = ""; });
 
