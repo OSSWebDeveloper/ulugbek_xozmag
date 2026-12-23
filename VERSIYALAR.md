@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.25.0 — 2026-12-23
+
+Qarzdorlarga har oyning 3-sanasida SMS eslatma — telefondagi «Xozmag SMS» ilovasi orqali
+
 ## 3.24.1 — 2026-12-23
 
 Sof foyda: dollar kursi sanaga bog'liq emas, doim bugungi; ustidan yozib o'zgartiriladi
