@@ -1,7 +1,7 @@
 """Ombor manzillari."""
 from django.urls import path
 
-from . import excel_views, views
+from . import excel_views, nakladnoy_views, views
 
 app_name = "ombor"
 
@@ -26,4 +26,10 @@ urlpatterns = [
     path("yangilanish/<int:pk>/amal/", excel_views.yangilanish_amal, name="yangilanish_amal"),
     path("qator/<int:pk>/", excel_views.qator_tahrir, name="qator"),
     path("qator/<int:pk>/chiqar/", excel_views.qator_chiqar, name="qator_chiqar"),
+
+    # Yetkazib beruvchining PDF nakladnoyi bo'yicha kirim
+    path("pdf-kirim/", nakladnoy_views.royxat, name="nakladnoylar"),
+    path("pdf-kirim/<int:pk>/", nakladnoy_views.korish, name="nakladnoy"),
+    path("pdf-kirim/<int:pk>/amal/", nakladnoy_views.amal, name="nakladnoy_amal"),
+    path("pdf-kirim/qator/<int:pk>/", nakladnoy_views.qator, name="nakladnoy_qator"),
 ]

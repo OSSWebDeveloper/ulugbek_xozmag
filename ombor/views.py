@@ -13,7 +13,7 @@ from .excel_views import filtrlar
 from .forms import KirimForm, MahsulotForm, QoldiqTuzatishForm
 from .kod import topish
 from .xizmat import QIDIRUV_SONI, karta_malumoti
-from .models import (ETIKETKA_KOPI, HarakatTuri, Mahsulot, OmborHarakati, OmborYangilanish,
+from .models import (ETIKETKA_KOPI, HarakatTuri, Mahsulot, Nakladnoy, OmborHarakati, OmborYangilanish,
                      tekis_matn, tekis_son)
 from .shtrix import chiziqlar
 
@@ -38,6 +38,7 @@ def royxat(request):
         "qidiruv_satri": urlencode(soralgan),
         "tugagan": Mahsulot.objects.filter(faol=True, qoldiq__lte=0).count(),
         "qoralamalar": OmborYangilanish.objects.filter(holat=OmborYangilanish.QORALAMA).count(),
+        "pdf_qoralamalar": Nakladnoy.objects.filter(holat=Nakladnoy.QORALAMA).count(),
     })
 
 

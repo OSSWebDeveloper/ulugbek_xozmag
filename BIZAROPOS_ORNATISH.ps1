@@ -9,7 +9,7 @@ if (-not $Python) { $Python = (& py -c 'import sys; print(sys.executable)').Trim
 $Python = [IO.Path]::GetFullPath($Python)
 $pythonw = Join-Path (Split-Path $Python) 'pythonw.exe'
 if (-not (Test-Path -LiteralPath $pythonw)) { throw 'pythonw.exe topilmadi' }
-& $Python -m pip install -r (Join-Path $root 'requirements-server.txt') openpyxl
+& $Python -m pip install -r (Join-Path $root 'requirements-server.txt') openpyxl pdfminer.six
 if ($LASTEXITCODE -ne 0) { throw 'Kutubxonalar ornatilmadi' }
 & $Python (Join-Path $root 'manage.py') migrate --noinput
 if ($LASTEXITCODE -ne 0) { throw 'Baza migratsiyasi bajarilmadi' }

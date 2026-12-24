@@ -1,0 +1,246 @@
+"""PDF nakladnoydan kirim: jadvalni o'qish, tovarni topish, qo'shish, bekor qilish.
+
+Haqiqiy PDF omborga qo'yilmaydi (unda mijoz ismi, telefoni va qarzi bor, ombor ochiq) —
+sahifa chiziqlari va harflari shu yerda yasaladi.
+"""
+from decimal import Decimal as D
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+
+from config.sinov import KirganTest
+
+from . import nakladnoy as nk, nakladnoy_pdf as pdf
+from .models import HarakatTuri, Mahsulot, Nakladnoy, OmborHarakati
+
+XLAR = [70, 96, 214, 248, 325, 372, 437, 515]
+SARLAVHA = ["№", "Товар", "Кол-во", "", "Ед. изм.", "Цена", "Сумма"]
+
+
+def sahifa(qatorlar, bosh=(), oxiri=(), sarlavha=True, jami=None):
+    s = pdf.Sahifa([], [], [])
+
+    def yoz(x, y, matn):
+        for i, h in enumerate(matn):
+            s.belgilar.append((x + i * 2, y, x + i * 2 + 2, y + 7, h))
+
+    y = 800
+    for b in bosh:
+        yoz(70, y, b)
+        y -= 12
+    jadval = ([SARLAVHA] if sarlavha else []) + qatorlar
+    if jami:
+        jadval = jadval + [["", "Итог", "", jami, "", "", "999"]]
+    y -= 10
+    s.yotiq.append((y, XLAR[0], XLAR[-1]))
+    for q in jadval:
+        past = y - 24
+        s.yotiq.append((past, XLAR[0], XLAR[-1]))
+        for x in XLAR:
+            s.tik.append((x, past, y))
+        for x, matn in zip(XLAR, q):
+            for i, satr in enumerate(matn.split("\n")):
+                yoz(x + 1, y - 9 - i * 10, satr)
+        y = past
+    for o in oxiri:
+        y -= 14
+        yoz(70, y, o)
+    return s
+
+
+BOSH = ["Megamir", "Отгрузка №101 от 23-12-2026 15:01", "курс: 12100"]
+
+
+def qator(i, nom, soni, narx, summa, birlik="шт"):
+    return [str(i), nom, soni, "Asosiy ombor", birlik, narx, summa]
+
+
+def hujjat(qatorlar, jami):
+    """`jami` — «Итог» dagi son; narx ustunlari o'qilmasligi kerak."""
+    return [sahifa(qatorlar, BOSH, jami=jami)]
+
+
+def pdf_baytlari(qatorlar):
+    """Eng sodda haqiqiy PDF (lotin sarlavhali) — fayl yuklashdan boshlab to'liq sinash uchun."""
+    b, y = ["BT /F1 9 Tf 71 800 Td (Megamir) Tj ET", "BT /F1 9 Tf 71 780 Td (Chek) Tj ET"], 740
+    for q in [["No", "Tovar", "Soni", "", "Birlik", "Narxi", "Summa"]] + qatorlar:
+        for x0, x1, matn in zip(XLAR, XLAR[1:], q):
+            b.append(f"{x0} {y} {x1 - x0} 14 re S BT /F1 9 Tf {x0 + 2} {y + 4} Td ({matn}) Tj ET")
+        y -= 14
+    oqim = "\n".join(b).encode()
+    qismlar = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+               b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R"
+               b"/Resources<</Font<</F1 5 0 R>>>>>>",
+               b"<</Length %d>>stream\n%s\nendstream" % (len(oqim), oqim),
+               b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    natija, joylar = b"%PDF-1.4\n", []
+    for i, q in enumerate(qismlar, start=1):
+        joylar.append(len(natija))
+        natija += b"%d 0 obj%s endobj\n" % (i, q)
+    xref = len(natija)
+    natija += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % j for j in joylar)
+    return natija + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % xref
+
+
+class PdfOqishTest(KirganTest):
+    def test_nomdagi_son_miqdorga_qoshilmaydi_va_uzun_nom_butun(self):
+        d = pdf.tahlil(hujjat([qator(1, "Zaglushka Best 100", "20", "0.314", "6.28"),
+                               qator(2, "Truba kanal\nuzun nomli 50", "1 200", "1.5", "1 800")],
+                              "1 220"))
+        self.assertEqual([(q["nom"], q["miqdor"], q["birlik"]) for q in d["qatorlar"]],
+                         [("Zaglushka Best 100", D("20"), "шт"),
+                          ("Truba kanal uzun nomli 50", D("1200"), "шт")])
+        self.assertEqual((d["yetkazuvchi"], d["raqam"], d["ogohlar"]), ("Megamir", "101", []))
+        self.assertEqual(d["sana"].isoformat(), "2026-12-23T15:01:00")
+
+    def test_ikki_sahifali_jadval(self):
+        s = [sahifa([qator(1, "A 1", "1", "2", "2")], BOSH),
+             sahifa([qator(2, "B 2", "1", "3", "3")], sarlavha=False, jami="2")]
+        self.assertEqual([q["nom"] for q in pdf.tahlil(s)["qatorlar"]], ["A 1", "B 2"])
+
+    def test_oqilmagan_qator_jimgina_tashlanmaydi(self):
+        with self.assertRaisesMessage(pdf.PdfXatosi, "2-qatorini"):
+            pdf.tahlil(hujjat([qator(1, "A", "1", "2", "2"), qator(2, "B", "?", "2", "2")], "4"))
+
+    def test_jami_son_mos_kelmasa_ogohlantiradi(self):
+        d = pdf.tahlil(hujjat([qator(1, "A", "1", "2", "2")], "9"))
+        self.assertIn("Итог", d["ogohlar"][0])
+
+    def test_pdf_emas(self):
+        with self.assertRaises(pdf.PdfXatosi):
+            pdf.oqi(SimpleUploadedFile("a.pdf", b"salom"))
+
+
+class KirimTest(KirganTest):
+    def setUp(self):
+        super().setUp()
+        self.m = Mahsulot.objects.create(nom="Zaglushka kanal Best 100", qoldiq=3, narx=5000,
+                                         kelish_narxi=3800, kelish_valyutasi="som")
+
+    def yukla(self, *a):
+        with patch.object(pdf, "sahifalarni_oqi", return_value=hujjat(*a)):
+            return nk.fayldan_qoralama(SimpleUploadedFile("chek.pdf", b"x"))
+
+    def bitta(self, nom="ZAGLUSHKA kanal «Best»  100", soni="20", narx="0.314", summa="6.28", **kw):
+        n, _ = self.yukla([qator(1, nom, soni, narx, summa, **kw)], soni)
+        return n, n.qatorlar.get()
+
+    def test_ozi_topadi_qoshadi_va_bekor_qiladi(self):
+        n, q = self.bitta()
+        self.assertEqual((q.mahsulot, q.moslik, q.tasdiqlangan), (self.m, "aniq", True))
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 3)                  # qoralama omborga tegmaydi
+        Mahsulot.objects.filter(pk=self.m.pk).update(qoldiq=1)      # orada 2 tasi sotildi
+        nk.qollash(n)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 21)                 # almashtirmaydi, qo'shadi
+        self.assertEqual((self.m.kelish_narxi, self.m.kelish_valyutasi), (3800, "som"))  # narxga tegilmaydi
+        h = OmborHarakati.objects.get(mahsulot=self.m)
+        self.assertEqual((h.tur, h.miqdor), (HarakatTuri.KIRIM, 20))
+        nk.bekor_qil(Nakladnoy.objects.get(pk=n.pk))
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 1)
+
+    def test_yozilishi_boshqacha_nom_topiladi_olchami_boshqasi_yoq(self):
+        a = Mahsulot.objects.create(nom="Rveziya 100x75 (36sht) ELTN")
+        Mahsulot.objects.create(nom="Karonka 6mm")
+        _, q = self.bitta(nom="Rveziya ELTN 100X75 (36 шт)".replace("шт", "sht"))
+        self.assertEqual(q.mahsulot, a)
+        izla = nk.Izlovchi()
+        self.assertEqual(izla.aniq(nk.kalit("karonka 6 mm")).nom, "Karonka 6mm")
+        for boshqa in ("Rveziya 75x100 (36sht) ELTN", "Karonka 60mm", "Zaglushka kanal Best 50"):
+            self.assertIsNone(izla.aniq(nk.kalit(boshqa)), boshqa)
+
+    def test_ikki_marta_qoshilmaydi(self):
+        n, _ = self.bitta()
+        nk.qollash(n)
+        with self.assertRaises(nk.NakladnoyXatosi):
+            nk.qollash(n)
+        yana, yangimi = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28")], "20")
+        self.assertEqual((yana.pk, yangimi), (n.pk, False))
+        nk.bekor_qil(n)                                     # bekor qilingach qayta yuklash mumkin
+        self.assertTrue(self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28")], "20")[1])
+
+    def test_oxshash_tovar_ozi_tanlanmaydi_keyin_eslab_qoladi(self):
+        n, q = self.bitta(nom="Zaglushka knal Best 100")
+        self.assertIsNone(q.mahsulot)
+        self.assertEqual(q.takliflar, [self.m.pk])
+        with self.assertRaisesMessage(nk.NakladnoyXatosi, "hal qiling"):
+            nk.qollash(n)
+        url = reverse("ombor:nakladnoy_qator", args=[q.pk])
+        self.client.post(url, {"amal": "tanla", "mahsulot": self.m.pk})
+        self.client.post(reverse("ombor:nakladnoy_amal", args=[n.pk]), {"amal": "qollash"})
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 23)
+        with patch.object(nk, "oldingisi", return_value=None):
+            _, q2 = self.bitta(nom="Zaglushka knal Best 100")
+        self.assertEqual((q2.mahsulot, q2.moslik, q2.tasdiqlangan), (self.m, "eslangan", True))
+
+    def test_qadoqli_tovar_birligi_soraladi_keyin_eslab_qoladi(self):
+        g = Mahsulot.objects.create(nom="Gvozd 50", birlik="dona", olish_birligi="pachka",
+                                    olish_miqdori=100)
+        n, q = self.bitta(nom="Gvozd 50", soni="2")
+        self.assertEqual((q.mahsulot, q.qoshiladi, q.tasdiqlangan), (g, 2, False))
+        self.assertIn("1 pachka = 100 dona", q.ogohlantirish)
+        self.client.post(reverse("ombor:nakladnoy_qator", args=[q.pk]),
+                         {"amal": "saqla", "qoshiladi": "200"})
+        nk.qollash(n)
+        g.refresh_from_db()
+        self.assertEqual(g.qoldiq, 200)
+        with patch.object(nk, "oldingisi", return_value=None):
+            _, q = self.bitta(nom="Gvozd 50", soni="3")
+        self.assertEqual((q.qoshiladi, q.tasdiqlangan), (300, True))
+
+    def test_birlik_boshqa_bolsa_tasdiq_soraydi(self):
+        Mahsulot.objects.create(nom="Sim 2x1.5", narx=9000, birlik="metr")
+        _, q = self.bitta(nom="Sim 2х1,5", soni="1", narx="0.5", summa="0.5")    # kirill «х»
+        self.assertFalse(q.tasdiqlangan)
+        self.assertIn("metr", q.ogohlantirish)
+
+    def test_yangi_tovar_bekorda_ochirilmaydi(self):
+        n, q = self.bitta(nom="Mutlaqo yangi narsa")
+        self.client.post(reverse("ombor:nakladnoy_qator", args=[q.pk]),
+                         {"amal": "yangi", "qoshiladi": "20"})
+        nk.qollash(n)
+        m = Mahsulot.objects.get(nom="Mutlaqo yangi narsa")
+        self.assertEqual((m.kod, m.qoldiq, m.narx, m.kelish_narxi), ("0002", 20, 0, None))
+        nk.bekor_qil(n)
+        m.refresh_from_db()
+        self.assertEqual(m.qoldiq, 0)
+
+    def test_sotilgan_bolsa_bekor_qilinmaydi(self):
+        n, _ = self.bitta()
+        nk.qollash(n)
+        Mahsulot.objects.filter(pk=self.m.pk).update(qoldiq=5)
+        with self.assertRaisesMessage(nk.NakladnoyXatosi, "sotilgan"):
+            nk.bekor_qil(n)
+
+    def test_chiqarilgan_qator_qoshilmaydi(self):
+        n, _ = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28"),
+                           qator(2, "Nomalum", "1", "1", "1")], "21")
+        q = n.qatorlar.get(tartib=2)
+        self.client.post(reverse("ombor:nakladnoy_qator", args=[q.pk]), {"amal": "chiqar"})
+        nk.qollash(n)
+        self.assertEqual(Mahsulot.objects.count(), 1)
+
+    def test_haqiqiy_pdf_yuklashdan_kirimgacha(self):
+        fayl = SimpleUploadedFile("chek.pdf", pdf_baytlari([
+            qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28", "dona"),
+            ["", "Jami", "", "20", "", "", "6.28"]]))
+        j = self.client.post(reverse("ombor:nakladnoylar"), {"fayl": fayl}, follow=True)
+        self.assertContains(j, "Nomi bir xil")
+        n = Nakladnoy.objects.get()
+        self.assertEqual((n.yetkazuvchi, n.qatorlar.get().miqdor), ("Megamir", 20))
+        self.client.post(reverse("ombor:nakladnoy_amal", args=[n.pk]), {"amal": "qollash"})
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 23)
+
+    def test_sahifalar_ochiladi(self):
+        n, _ = self.bitta(nom="Zaglushka knal Best 100")
+        for url in (reverse("ombor:nakladnoylar"), reverse("ombor:nakladnoy", args=[n.pk]),
+                    reverse("ombor:royxat")):
+            self.assertEqual(self.client.get(url).status_code, 200)
+        j = self.client.post(reverse("ombor:nakladnoylar"),
+                             {"fayl": SimpleUploadedFile("a.txt", b"x")}, follow=True)
+        self.assertContains(j, "Faqat .pdf")

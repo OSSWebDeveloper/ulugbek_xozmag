@@ -519,3 +519,76 @@ class YangilanishQatori(models.Model):
 
 def _valyuta_belgisi(valyuta):
     return {Valyuta.DOLLAR: "$", Valyuta.SOM: "so'm"}.get(valyuta, "")
+
+
+# ---------- Yetkazib beruvchi nakladnoyi (PDF) bo'yicha kirim ----------
+
+class Nakladnoy(models.Model):
+    """Katta do'kondan mol bilan keladigan PDF ma'lumotnoma («Отгрузка №…»).
+
+    Yuklanganda **qoralama** bo'ladi: har qatorga ombordagi tovar topib qo'yiladi
+    (`ombor/nakladnoy.py`). «Qo'llash» qoldiqqa **qo'shadi** — Excel yangilanishidan
+    farqi shu: u qoldiqni fayldagiga almashtiradi, oradagi sotuvni yo'qotardi.
+    Faqat **son** olinadi: PDF'dagi narxlar o'qilmaydi, tovar narxlari o'zgarmaydi.
+    """
+
+    QORALAMA, QOLLANDI, BEKOR = "qoralama", "qollandi", "bekor"
+    HOLATLAR = [(QORALAMA, "Qoralama"), (QOLLANDI, "Kirim qilingan"), (BEKOR, "Bekor qilingan")]
+
+    holat = models.CharField("Holat", max_length=10, choices=HOLATLAR, default=QORALAMA,
+                             db_index=True)
+    fayl_nomi = models.CharField("Fayl nomi", max_length=255, blank=True)
+    yetkazuvchi = models.CharField("Yetkazib beruvchi", max_length=120, blank=True)
+    raqam = models.CharField("Hujjat raqami", max_length=40, blank=True, db_index=True)
+    hujjat_sanasi = models.DateTimeField("Hujjat sanasi", null=True, blank=True)
+    ogohlar = models.JSONField("Ogohlantirishlar", default=list, blank=True)
+    yaratilgan = models.DateTimeField("Yuklangan", auto_now_add=True)
+    qollangan = models.DateTimeField("Kirim qilingan", null=True, blank=True)
+    bekor_qilingan = models.DateTimeField("Bekor qilingan", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "PDF kirim"
+        verbose_name_plural = "PDF kirimlar"
+        ordering = ["-yaratilgan"]
+
+    def __str__(self):
+        return self.nomi
+
+    @property
+    def nomi(self):
+        return " ".join(x for x in (self.yetkazuvchi, f"№{self.raqam}" if self.raqam else "")
+                        if x) or self.fayl_nomi or f"#{self.pk}"
+
+
+class NakladnoyQator(models.Model):
+    """PDF jadvalining bitta qatori va unga topilgan ombor tovari."""
+
+    ANIQ, ESLANGAN, QOLDA, YANGI, YOQ = "aniq", "eslangan", "qolda", "yangi", "yoq"
+    MOSLIKLAR = [(ANIQ, "Nomi bir xil"), (ESLANGAN, "Oldin tanlangan"), (QOLDA, "Tanlandi"),
+                 (YANGI, "Yangi tovar"), (YOQ, "Topilmadi")]
+
+    nakladnoy = models.ForeignKey(Nakladnoy, on_delete=models.CASCADE, related_name="qatorlar")
+    tartib = models.PositiveIntegerField("№")
+    nom = models.CharField("PDF'dagi nomi", max_length=200)
+    kalit = models.CharField("Solishtirish kaliti", max_length=200, db_index=True)
+    birlik = models.CharField("PDF'dagi birlik", max_length=20, blank=True)
+    miqdor = models.DecimalField("PDF'dagi miqdor", max_digits=12, decimal_places=3)
+
+    mahsulot = models.ForeignKey(Mahsulot, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="nakladnoy_qatorlari")
+    moslik = models.CharField("Moslik", max_length=10, choices=MOSLIKLAR, default=YOQ)
+    takliflar = models.JSONField("O'xshash tovarlar", default=list, blank=True)
+    # Omborga qo'shiladigan miqdor — tovarning sotuv birligida (2 pachka -> 200 dona)
+    qoshiladi = models.DecimalField("Omborga qo'shiladi", max_digits=12, decimal_places=3)
+    tasdiqlangan = models.BooleanField("Tayyor", default=False)
+    chiqarilgan = models.BooleanField("Qo'llanmaydi", default=False)
+    ogohlantirish = models.CharField("Ogohlantirish", max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "PDF kirim qatori"
+        verbose_name_plural = "PDF kirim qatorlari"
+        ordering = ["tartib", "id"]
+
+    @property
+    def tayyor(self):
+        return self.chiqarilgan or self.tasdiqlangan

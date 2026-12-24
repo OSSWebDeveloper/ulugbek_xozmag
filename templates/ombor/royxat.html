@@ -42,6 +42,18 @@
       <a class="tugma kichik asosiy" href="{% url 'ombor:excel_yuklash' %}">
         <svg class="ikon"><use href="#i-yuklash"></use></svg> Excel'dan yangilash
       </a>
+      {# Katta do'kondan mol bilan kelgan PDF: fayl tanlansa darrov yuklanadi (nakladnoy.js) #}
+      <form method="post" action="{% url 'ombor:nakladnoylar' %}" enctype="multipart/form-data" data-pdf-kirim>
+        {% csrf_token %}
+        <input type="file" name="fayl" accept=".pdf,application/pdf" hidden>
+        <button type="button" class="tugma kichik asosiy" title="Yetkazib beruvchi bergan PDF bo'yicha tovarlarni qo'shish">
+          <svg class="ikon"><use href="#i-kirim"></use></svg> <span>PDF'dan kirim</span>
+        </button>
+      </form>
+      <a class="tugma kichik tinch" href="{% url 'ombor:nakladnoylar' %}">
+        <svg class="ikon"><use href="#i-tarix"></use></svg> PDF kirimlar
+        {% if pdf_qoralamalar %}<span class="nishon ogoh">{{ pdf_qoralamalar }} qoralama</span>{% endif %}
+      </a>
       <a class="tugma kichik tinch" href="{% url 'ombor:yangilanishlar' %}">
         <svg class="ikon"><use href="#i-tarix"></use></svg> Yangilanishlar
         {% if qoralamalar %}<span class="nishon ogoh">{{ qoralamalar }} qoralama</span>{% endif %}
@@ -236,6 +248,7 @@
 <script src="{% statik 'js/ombor.js' %}"></script>
 <script src="{% statik 'js/shtrix_tahrir.js' %}"></script>
 <script src="{% statik 'js/rongta.js' %}"></script>
+<script src="{% statik 'js/nakladnoy.js' %}"></script>
 <script>
 /* Belgilar va valyuta darhol qo'llanadi */
 document.querySelectorAll("#ombor-filtr select, .ombor-belgi input").forEach(function (el) {

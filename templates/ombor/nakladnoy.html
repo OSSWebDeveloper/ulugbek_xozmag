@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load statik_versiya xozmag %}
+
+{% block sarlavha %}{{ n.nomi }}{% endblock %}
+
+{% block tana %}
+<div class="sahifa-keng sahifa-toliq">
+  <div class="sarlavha">
+    {{ n.nomi }}
+    <span class="nishon {% if n.holat == 'qoralama' %}ogoh{% elif n.holat == 'qollandi' %}yashil{% endif %}">{% if n.holat == 'qoralama' %}hali kirim qilinmagan{% else %}{{ n.get_holat_display }}{% endif %}</span>
+    <span class="kichik">{{ n.hujjat_sanasi|date:"d.m.Y H:i" }}</span>
+  </div>
+
+  <div class="quti">
+    <div class="qator">
+      <div class="korsatkich"><div class="nomi">{% if n.holat == 'qoralama' %}Tayyor qatorlar{% else %}Kirim qilingan{% endif %}</div><div class="qiymati">{{ tayyor }}</div></div>
+      {% if n.holat == 'qoralama' %}
+        <div class="korsatkich {% if kutmoqda %}ogoh{% endif %}"><div class="nomi">Tekshirish kerak</div><div class="qiymati">{{ kutmoqda }}</div></div>
+      {% endif %}
+      {% if chiqarilgan %}<div class="korsatkich"><div class="nomi">Chiqarilgan</div><div class="qiymati">{{ chiqarilgan }}</div></div>{% endif %}
+    </div>
+
+    {% if n.holat == 'qoralama' %}
+      {% for o in n.ogohlar %}
+        <div class="xabar warning" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>{{ o }}</span></div>
+      {% endfor %}
+      <div class="qator tor" style="margin-top:var(--oraliq);align-items:center">
+        <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" data-bir-marta
+              {% if n.ogohlar %}data-tasdiq="PDF bo'yicha ogohlantirish bor. Sonlarni tekshirdingizmi, omborga qo'shilsinmi?"{% endif %}>
+          {% csrf_token %}<input type="hidden" name="amal" value="qollash">
+          <button class="tugma yashil" type="submit" {% if not qollasa_boladi %}disabled{% endif %}>
+            <svg class="ikon"><use href="#i-belgi"></use></svg> Omborga qo'shish</button>
+        </form>
+        <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" data-tasdiq="Qoralama o'chirilsinmi? Ombor o'zgarmaydi.">
+          {% csrf_token %}<input type="hidden" name="amal" value="ochirish">
+          <button class="tugma xato" type="submit">Qoralamani o'chirish</button>
+        </form>
+        {% if kutmoqda %}<span class="ogoh-yozuv">Avval {{ kutmoqda }} ta qatorni tekshiring — ular ro'yxat boshida.</span>{% endif %}
+      </div>
+    {% elif n.holat == 'qollandi' %}
+      <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" class="qator tor" style="margin-top:var(--oraliq);align-items:center"
+            data-tasdiq="Kirim bekor qilinsinmi? Qo'shilgan miqdor ombordan ayriladi.">
+        {% csrf_token %}<input type="hidden" name="amal" value="bekor">
+        <button class="tugma xato" type="submit">↶ Bekor qilish</button>
+        <span class="sust">{{ n.qollangan|date:"d.m.Y H:i" }} da kirim qilingan. Bekor qilinsa qo'shilgan son qaytib ayriladi.</span>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="jadval-quti">
+    <table class="jadval pdf-jadval">
+      <thead><tr>
+        <th class="son" style="width:1%">№</th><th style="width:30%">PDF'da</th><th>Omborda</th>
+        <th style="width:1%">Qo'shiladi</th><th style="width:1%"></th>
+      </tr></thead>
+      <tbody>
+        {% for q in qatorlar %}
+        <tr id="q-{{ q.pk }}" class="{% if q.chiqarilgan %}ombor-chiqarilgan{% elif not q.tasdiqlangan and n.holat == 'qoralama' %}pdf-kutmoqda{% endif %}">
+          <td class="son sust">{{ q.tartib }}</td>
+          <td>
+            <b>{{ q.nom }}</b>
+            <div class="sust">{{ q.miqdor|tekis }} {{ q.birlik }}</div>
+          </td>
+          <td>
+            {% if q.mahsulot %}
+              <b class="qisqa-kod">{{ q.mahsulot.kod }}</b> <b>{{ q.mahsulot.nom }}</b>
+              <span class="nishon {% if q.moslik == 'aniq' %}yashil{% else %}kok{% endif %}">{{ q.get_moslik_display }}</span>
+              {% if not q.mahsulot.faol %}<span class="nishon">yashirilgan</span>{% endif %}
+              {% if n.holat == 'qoralama' %}<div class="sust">Hozir omborda: {{ q.mahsulot.qoldiq_toliq }}</div>{% endif %}
+              {% if q.ogohlantirish %}<div class="ogoh-yozuv">{{ q.ogohlantirish }}</div>{% endif %}
+            {% elif q.moslik == 'yangi' %}
+              <span class="nishon yashil">Yangi tovar</span>
+              <div class="sust">Kodi kirim qilinganda beriladi, narxini keyin Omborda yozasiz.</div>
+            {% elif n.holat == 'qoralama' and not q.chiqarilgan %}
+              <form method="post" action="{% url 'ombor:nakladnoy_qator' q.pk %}" id="tanla-{{ q.pk }}">
+                {% csrf_token %}<input type="hidden" name="amal" value="tanla">
+                <div class="pdf-taklif">
+                  <span class="ogoh-yozuv">{% if q.taklif_tovarlari %}Aynan shu nom yo'q. O'xshashini tanlang:{% else %}Omborda o'xshashi topilmadi.{% endif %}</span>
+                  <div class="pdf-taklif" data-natija>
+                    {% for t in q.taklif_tovarlari %}
+                      <button class="tugma kichik tinch" name="mahsulot" value="{{ t.pk }}">{{ t.kod }} · {{ t.nom }}</button>
+                    {% endfor %}
+                  </div>
+                  <input class="kirish" type="text" autocomplete="off" placeholder="Nomi yoki kodi bo'yicha qidirish"
+                         aria-label="{{ q.nom }} uchun ombordan qidirish"
+                         data-pdf-qidiruv="tanla-{{ q.pk }}" data-manzil="{% url 'ombor:tovar_qidir' %}">
+                </div>
+              </form>
+              <form method="post" action="{% url 'ombor:nakladnoy_qator' q.pk %}" class="pdf-yangi">
+                {% csrf_token %}<input type="hidden" name="amal" value="yangi">
+                <input type="hidden" name="qoshiladi" value="{{ q.miqdor|tekis }}">
+                <button class="tugma kichik yashil"><svg class="ikon"><use href="#i-plus"></use></svg> Yangi tovar qilib ochish</button>
+              </form>
+            {% else %}—{% endif %}
+          </td>
+          <td style="white-space:nowrap">
+            {% if n.holat == 'qoralama' and not q.chiqarilgan and q.mahsulot %}
+              <form method="post" action="{% url 'ombor:nakladnoy_qator' q.pk %}" class="pdf-qator-forma" id="saqla-{{ q.pk }}">
+                {% csrf_token %}<input type="hidden" name="amal" value="saqla">
+                <input class="kirish" name="qoshiladi" value="{{ q.qoshiladi|tekis }}" inputmode="decimal" autocomplete="off"
+                       aria-label="{{ q.nom }} — omborga qo'shiladigan miqdor">
+                <span class="sust">{{ q.mahsulot.birlik }}</span>
+                <button class="tugma kichik {% if q.tasdiqlangan %}tinch{% else %}yashil{% endif %}">{% if q.tasdiqlangan %}Saqlash{% else %}To'g'ri{% endif %}</button>
+              </form>
+            {% elif q.mahsulot or q.moslik == 'yangi' %}
+              <b>{{ q.qoshiladi|tekis }}</b> <span class="sust">{{ q.mahsulot.birlik|default:q.birlik }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td style="white-space:nowrap">
+            {% if n.holat == 'qoralama' %}
+              {% if not q.chiqarilgan and q.moslik != 'yoq' %}
+              <form method="post" action="{% url 'ombor:nakladnoy_qator' q.pk %}" style="display:inline">
+                {% csrf_token %}<input type="hidden" name="amal" value="boshqa">
+                <button class="tugma kichik tinch" title="Ombordan boshqa tovar tanlash"><svg class="ikon"><use href="#i-qalam"></use></svg></button>
+              </form>
+              {% endif %}
+              <form method="post" action="{% url 'ombor:nakladnoy_qator' q.pk %}" style="display:inline">
+                {% csrf_token %}<input type="hidden" name="amal" value="chiqar">
+                <button class="tugma kichik tinch" title="{% if q.chiqarilgan %}Qatorni qaytarish{% else %}Bu qator kirim qilinmasin{% endif %}">{% if q.chiqarilgan %}↺ Qaytarish{% else %}<svg class="ikon"><use href="#i-yopish"></use></svg>{% endif %}</button>
+              </form>
+            {% elif q.mahsulot %}
+              <a class="tugma kichik tinch" href="{% url 'ombor:etiketka' q.mahsulot_id %}" title="Etiketka chop etish"><svg class="ikon"><use href="#i-printer"></use></svg></a>
+              <a class="tugma kichik tinch" href="{% url 'ombor:harakatlar' q.mahsulot_id %}" title="Tovar tarixi"><svg class="ikon"><use href="#i-tarix"></use></svg></a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <a class="tugma tinch" href="{% url 'ombor:nakladnoylar' %}"><svg class="ikon"><use href="#i-chap"></use></svg> PDF kirimlar</a>
+</div>
+{% endblock %}
+
+{% block skript %}<script src="{% statik 'js/nakladnoy.js' %}"></script>{% endblock %}

@@ -1654,3 +1654,15 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
   .menyu-pastki { gap: 4px; }
   .menyu-pastki .richag { padding: 6px 4px; gap: 4px; }
 }
+
+/* ================= Ombor: PDF'dan kirim (js/nakladnoy.js) ================= */
+.ombor-excel form { margin: 0; }
+.pdf-taklif { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.pdf-taklif form { margin: 0; }
+.pdf-taklif .tugma { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; height: auto; }
+.pdf-yangi { margin-top: 8px; }
+.pdf-qator-forma { display: flex; gap: 8px; align-items: center; margin: 0; }
+.pdf-qator-forma .kirish { width: 100px; flex: none; }
+.pdf-kutmoqda > td:first-child { box-shadow: inset 4px 0 0 var(--ogoh); }
+.jadval-quti tr[id^="q-"] { scroll-margin-top: 90px; }
+.jadval.pdf-jadval td { vertical-align: top; }

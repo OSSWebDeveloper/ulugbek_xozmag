@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load statik_versiya xozmag %}
+
+{% block sarlavha %}PDF kirimlar{% endblock %}
+
+{% block tana %}
+<div class="sahifa-keng sahifa-toliq">
+  <div class="sarlavha">
+    PDF kirimlar
+    <span class="kichik">yetkazib beruvchi bergan PDF bo'yicha omborga kirim</span>
+  </div>
+
+  <div class="quti">
+    <form method="post" action="{% url 'ombor:nakladnoylar' %}" enctype="multipart/form-data" data-pdf-kirim>
+      {% csrf_token %}
+      <input type="file" name="fayl" accept=".pdf,application/pdf" hidden>
+      <button type="button" class="tugma asosiy">
+        <svg class="ikon"><use href="#i-yuklash"></use></svg> <span>PDF yuklash</span>
+      </button>
+    </form>
+    <div class="sust" style="margin-top:10px">Fayl yuklanganda ombor hali o'zgarmaydi — avval topilgan tovarlar ko'rsatiladi.</div>
+  </div>
+
+  <div class="jadval-quti">
+    <table class="jadval">
+      <thead><tr><th>Hujjat</th><th>Sanasi</th><th class="son">Tovarlar</th><th>Holati</th><th>Yuklangan</th></tr></thead>
+      <tbody>
+        {% for n in nakladnoylar %}
+          <tr>
+            <td><a href="{% url 'ombor:nakladnoy' n.pk %}"><b>{{ n.nomi }}</b></a></td>
+            <td>{{ n.hujjat_sanasi|date:"d.m.Y H:i"|default:"—" }}</td>
+            <td class="son">{{ n.soni }}</td>
+            <td><span class="nishon {% if n.holat == 'qoralama' %}ogoh{% elif n.holat == 'qollandi' %}yashil{% endif %}">{{ n.get_holat_display }}</span></td>
+            <td class="sust">{{ n.yaratilgan|date:"d.m.Y H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5"><div class="bosh-holat"><svg class="ikon"><use href="#i-kirim"></use></svg><b>Hali PDF yuklanmagan</b></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if nakladnoylar.paginator.num_pages > 1 %}
+  <nav class="sahifalash">
+    {% if nakladnoylar.has_previous %}<a class="tugma tinch kichik" href="?page={{ nakladnoylar.previous_page_number }}">&lsaquo; Oldingi</a>{% endif %}
+    <span class="sust">{{ nakladnoylar.number }} / {{ nakladnoylar.paginator.num_pages }}</span>
+    {% if nakladnoylar.has_next %}<a class="tugma tinch kichik" href="?page={{ nakladnoylar.next_page_number }}">Keyingi &rsaquo;</a>{% endif %}
+  </nav>
+  {% endif %}
+
+  <a class="tugma tinch" href="{% url 'ombor:royxat' %}"><svg class="ikon"><use href="#i-chap"></use></svg> Omborga qaytish</a>
+</div>
+{% endblock %}
+
+{% block skript %}<script src="{% statik 'js/nakladnoy.js' %}"></script>{% endblock %}

@@ -33,7 +33,7 @@ from pathlib import Path
 ILDIZ = Path(__file__).resolve().parent
 API = 'https://www.pythonanywhere.com/api/v0/user/%s/'
 PYTHON = 'python313'
-TALABLAR = 'Django==6.1.1\nopenpyxl==3.1.5\n'
+TALABLAR = 'Django==6.1.1\nopenpyxl==3.1.5\npdfminer.six==20260107\n'
 # Hostda kerak bo'lmaydigan narsalar (o'rnatuvchi, server kompyuteri skriptlari)
 KERAKSIZ = ('db.sqlite3', '.claude/', '.github/', 'ornatuvchi/', 'soruda_kompyuter/', 'sms_ilova/')
 
