@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.26.1 — 2026-12-24
+
+Kilolab sotiladigan yangi tovarga bo'shagan 4 xonali kod o'zi beriladi
+
 ## 3.26.0 — 2026-12-24
 
 Ombor: keraksiz tovarni butunlay o'chirish; sotilgan tovar himoyalangan
