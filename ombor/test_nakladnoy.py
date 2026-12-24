@@ -236,6 +236,29 @@ class KirimTest(KirganTest):
         self.m.refresh_from_db()
         self.assertEqual(self.m.qoldiq, 23)
 
+    def test_saqlash_tuzatilgan_sonni_qoshib_omborga_otadi(self):
+        n, q = self.bitta()
+        url = reverse("ombor:nakladnoy_amal", args=[n.pk])
+        j = self.client.post(url, {"amal": "qollash", f"son-{q.pk}": "abc"})
+        self.assertRedirects(j, reverse("ombor:nakladnoy", args=[n.pk]))     # xato son — kirim yo'q
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 3)
+        j = self.client.post(url, {"amal": "qollash", f"son-{q.pk}": "15"}, follow=True)
+        self.assertRedirects(j, reverse("ombor:royxat"))
+        self.assertContains(j, "1 ta tovar omborga qo&#x27;shildi")
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 18)
+
+    def test_boshqa_qator_tugmasi_tuzatilgan_sonni_yoqotmaydi(self):
+        n, _ = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28"),
+                           qator(2, "Nomalum", "1", "1", "1")], "21")
+        q1, q2 = n.qatorlar.order_by("tartib")
+        self.client.post(reverse("ombor:nakladnoy_qator", args=[q2.pk]),
+                         {"amal": "chiqar", f"son-{q1.pk}": "7"})
+        q1.refresh_from_db()
+        q2.refresh_from_db()
+        self.assertEqual((q1.qoshiladi, q2.chiqarilgan), (7, True))
+
     def test_sahifalar_ochiladi(self):
         n, _ = self.bitta(nom="Zaglushka knal Best 100")
         for url in (reverse("ombor:nakladnoylar"), reverse("ombor:nakladnoy", args=[n.pk]),

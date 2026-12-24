@@ -19,6 +19,25 @@
     });
   });
 
+  // Tuzatilgan sonlar «Omborga saqlash» bilan ketadi. Orada boshqa qator tugmasi bosilsa
+  // ham yo'qolmasin — o'sha formaga qo'shib yuboriladi.
+  var sonlar = document.querySelectorAll("[data-pdf-son]");
+  sonlar.forEach(function (m) {
+    m.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); m.blur(); }   // Enter kirim qilib yubormasin
+    });
+  });
+  document.querySelectorAll('form[action*="/pdf-kirim/qator/"]').forEach(function (forma) {
+    forma.addEventListener("submit", function () {
+      sonlar.forEach(function (m) {
+        if (m.value === m.defaultValue) return;
+        var y = document.createElement("input");
+        y.type = "hidden"; y.name = m.name; y.value = m.value;
+        forma.appendChild(y);
+      });
+    });
+  });
+
   // Qatorda qidiruv: natijalar taklif tugmalari o'rniga chiqadi
   document.querySelectorAll("[data-pdf-qidiruv]").forEach(function (maydon) {
     var forma = document.getElementById(maydon.dataset.pdfQidiruv);

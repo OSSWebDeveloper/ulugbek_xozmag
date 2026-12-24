@@ -7,7 +7,6 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from . import nakladnoy as nk
@@ -74,15 +73,37 @@ def korish(request, pk):
     })
 
 
+def _sonlarni_saqla(request, n):
+    """Jadvalda tuzatilgan sonlar (`son-<qator>`) har qanday tugma bilan birga keladi.
+    Xato yozilgan qatorlar raqamini qaytaradi."""
+    xato = []
+    for q in n.qatorlar.filter(chiqarilgan=False, tasdiqlangan=True, mahsulot__isnull=False):
+        qiymat = request.POST.get(f"son-{q.pk}")
+        if qiymat is None:
+            continue
+        form = QatorForm({"qoshiladi": qiymat})
+        if not form.is_valid():
+            xato.append(str(q.tartib))
+        elif form.cleaned_data["qoshiladi"] != q.qoshiladi:
+            q.qoshiladi = form.cleaned_data["qoshiladi"]
+            q.save(update_fields=["qoshiladi"])
+    if xato:
+        messages.error(request, f"Son xato yozilgan, qator: {', '.join(xato)}.")
+    return xato
+
+
 @require_POST
 def amal(request, pk):
     n = get_object_or_404(Nakladnoy, pk=pk)
     a = request.POST.get("amal")
     try:
         if a == "qollash":
+            if n.holat == n.QORALAMA and _sonlarni_saqla(request, n):
+                return redirect("ombor:nakladnoy", pk)
             nk.qollash(n)
             messages.success(request, f"{n.nomi}: "
                              f"{n.qatorlar.filter(chiqarilgan=False).count()} ta tovar omborga qo'shildi.")
+            return redirect("ombor:royxat")
         elif a == "bekor":
             nk.bekor_qil(n)
             messages.success(request, "Kirim bekor qilindi — qo'shilgan miqdor ayrildi.")
@@ -104,13 +125,13 @@ def qator(request, pk):
     """Qoralama qatori: tovar tanlash, yangi tovar ochish, miqdorni tuzatish, chiqarish."""
     q = get_object_or_404(Qator.objects.select_related("nakladnoy", "mahsulot"), pk=pk)
     n = q.nakladnoy
-    # Hal qilinmagan qatorlar tepada: birini hal qilgach keyingisiga qaytiladi. Tayyor
-    # qatorning soni tuzatilsa — o'sha joyda qolinadi.
-    langar = f"#q-{q.pk}" if q.tayyor and request.POST.get("amal") == "saqla" else ""
-    manzil = redirect(reverse("ombor:nakladnoy", args=[n.pk]) + langar)
+    manzil = redirect("ombor:nakladnoy", n.pk)
     if n.holat != n.QORALAMA:
         messages.error(request, "Kirim qilingan hujjatni o'zgartirib bo'lmaydi.")
         return manzil
+    if _sonlarni_saqla(request, n):
+        return manzil
+    q.refresh_from_db()
     a = request.POST.get("amal")
     if a == "tanla":
         tanlangan = request.POST.get("mahsulot", "")

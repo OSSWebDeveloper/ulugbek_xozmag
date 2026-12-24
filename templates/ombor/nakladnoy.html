@@ -25,11 +25,11 @@
         <div class="xabar warning" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>{{ o }}</span></div>
       {% endfor %}
       <div class="qator tor" style="margin-top:var(--oraliq);align-items:center">
-        <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" data-bir-marta
+        <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" id="qollash-forma" data-bir-marta
               {% if n.ogohlar %}data-tasdiq="PDF bo'yicha ogohlantirish bor. Sonlarni tekshirdingizmi, omborga qo'shilsinmi?"{% endif %}>
           {% csrf_token %}<input type="hidden" name="amal" value="qollash">
           <button class="tugma yashil" type="submit" {% if not qollasa_boladi %}disabled{% endif %}>
-            <svg class="ikon"><use href="#i-belgi"></use></svg> Omborga qo'shish</button>
+            <svg class="ikon"><use href="#i-belgi"></use></svg> Omborga saqlash</button>
         </form>
         <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" data-tasdiq="Qoralama o'chirilsinmi? Ombor o'zgarmaydi.">
           {% csrf_token %}<input type="hidden" name="amal" value="ochirish">
@@ -94,13 +94,19 @@
             {% else %}—{% endif %}
           </td>
           <td style="white-space:nowrap">
-            {% if n.holat == 'qoralama' and not q.chiqarilgan and q.mahsulot %}
+            {% if n.holat == 'qoralama' and not q.chiqarilgan and q.mahsulot and q.tasdiqlangan %}
+              <div class="pdf-qator-forma">
+                <input class="kirish" name="son-{{ q.pk }}" form="qollash-forma" value="{{ q.qoshiladi|tekis }}" inputmode="decimal"
+                       autocomplete="off" data-pdf-son aria-label="{{ q.nom }} — omborga qo'shiladigan miqdor">
+                <span class="sust">{{ q.mahsulot.birlik }}</span>
+              </div>
+            {% elif n.holat == 'qoralama' and not q.chiqarilgan and q.mahsulot %}
               <form method="post" action="{% url 'ombor:nakladnoy_qator' q.pk %}" class="pdf-qator-forma" id="saqla-{{ q.pk }}">
                 {% csrf_token %}<input type="hidden" name="amal" value="saqla">
                 <input class="kirish" name="qoshiladi" value="{{ q.qoshiladi|tekis }}" inputmode="decimal" autocomplete="off"
                        aria-label="{{ q.nom }} — omborga qo'shiladigan miqdor">
                 <span class="sust">{{ q.mahsulot.birlik }}</span>
-                <button class="tugma kichik {% if q.tasdiqlangan %}tinch{% else %}yashil{% endif %}">{% if q.tasdiqlangan %}Saqlash{% else %}To'g'ri{% endif %}</button>
+                <button class="tugma kichik yashil">To'g'ri</button>
               </form>
             {% elif q.mahsulot or q.moslik == 'yangi' %}
               <b>{{ q.qoshiladi|tekis }}</b> <span class="sust">{{ q.mahsulot.birlik|default:q.birlik }}</span>
