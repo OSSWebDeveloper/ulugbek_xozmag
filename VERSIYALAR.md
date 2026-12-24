@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.26.0 — 2026-12-24
+
+Ombor: keraksiz tovarni butunlay o'chirish; sotilgan tovar himoyalangan
+
 ## 3.24.2 — 2026-12-24
 
 Tovar kodi 9999 dan keyin 5 xonali davom etadi; tarozi 4 xonali qoladi
