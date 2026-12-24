@@ -1,5 +1,25 @@
 # Versiyalar tarixi
 
+## 3.26.3 — 2026-12-24
+
+Yangi kilolik tovarlar taroziga 5 xonali kodi bilan yuboriladi
+
+## 3.26.2 — 2026-12-24
+
+Tovar kodlari doim oxiridan ketma-ket davom etadi
+
+## 3.26.1 — 2026-12-24
+
+Kilolab sotiladigan yangi tovarga bo'shagan 4 xonali kod o'zi beriladi
+
+## 3.26.0 — 2026-12-24
+
+Ombor: keraksiz tovarni butunlay o'chirish; sotilgan tovar himoyalangan
+
+## 3.24.2 — 2026-12-24
+
+Tovar kodi 9999 dan keyin 5 xonali davom etadi; tarozi 4 xonali qoladi
+
 ## 3.25.1 — 2026-12-23
 
 SMS: telefon login-parolsiz tanlanadi, saytda ko'rinadigan o'zgarish yo'q

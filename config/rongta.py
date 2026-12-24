@@ -17,6 +17,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models.functions import Length
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.utils import timezone
@@ -81,7 +82,7 @@ def short_name(name):
 
 def prepare():
     rows, skipped = [], []
-    for m in Mahsulot.objects.filter(faol=True, birlik='kg').order_by('kod'):
+    for m in Mahsulot.objects.filter(faol=True, birlik='kg').order_by(Length('kod'), 'kod'):
         reason = None
         if m.valyuta != 'som':
             reason = 'Narx so‘mda emas'
