@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.28.0 — 2026-12-25
+
+Ombor: PDF'dan kirim — katta do'kon bergan PDF yuklanadi, tovarlar nomi bo'yicha o'zi topiladi va soni qo'shiladi
+
 ## 3.27.1 — 2026-12-24
 
 Ichki tozalash: imzo.js alohida fayli olib tashlandi
