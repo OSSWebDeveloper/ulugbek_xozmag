@@ -247,6 +247,28 @@ class Tolov(models.Model):
         return self.valyuta == Valyuta.DOLLAR
 
 
+class SmsTelefon(models.Model):
+    """«Xozmag SMS» ilovasi o'rnatilgan va saytga ulangan telefon (qarz/sms.py)."""
+
+    belgi = models.CharField("Belgi", max_length=16, unique=True)
+    nom = models.CharField("Telefon nomi", max_length=60, blank=True)
+    versiya = models.CharField("Ilova versiyasi", max_length=12, blank=True)
+    oxirgi_aloqa = models.DateTimeField("Oxirgi aloqa")
+
+    class Meta:
+        verbose_name = "SMS telefoni"
+        verbose_name_plural = "SMS telefonlari"
+        ordering = ["pk"]
+
+    def __str__(self):
+        return self.nom or self.belgi
+
+    @property
+    def belgi_korinishi(self):
+        """Ilova ekranidagidek: 1a2b-3c4d-5e6f-7a8b."""
+        return "-".join(self.belgi[i:i + 4] for i in range(0, 16, 4))
+
+
 class SmsXabar(models.Model):
     """Bitta qarzdorga bir oylik eslatma. Oyiga bir kishiga ko'pi bilan bitta."""
 

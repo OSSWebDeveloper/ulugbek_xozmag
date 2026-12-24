@@ -64,6 +64,14 @@ class DaftarTest {
     }
 }
 
+class AgentTest {
+    @Test fun sarlavhaga_sigadi() {
+        assertEquals("XozmagSms/1.2.0 (TECNO LH6n)", agent("1.2.0", "TECNO LH6n"))
+        assertEquals("XozmagSms/1.2.0 (Android)", agent("1.2.0", "Телефон"))
+        assertEquals("XozmagSms/1.2.0 (${"x".repeat(60)})", agent("1.2.0", "x\n".repeat(70)))
+    }
+}
+
 /** Haqiqiy Django sayti bilan: `py -3 sms_ilova/sinov_server.py` ishlab turganda. SMS soxta. */
 class SaytBilanTest {
     private val asos = System.getenv("XOZMAG_SINOV") ?: ""

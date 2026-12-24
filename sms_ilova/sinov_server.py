@@ -29,7 +29,8 @@ from django.core.management import call_command  # noqa: E402
 from django.core.wsgi import get_wsgi_application  # noqa: E402
 from django.http import HttpResponse  # noqa: E402
 from django.urls import path  # noqa: E402
-from wsgiref.simple_server import make_server  # noqa: E402
+from socketserver import ThreadingMixIn  # noqa: E402
+from wsgiref.simple_server import WSGIServer, make_server  # noqa: E402
 
 from config import urls  # noqa: E402
 from qarz import sms  # noqa: E402
@@ -69,7 +70,14 @@ def ikki_soat(request):
 urls.urlpatterns[:0] = [path("sinov/boshla/", boshla), path("sinov/tanla/<str:belgi>/", tanla),
                        path("sinov/ikki_soat/", ikki_soat)]
 boshla(None)
-server = make_server("127.0.0.1", 8123, StaticFilesHandler(get_wsgi_application()))
+
+
+class Server(ThreadingMixIn, WSGIServer):
+    """Brauzer bir nechta ulanishni ochiq ushlaydi — bir oqimli server qotib qoladi."""
+    daemon_threads = True
+
+
+server = make_server("127.0.0.1", 8123, StaticFilesHandler(get_wsgi_application()), Server)
 threading.Timer(1800, server.shutdown).start()
 print("tayyor", flush=True)
 server.serve_forever()

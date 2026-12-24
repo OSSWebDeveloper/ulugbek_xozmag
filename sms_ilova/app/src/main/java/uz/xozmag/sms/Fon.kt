@@ -23,7 +23,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 const val KANAL = "sms"
@@ -40,7 +42,7 @@ class XozmagSms : Application() {
 /**
  * Qachon uyg'onish. Asosiysi — budilnik (3-sana 10:00, keyin har qism uchun). Ba'zi telefonlar
  * budilnikni o'chirib yuboradi, shuning uchun WorkManager har soatda qarab turadi; jo'natish
- * vaqti bo'lmasa u saytga murojaat ham qilmaydi.
+ * vaqti bo'lmasa u saytga kuniga bir martadan ortiq murojaat qilmaydi.
  */
 object Reja {
     private val tarmoq = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -85,6 +87,7 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         try {
             val aytilmagan = s.daftar.aytilmagan().isNotEmpty()
             if (!Vaqt.ochiq(Vaqt.hozir()) && !aytilmagan) {
+                kunlikAloqa(s)
                 Reja.qoy(applicationContext)
                 return Result.success()
             }
@@ -119,6 +122,18 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
             qulf.unlock()
         }
         return Result.success()
+    }
+
+    /** Kuniga bir marta saytga ko'rinadi: «SMS xabarnoma» sahifasida telefon ishlab turgani bilinadi. */
+    private suspend fun kunlikAloqa(s: Sozlama) {
+        val hozir = System.currentTimeMillis()
+        if (hozir - s.oxirgiAloqa in 0 until 20 * 3_600_000L) return
+        try {
+            withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit).ulash() }
+        } catch (e: SaytXatosi) {
+            if (e.kod != 403) return  // 403 — tanlanmagan, lekin sayt telefonni ko'rdi
+        }
+        s.oxirgiAloqa = hozir
     }
 
     // Android 11 va undan eskisida tezkor ish bildirishnoma bilan yuradi

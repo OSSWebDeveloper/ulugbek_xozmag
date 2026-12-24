@@ -1,5 +1,6 @@
 package uz.xozmag.sms
 
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -18,6 +19,17 @@ data class SaytHolati(
     val ochiq: Boolean, val keyingi: String, val oladi: Int, val raqamsiz: List<String>,
     val jonatildi: Int, val qolgan: Int, val xato: Int,
 )
+
+val telefonNomi: String = run {
+    val (zavod, model) = Build.MANUFACTURER.orEmpty() to Build.MODEL.orEmpty()  // kompyuterdagi sinovda null
+    if (model.startsWith(zavod, true)) model else "$zavod $model"
+}
+
+/** Saytdagi «SMS xabarnoma» ro'yxati telefon nomi va versiyani shundan oladi. Sarlavhaga faqat ASCII sig'adi. */
+fun agent(versiya: String, nom: String): String =
+    "XozmagSms/$versiya (${nom.filter { it in ' '..'~' }.trim().take(60).ifEmpty { "Android" }})"
+
+private val AGENT = agent(BuildConfig.VERSIYA, telefonNomi)
 
 /** Sayt bilan aloqa (`qarz/sms.py`). Tarmoq so'rovlari — faqat fon oqimidan chaqiriladi. */
 class SaytApi(private val asos: String, private val kalit: String) {
@@ -55,7 +67,7 @@ class SaytApi(private val asos: String, private val kalit: String) {
             u.connectTimeout = 20_000
             u.readTimeout = 60_000  // bepul hostda birinchi javob sekin
             u.useCaches = false
-            u.setRequestProperty("User-Agent", "XozmagSms")
+            u.setRequestProperty("User-Agent", AGENT)
             u.setRequestProperty("Authorization", "Bearer $kalit")
             u.setRequestProperty("Content-Type", "application/json")
             u.requestMethod = "POST"

@@ -7,9 +7,10 @@ kartasidan ketadi; sayt faqat kimga va nima yozilishini aytadi:
     ilova → navbat/   navbatdagi xabarlar (ko'pi bilan LIMIT ta)
     ilova → natija/   har bir xabar ketdimi yoki xatomi
 
-Saytda sahifasi yo'q, ilovada login-parol yo'q. SMS qaysi telefondan ketishi serverdagi
-`MALUMOT_DIR/.sms_telefon` faylida: ichida o'sha telefonning ilovada ko'rinadigan 16 belgili belgisi
-(`python sms_ilova/telefon_tanla.py` yozadi). Belgi — telefondagi maxfiy kalitning xeshi, undan
+Ilovada login-parol yo'q. Ilova ochilgan har bir telefon `SmsTelefon` ro'yxatiga tushadi va
+«SMS xabarnoma» sahifasida ko'rinadi; SMS qaysi biridan ketishi o'sha yerda tanlanadi. Tanlov
+`MALUMOT_DIR/.sms_telefon` faylida: ichida telefonning ilovada ko'rinadigan 16 belgili belgisi
+(`python sms_ilova/telefon_tanla.py` ham yozadi). Belgi — telefondagi maxfiy kalitning xeshi, undan
 kalitni topib bo'lmaydi. Boshqa telefonlarga qarzdorlar haqida hech narsa berilmaydi.
 
 Bir kishiga ikki marta SMS bormasligi uchun:
@@ -21,6 +22,7 @@ Bir kishiga ikki marta SMS bormasligi uchun:
 import hashlib
 import hmac
 import json
+import os
 import re
 import unicodedata
 from datetime import timedelta
@@ -29,17 +31,19 @@ from functools import wraps
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.db.models import Count, F, Sum
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from ombor.models import Valyuta
 
-from .models import Qarz, Qarzdor, SmsXabar, Tolov
+from .models import Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov
 
 # Ilovadagi Vaqt.kt bilan bir xil bo'lishi shart
 KUN = 3              # shu sanada boshlanadi
@@ -50,6 +54,9 @@ LIMIT = 12           # Android bitta ilovaga 30 daqiqada 30 ta SMS ga ruxsat ber
 URINISH_CHEGARA = 6
 QAYTA_BERISH = timedelta(minutes=30)
 XATODAN_KEYIN = timedelta(hours=2)
+
+TELEFON_CHEGARA = 20                  # ro'yxatga login'siz tushiladi — cheksiz o'smasin
+TELEFON_YANGI = timedelta(days=30)    # shuncha vaqt ulanmagani ro'yxatda ko'rinmaydi
 
 H = SmsXabar.Holat
 
@@ -166,11 +173,32 @@ def _belgi(request):
     return hashlib.sha256(kalit.encode()).hexdigest()[:16]
 
 
+def royxatga_ol(request, belgi):
+    """Telefonni ro'yxatga yozadi. Nomi va versiyasi User-Agent'da: `XozmagSms/1.2.0 (TECNO LH6n)`;
+    1.1.0 faqat `XozmagSms` deydi."""
+    m = re.fullmatch(r"XozmagSms(?:/([0-9.]{1,12}) \(([ -~]{1,60})\))?", request.headers.get("User-Agent", ""))
+    if not m:
+        return
+    versiya, nom = m[1] or "", (m[2] or "").strip()
+    hozir = timezone.now()
+    t = SmsTelefon.objects.filter(belgi=belgi).first()
+    # Ilova ochiq turganda har 30 soniyada so'raydi — bazaga har safar yozilmaydi
+    if t and (t.nom, t.versiya) == (nom, versiya) and hozir - t.oxirgi_aloqa < timedelta(minutes=1):
+        return
+    if t is None:
+        ortiqcha = SmsTelefon.objects.exclude(belgi=tanlangan_belgi()).order_by("-oxirgi_aloqa")
+        SmsTelefon.objects.filter(pk__in=[x.pk for x in ortiqcha[TELEFON_CHEGARA - 1:]]).delete()
+    SmsTelefon.objects.update_or_create(
+        belgi=belgi, defaults={"nom": nom, "versiya": versiya, "oxirgi_aloqa": hozir})
+
+
 def telefon_kerak(view):
-    """Faqat tanlangan telefon uchun."""
+    """Faqat tanlangan telefon uchun; boshqasi faqat ro'yxatga tushadi."""
     @wraps(view)
     def ichki(request):
         belgi = _belgi(request)
+        if belgi and request.method == "POST":
+            royxatga_ol(request, belgi)
         if not belgi or not hmac.compare_digest(belgi, tanlangan_belgi()):
             return JsonResponse({"xato": "Bu telefon tanlanmagan."}, status=403)
         request.sms_belgi = belgi
@@ -179,6 +207,32 @@ def telefon_kerak(view):
         return javob
     return csrf_exempt(login_not_required(ichki))
 
+
+# ---------- «SMS xabarnoma» sahifasi ----------
+
+def sahifa(request):
+    belgi = tanlangan_belgi()
+    chegara = timezone.now() - TELEFON_YANGI
+    telefonlar = [t for t in SmsTelefon.objects.all() if t.belgi == belgi or t.oxirgi_aloqa >= chegara]
+    return render(request, "qarz/sms.html", {
+        "telefonlar": telefonlar,
+        "tanlangan": next((t for t in telefonlar if t.belgi == belgi), None),
+        "tanlangan_belgi": "-".join(belgi[i:i + 4] for i in range(0, len(belgi), 4)),
+    })
+
+
+@require_POST
+def tanlash(request):
+    t = get_object_or_404(SmsTelefon, belgi=request.POST.get("belgi", ""))
+    fayl = Path(settings.MALUMOT_DIR) / ".sms_telefon"
+    vaqtincha = fayl.with_name(".sms_telefon.tmp")
+    vaqtincha.write_text(t.belgi, encoding="utf-8")
+    os.replace(vaqtincha, fayl)
+    messages.success(request, f"SMS endi {t} telefonidan ketadi.")
+    return redirect("qarz:sms")
+
+
+# ---------- Ilova so'rovlari ----------
 
 @telefon_kerak
 @require_POST

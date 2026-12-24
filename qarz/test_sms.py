@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -14,7 +15,7 @@ from django.utils import timezone
 from ombor.models import Valyuta
 
 from . import sms
-from .models import Hudud, Qarz, Qarzdor, SmsXabar, Tolov
+from .models import Hudud, Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov
 
 GSM7 = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 '.,()/-$!")
 
@@ -117,10 +118,61 @@ class SmsTest(TestCase):
             self.assertEqual(Client().post(reverse("qarz:sms_navbat")).status_code, 403)
         self.assertFalse(SmsXabar.objects.exists())
 
-    def test_saytda_korinadigan_narsa_yoq(self):
-        ildiz = Path(__file__).resolve().parent.parent
-        for f in [*(ildiz / "templates").rglob("*.html"), *(ildiz / "static").rglob("*.js")]:
-            self.assertNotRegex(f.read_text(encoding="utf-8"), r"(?i)\bsms", f)
+    def ulan(self, harf, agent):
+        return Client().post(reverse("qarz:sms_ulash"), "{}", content_type="application/json",
+                             HTTP_AUTHORIZATION="Bearer " + harf * 64, HTTP_USER_AGENT=agent)
+
+    def kir(self):
+        self.client.force_login(get_user_model().objects.create_user("xodim", password="x"))
+
+    def test_sahifa_telefonlar_va_tanlash(self):
+        self.fayl.unlink()
+        self.assertEqual(self.client.get(reverse("qarz:sms")).status_code, 302)  # login kerak
+        self.kir()
+        self.assertContains(self.client.get(reverse("qarz:sms")), "Hali telefon yo'q")
+        self.assertEqual(self.ulan("a", "XozmagSms/1.2.0 (TECNO LH6n)").status_code, 403)
+        self.ulan("b", "XozmagSms")
+        j = self.client.get(reverse("qarz:sms"))
+        for matn in ("telefonlar: 2 ta", "TECNO LH6n", "1.2.0", "eski, yangilang", "hech qaysi telefondan ketmaydi"):
+            self.assertContains(j, matn)
+        t = SmsTelefon.objects.get(nom="TECNO LH6n")
+        j = self.client.post(reverse("qarz:sms_tanlash"), {"belgi": t.belgi}, follow=True)
+        self.assertContains(j, "SMS ketadigan telefon: TECNO LH6n")
+        self.assertContains(j, "Shu telefondan ketadi", count=1)
+        self.assertEqual(self.fayl.read_text(), t.belgi)
+        self.assertEqual(self.ulan("a", "XozmagSms/1.2.0 (TECNO LH6n)").status_code, 200)
+        self.assertEqual(self.ulan("b", "XozmagSms").status_code, 403)
+
+    def test_royxatda_yoq_belgi_tanlanmaydi(self):
+        oldin = self.fayl.read_text()
+        self.assertEqual(self.client.post(reverse("qarz:sms_tanlash"), {"belgi": "c" * 16}).status_code, 302)
+        self.kir()
+        for belgi in ("c" * 16, "", "../x"):
+            self.assertEqual(self.client.post(reverse("qarz:sms_tanlash"), {"belgi": belgi}).status_code, 404)
+        self.assertEqual(self.client.get(reverse("qarz:sms_tanlash")).status_code, 405)
+        self.assertEqual(self.fayl.read_text(), oldin)
+
+    def test_royxat_yangilanadi_va_osmaydi(self):
+        self.ulan("a", "XozmagSms")
+        self.ulan("a", "XozmagSms/1.2.0 (TECNO LH6n)")
+        self.assertEqual(SmsTelefon.objects.get().versiya, "1.2.0")
+        for agent in ("Mozilla/5.0", "XozmagSms/1.2.0 (" + "x" * 61 + ")", "XozmagSms/1.2.0 (\u0451)", ""):
+            self.ulan("b", agent)
+        self.assertEqual(SmsTelefon.objects.count(), 1)
+        for i in range(sms.TELEFON_CHEGARA + 5):  # tanlangani («a») hech qachon siqib chiqarilmaydi
+            self.soat += timedelta(minutes=1)
+            Client().post(reverse("qarz:sms_ulash"), "{}", content_type="application/json",
+                          HTTP_AUTHORIZATION=f"Bearer {i:064x}", HTTP_USER_AGENT="XozmagSms/1.2.0 (N)")
+        self.assertEqual(SmsTelefon.objects.count(), sms.TELEFON_CHEGARA + 1)
+        self.assertTrue(SmsTelefon.objects.filter(nom="TECNO LH6n").exists())
+        self.soat += timedelta(days=31)
+        self.kir()
+        self.assertContains(self.client.get(reverse("qarz:sms")), "telefonlar: 1 ta")
+
+    def test_sahifada_nom_kodga_aylanmaydi(self):
+        self.ulan("a", "XozmagSms/1.2.0 (<script>x</script>)")
+        self.kir()
+        self.assertNotContains(self.client.get(reverse("qarz:sms")), "<script>x")
 
     def test_faqat_uchinchi_sanadan(self):
         self.qarzdor()

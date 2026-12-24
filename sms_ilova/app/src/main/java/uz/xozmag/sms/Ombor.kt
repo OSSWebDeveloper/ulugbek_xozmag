@@ -93,6 +93,11 @@ class Sozlama(context: Context) {
         get() = p.getLong("oxirgi_qism", 0)
         set(q) { p.edit().putLong("oxirgi_qism", q).commit() }
 
+    /** Jo'natish vaqti bo'lmaganda saytga oxirgi marta «ilova joyida» deyilgan vaqt. */
+    var oxirgiAloqa: Long
+        get() = p.getLong("oxirgi_aloqa", 0)
+        set(q) = p.edit().putLong("oxirgi_aloqa", q).apply()
+
     /** Oxirgi ishda nima bo'lgani — ekranda ko'rinadi. */
     var oxirgiXabar: String
         get() = p.getString("oxirgi_xabar", "") ?: ""

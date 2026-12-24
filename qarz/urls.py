@@ -23,6 +23,8 @@ urlpatterns = [
     path("qator/<int:pk>/ochirish/", views.qator_ochirish, name="qator_ochirish"),
     path("qator/<int:pk>/miqdor/", views.qator_miqdor, name="qator_miqdor"),
     path("qator/<int:pk>/qaytarish/", views.qator_qaytarish, name="qator_qaytarish"),
+    path("sms/", sms.sahifa, name="sms"),
+    path("sms/tanlash/", sms.tanlash, name="sms_tanlash"),
     # Telefondagi «Xozmag SMS» ilovasi uchun (sms_ilova/)
     path("sms/ulash/", sms.ulash, name="sms_ulash"),
     path("sms/navbat/", sms.navbat, name="sms_navbat"),

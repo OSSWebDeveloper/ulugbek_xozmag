@@ -1644,3 +1644,13 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 .foyda-royxat summary { cursor: pointer; padding: 6px 0; }
 .foyda-royxat .jadval { width: 100%; }
 @media (max-width: 684px) { .foyda-forma, .foyda-korsatkichlar { grid-template-columns: 1fr; } }
+
+/* Past ekranda (1366x768 noutbuk) yon menyu «Chiqish» gacha sig'sin */
+@media (max-height: 740px) {
+  .yon-menyu { padding: 6px 8px; gap: 3px; }
+  .yon-menyu .logo { width: 38px; height: 38px; margin-bottom: 2px; }
+  .yon-menyu .menyu-tugma { padding: 5px 4px 4px; gap: 2px; }
+  .yon-menyu .menyu-tugma .ikon { width: 20px; height: 20px; }
+  .menyu-pastki { gap: 4px; }
+  .menyu-pastki .richag { padding: 6px 4px; gap: 4px; }
+}

@@ -88,9 +88,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val telefonNomi =
-    if (Build.MODEL.startsWith(Build.MANUFACTURER, true)) Build.MODEL else "${Build.MANUFACTURER} ${Build.MODEL}"
-
 @Composable
 private fun Ekran(qaytish: Int) {
     val c = LocalContext.current

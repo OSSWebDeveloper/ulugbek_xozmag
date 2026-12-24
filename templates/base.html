@@ -29,7 +29,7 @@
        href="{% url 'sotuv:hisobot' %}">
       <svg class="ikon"><use href="#i-savdo"></use></svg> Hisobot
     </a>
-    <a class="menyu-tugma {% if ilova == 'qarz' and bolim != 'boshlash' %}faol{% endif %}"
+    <a class="menyu-tugma {% if ilova == 'qarz' and bolim != 'boshlash' and bolim != 'sms' %}faol{% endif %}"
        href="{% url 'qarz:qarzdorlar' %}">
       <svg class="ikon"><use href="#i-odamlar"></use></svg> Qarzdor
     </a>
@@ -41,6 +41,11 @@
     <a class="menyu-tugma {% if bolim == 'qurilmalar' %}faol{% endif %}"
        href="{% url 'qurilmalar' %}" title="Yangi ulangan qurilmalar">
       <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/></svg> Qurilmalar
+    </a>
+
+    <a class="menyu-tugma {% if ilova == 'qarz' and bolim == 'sms' %}faol{% endif %}"
+       href="{% url 'qarz:sms' %}">
+      <svg class="ikon"><use href="#i-sms"></use></svg> SMS xabarnoma
     </a>
 
     <a class="menyu-tugma {% if bolim == 'akkaunt_sozlamalar' %}faol{% endif %}" href="{% url 'akkaunt_sozlamalar' %}"><svg class="ikon"><use href="#i-odamlar"></use></svg> Login / Parol</a>

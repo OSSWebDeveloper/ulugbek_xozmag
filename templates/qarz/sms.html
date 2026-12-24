@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block sarlavha %}SMS xabarnoma — Ulug'bek Xozmag{% endblock %}
+{% block tana %}
+<div class="sahifa-keng">
+  <div class="sarlavha">
+    SMS xabarnoma
+    <span class="kichik">«Xozmag SMS» ilovasi o'rnatilgan telefonlar: {{ telefonlar|length }} ta</span>
+  </div>
+
+  <div class="quti">
+    {% if tanlangan %}
+      <h2>SMS ketadigan telefon: {{ tanlangan.nom|default:"nomi noma'lum" }}</h2>
+    {% elif tanlangan_belgi %}
+      <h2>Tanlangan telefon hali saytga ulanmagan</h2>
+      <p>Belgisi: {{ tanlangan_belgi }}. O'sha telefonda ilovani oching.</p>
+    {% else %}
+      <h2>Telefon tanlanmagan</h2>
+      <p>Hozir SMS hech qaysi telefondan ketmaydi.</p>
+    {% endif %}
+  </div>
+
+  {% if telefonlar %}
+  <div class="jadval-quti">
+    <table class="jadval">
+      <thead><tr><th>Telefon</th><th>Ilova versiyasi</th><th>Belgisi</th><th>Oxirgi aloqa</th><th>SMS</th></tr></thead>
+      <tbody>
+        {% for t in telefonlar %}
+        <tr>
+          <td><strong>{{ t.nom|default:"Nomi noma'lum" }}</strong></td>
+          <td>{% if t.versiya %}{{ t.versiya }}{% else %}<span class="sust">eski, yangilang</span>{% endif %}</td>
+          <td>{{ t.belgi_korinishi }}</td>
+          <td>{{ t.oxirgi_aloqa|date:"d.m.Y H:i" }}</td>
+          <td>
+            {% if t.belgi == tanlangan.belgi %}
+              <span class="nishon yashil">Shu telefondan ketadi</span>
+            {% else %}
+              <form method="post" action="{% url 'qarz:sms_tanlash' %}" data-bir-marta
+                    data-tasdiq="SMS endi shu telefondan ketsinmi? Belgisi: {{ t.belgi_korinishi }}">
+                {% csrf_token %}<input type="hidden" name="belgi" value="{{ t.belgi }}">
+                <button class="tugma kichik" type="submit">Shundan yuborish</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="sust">Belgi telefondagi ilova ekranida ham yozilgan. 30 kun saytga ulanmagan telefon ro'yxatdan tushadi.</p>
+  {% else %}
+  <div class="quti bosh-holat">Hali telefon yo'q. Telefonda «Xozmag SMS» ilovasini oching, o'zi shu yerda chiqadi.</div>
+  {% endif %}
+</div>
+{% endblock %}
