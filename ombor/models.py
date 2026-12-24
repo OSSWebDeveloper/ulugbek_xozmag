@@ -5,19 +5,21 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
-KOD_UZUNLIK = 4       # tovar kodi — turgan joyi: 0001 … 9999
-KOD_MAX = 9999
+KOD_UZUNLIK = 4       # eng qisqa ko'rinishi: 0001 … 9999, undan keyin 5 xonali 10000 … 99999
+KOD_MAX = 99999
+KOD_MAYDON = 5        # bazadagi maydon uzunligi
+TAROZI_KOD_MAX = 9999  # tarozida kod 4 xonali; kattasi taroziga yuborilmaydi
 QISQA_UZUNLIK = KOD_UZUNLIK   # kassada butun kod uriladi, boshidagi nollarsiz ham bo'ladi
 ETIKETKA_KOPI = 500   # bir yo'la chop etiladigan etiketkalar chegarasi
 
 
 def kod_yasa(raqam):
-    """Raqamdan kod yasaydi: 7 -> '0007'."""
+    """Raqamdan kod yasaydi: 7 -> '0007', 10000 -> '10000'."""
     return f"{int(raqam):0{KOD_UZUNLIK}d}"
 
 
 def keyingi_kod(band=None):
-    """Navbatdagi bo'sh kod: eng kattasidan keyingisi, 9999 to'lsa — bo'shliqlardan.
+    """Navbatdagi bo'sh kod: eng kattasidan keyingisi, 99999 to'lsa — bo'shliqlardan.
 
     `band` — qo'shimcha band kodlar (masalan hali saqlanmagan qoralama qatorlari).
     Bo'sh kod qolmagan bo'lsa None.
@@ -84,8 +86,8 @@ class Mahsulot(models.Model):
     yoziladi (`Sotuv.jami`, `Qarz.jami`). Narx ma'lumot uchun — sotuvchi
     ko'rib turadi, keyinchalik elektron tarozi shu narxdan foydalanadi.
 
-    Har bir tovarga turgan joyiga qarab **4 xonali kod** beriladi (`0001` …
-    `9999`; oldingi 5 va 10 xonali etiketkalar ham son bo‘yicha o‘qiladi). Bo'sh qoldirilsa
+    Har bir tovarga turgan joyiga qarab kod beriladi (`0001` … `9999`,
+    to'lgach 5 xonali `10000` … `99999`; oldingi 5 va 10 xonali etiketkalar ham son bo‘yicha o‘qiladi). Bo'sh qoldirilsa
     navbatdagi bo'sh kod beriladi. Kassada va tarozida shu kod uriladi
     (boshidagi nollarsiz ham: `27` = `00027`) — og'ir tovarni kassagacha
     ko'tarib kelish shart emas. Etiketkadagi shtrix
@@ -102,8 +104,8 @@ class Mahsulot(models.Model):
     nom = models.CharField("Nomi", max_length=120, unique=True,
                            error_messages={"unique": "Bunday nomli tovar allaqachon bor."})
     kod = models.CharField(
-        "Kod", max_length=KOD_UZUNLIK, unique=True, blank=True, db_index=True,
-        help_text="Tovar turgan joyi: 0001 … 9999. Bo'sh qoldirilsa navbatdagi bo'sh kod beriladi.",
+        "Kod", max_length=KOD_MAYDON, unique=True, blank=True, db_index=True,
+        help_text="Tovar turgan joyi: 0001 … 99999. Bo'sh qoldirilsa navbatdagi bo'sh kod beriladi.",
     )
     shtrix_kod = models.CharField('Shtrix kod', max_length=14, null=True, blank=True, unique=True)
     tarozi_kodi = models.CharField('Tarozi shtrix identifikatori', max_length=6,
@@ -148,12 +150,12 @@ class Mahsulot(models.Model):
 
     @property
     def qisqa_kod(self):
-        """Kassada va tarozida uriladigan kod — 4 xonali kodning o'zi."""
+        """Kassada uriladigan kod — kodning o'zi."""
         return self.kod or ""
 
     @property
     def etiketka_kodi(self):
-        """Shtrix 6 raqam: rang kodidan ajraladi; odam ko'radigan kod 4 xonali."""
+        """Shtrix 6 raqam: rang kodidan ajraladi; odam ko'radigan kod 4–5 xonali."""
         return self.kod.rjust(6, "0") if self.kod else ""
 
     @property
@@ -478,7 +480,7 @@ class YangilanishQatori(models.Model):
                                  related_name="yangilanish_qatorlari")
     excel_qator = models.PositiveIntegerField("Excel qatori", null=True, blank=True)
     amal = models.CharField("Amal", max_length=10, choices=AMALLAR, db_index=True)
-    kod = models.CharField("Kod", max_length=KOD_UZUNLIK, blank=True, db_index=True)
+    kod = models.CharField("Kod", max_length=KOD_MAYDON, blank=True, db_index=True)
     eski = models.JSONField("Oldingi holat", null=True, blank=True)
     yangi = models.JSONField("Yangi holat", null=True, blank=True)
     xato = models.CharField("Xato", max_length=300, blank=True)

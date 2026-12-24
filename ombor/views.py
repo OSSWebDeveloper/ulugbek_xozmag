@@ -13,7 +13,7 @@ from .excel_views import filtrlar
 from .forms import KirimForm, MahsulotForm, QoldiqTuzatishForm
 from .kod import topish
 from .xizmat import QIDIRUV_SONI, karta_malumoti
-from .models import (ETIKETKA_KOPI, HarakatTuri, Mahsulot, OmborHarakati, OmborYangilanish,
+from .models import (ETIKETKA_KOPI, TAROZI_KOD_MAX, Birlik, HarakatTuri, Mahsulot, OmborHarakati, OmborYangilanish,
                      tekis_matn, tekis_son)
 from .shtrix import chiziqlar
 
@@ -125,6 +125,9 @@ def mahsulot_yangi(request):
             if mahsulot.qoldiq:
                 xabar += f" — {mahsulot.qoldiq_toliq}"
             messages.success(request, xabar + ".")
+            if mahsulot.birlik == Birlik.KG and int(mahsulot.kod) > TAROZI_KOD_MAX:
+                messages.warning(request, f"Kodi {mahsulot.kod} — 5 xonali, taroziga bormaydi. "
+                                          "Tarozida sotilsa 4 xonali bo'sh kod yozing.")
             # Kod tayyor: endi etiketkasini chop etib tovarlarga yopishtirish qoladi.
             # Nusxalar soni — kelgan qadoqlar (3 rulon) yoki donalar (20 ta).
             qadoq = form.cleaned_data.get("qadoq_soni")

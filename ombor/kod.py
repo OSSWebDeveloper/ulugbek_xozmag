@@ -5,7 +5,7 @@ tovarga yopishtiriladi. Zavod shtrixlari ishlatilmaydi — kassa faqat
 do'konning o'z etiketkasini taniydi. Tovar ikki yo'l bilan topiladi,
 ikkalasi ham shu faylga keladi:
 
-1. **Tovar kodi** (5 xonali, tovar turgan joyi) — skaner etiketkadagi
+1. **Tovar kodi** (4–5 xonali, tovar turgan joyi) — skaner etiketkadagi
    shtrixni o'qiydi (Code 128, `ombor/shtrix.py`) yoki kassir raqamlar
    klaviaturasida kodni uradi (`27` = `00027`). Og'ir tovarni (50 kg li
    bolg'a, sement qop) kassagacha ko'tarib kelish shart emas: yorliqdagi
@@ -42,7 +42,7 @@ Prefiks `2` — GS1 da do'kon o'zi bosadigan kodlar uchun ajratilgan
 from collections import namedtuple
 from decimal import Decimal
 
-from .models import KOD_MAX, KOD_UZUNLIK, Mahsulot, kod_yasa
+from .models import KOD_MAX, KOD_UZUNLIK, TAROZI_KOD_MAX, Mahsulot, kod_yasa
 
 PREFIKS = "2"          # do'konning o'z kodlari uchun ajratilgan boshlanish
 PLU_UZUNLIK = 6        # shtrix ichidagi tovar raqami
@@ -170,6 +170,10 @@ def topish(kiritilgan):
         mahsulot = Mahsulot.objects.filter(tarozi_kodi=plu).first()
         xato = None
         if mahsulot is None:
+            # Taroziga 5 xonali kod yuborilmaydi — eski yorliq yangi tovarga tushmasin.
+            if int(plu) > TAROZI_KOD_MAX:
+                return Natija(None, miqdor, "tarozi",
+                              'Tarozi shtrix kodi ro‘yxatda yo‘q. Etiketkani tekshiring.')
             mahsulot, xato = _kod_bilan(plu)
             if mahsulot and mahsulot.tarozi_kodi and mahsulot.tarozi_kodi != plu:
                 mahsulot = None

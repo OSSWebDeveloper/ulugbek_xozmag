@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django import forms
 
-from .models import KOD_MAX, Birlik, Mahsulot, Valyuta, kod_yasa, tekis_matn
+from .models import KOD_MAX, Birlik, Mahsulot, Valyuta, keyingi_kod, kod_yasa, tekis_matn
 from .xizmat import tozala
 
 
@@ -93,9 +93,13 @@ class MahsulotForm(forms.ModelForm):
         """Kod — tovar turgan joyi: «27» yozilsa ham «00027» bo'ladi."""
         kod = tozala(self.cleaned_data.get("kod") or "").replace(".", "")
         if not kod:
-            return self.instance.kod if self.instance.pk else ""
+            if self.instance.pk:
+                return self.instance.kod
+            if keyingi_kod() is None:
+                raise forms.ValidationError("Bo'sh kod qolmadi — keraksiz tovar kodini bo'shating.")
+            return ""
         if not kod.isdigit() or not 1 <= int(kod) <= KOD_MAX:
-            raise forms.ValidationError("Kod 0001 dan 9999 gacha bo'lishi kerak.")
+            raise forms.ValidationError("Kod 0001 dan 99999 gacha bo'lishi kerak.")
         return kod_yasa(kod)
 
     def __init__(self, *args, yangi=False, **kwargs):

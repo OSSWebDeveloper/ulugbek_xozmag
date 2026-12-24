@@ -12,7 +12,7 @@ Ulug'bek Xozmag — Django asosidagi do'kon POS tizimi. Ombor mahsulotlari, sotu
 
 ## 3. Omborga yangi tovar qo'shish
 1. `Ombor` → `Yangi tovar` sahifasiga o'ting.
-2. `Kod` (0001–9999) kiriting yoki avtomatik berilishi uchun bo'sh qoldiring.
+2. `Kod` (0001–99999; tarozida sotiladigan tovar uchun 9999 gacha) kiriting yoki avtomatik berilishi uchun bo'sh qoldiring.
 3. `Shtrix kod` (ixtiyoriy, 8/12/13/14 xonali), `Nomi`, `Sotuv birligi` va `Valyuta`ni tanlang.
 4. `Narxi` — mijozga sotishning ma'lumot narxi; `Do'kon sotib olish narxi` — mahsulotni yetkazib beruvchidan olishning **bitta sotuv birligiga to'g'ri keladigan** narxi. Xarid narxi valyutasini alohida tanlang. Ikkala narxni aralashtirmang. Xarid narxini bo'sh qoldirish mumkin.
 5. Oddiy mahsulot uchun `Qoldiq`ni kiriting.

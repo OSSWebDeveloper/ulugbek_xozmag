@@ -4,6 +4,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Case, IntegerField, Value, When
+from django.db.models.functions import Length
 from ombor.models import Mahsulot, kod_yasa, KOD_MAX
 
 
@@ -18,9 +19,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         rows = list(Mahsulot.objects.select_for_update().annotate(
             kg_order=Case(When(birlik='kg', then=Value(0)), default=Value(1), output_field=IntegerField())
-        ).order_by('kg_order', 'kod', 'pk'))
+        ).order_by('kg_order', Length('kod'), 'kod', 'pk'))
         if len(rows) > KOD_MAX:
-            raise CommandError('4 xonali kodga sig‘maydi.')
+            raise CommandError('Kodlarga sig‘maydi.')
         if any(not m.tarozi_kodi for m in rows):
             raise CommandError('Avval tarozi identifikatorlari migratsiyasini bajaring.')
         plan = [(m, m.kod, kod_yasa(i)) for i, m in enumerate(rows, 1)]

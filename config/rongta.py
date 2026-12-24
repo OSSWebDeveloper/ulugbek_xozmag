@@ -17,6 +17,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models.functions import Length
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.utils import timezone
@@ -24,7 +25,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 
 from ombor.kod import PREFIKS
-from ombor.models import Mahsulot, KOD_MAX, KOD_UZUNLIK
+from ombor.models import Mahsulot, KOD_UZUNLIK, TAROZI_KOD_MAX
 
 
 def folders():
@@ -81,7 +82,7 @@ def short_name(name):
 
 def prepare():
     rows, skipped = [], []
-    for m in Mahsulot.objects.filter(faol=True, birlik='kg').order_by('kod'):
+    for m in Mahsulot.objects.filter(faol=True, birlik='kg').order_by(Length('kod'), 'kod'):
         reason = None
         if m.valyuta != 'som':
             reason = 'Narx so‘mda emas'
@@ -89,8 +90,10 @@ def prepare():
             reason = 'Sotish narxi yo‘q'
         elif m.narx > Decimal('999999.99'):
             reason = 'Narx tarozi chegarasidan katta (999 999,99)'
-        elif not m.kod.isdigit() or not 1 <= int(m.kod) <= KOD_MAX:
+        elif not m.kod.isdigit() or int(m.kod) < 1:
             reason = 'Kod noto‘g‘ri'
+        elif int(m.kod) > TAROZI_KOD_MAX:
+            reason = 'Kod 5 xonali — tarozi faqat 4 xonali kodni oladi (0001–9999)'
         elif '?' in short_name(m.nom):
             reason = 'Nomi tarozi lotin shriftiga mos emas'
         if reason:
