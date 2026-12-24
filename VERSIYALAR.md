@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.26.3 — 2026-12-24
+
+Yangi kilolik tovarlar taroziga 5 xonali kodi bilan yuboriladi
+
 ## 3.26.2 — 2026-12-24
 
 Tovar kodlari doim oxiridan ketma-ket davom etadi
