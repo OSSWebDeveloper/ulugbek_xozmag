@@ -7,12 +7,13 @@
 """
 from decimal import Decimal
 
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 
 YAQIN = Decimal("3")
 YOQ, QIZIL, SARIQ, YASHIL, CHIZIQSIZ = "yoq", "qizil", "sariq", "yashil", "chiziqsiz"
 TOIFALAR = [(QIZIL, "Chiziqdan tushgan"), (SARIQ, "Chiziqqa yaqin"), (YASHIL, "Yetarli"),
             (YOQ, "Umuman yo'q"), (CHIZIQSIZ, "Chizig'i qo'yilmagan")]
+NOMLAR = dict(TOIFALAR)
 
 
 def toifa(qoldiq, chegara):
@@ -35,3 +36,9 @@ def shart(nom):
         SARIQ: bor & Q(qoldiq__gt=F("chegara"), qoldiq__lte=F("chegara") + YAQIN),
         YASHIL: bor & Q(qoldiq__gt=F("chegara") + YAQIN),
     }[nom]
+
+
+def sonlar(qs):
+    """Har toifada nechta tovar borligi — bitta so'rovda: {"hammasi": ..., "qizil": ..., ...}."""
+    return qs.order_by().aggregate(hammasi=Count("pk"), **{
+        nom: Count("pk", filter=shart(nom)) for nom in NOMLAR})

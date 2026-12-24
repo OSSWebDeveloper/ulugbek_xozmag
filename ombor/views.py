@@ -8,7 +8,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from . import excel
+from . import chegara, excel
 from .excel_views import filtrlar
 from .forms import KirimForm, MahsulotForm, QoldiqTuzatishForm
 from .kod import topish
@@ -29,14 +29,24 @@ def royxat(request):
     f = filtrlar(request)
     mahsulotlar = excel.tovarlar(**f)
     sahifa = Paginator(mahsulotlar, 50).get_page(request.GET.get("page"))
-    soralgan = {k: v for k, v in request.GET.items() if k != "page" and v}
+    for m in sahifa:
+        m.toifa_nomi = chegara.NOMLAR[m.toifa]
+    soralgan = {k: v for k, v in request.GET.items() if k not in ("page", "toifa", "tugagan") and v}
+    # Toifa tugmalari: boshqa filtrlar (qidiruv, valyuta, tartib) saqlanadi, sahifa 1 dan boshlanadi
+    sonlar = chegara.sonlar(excel.tovarlar(**{**f, "toifa": ""}))
+    toifalar = [{"nom": nom, "matn": matn, "soni": sonlar[nom or "hammasi"],
+                 "satr": urlencode({**soralgan, "toifa": nom} if nom else soralgan),
+                 "tanlangan": nom == f["toifa"]}
+                for nom, matn in [("", "Hammasi"), *chegara.TOIFALAR]]
+    if f["toifa"]:
+        soralgan["toifa"] = f["toifa"]
     return render(request, "ombor/royxat.html", {
         "mahsulotlar": sahifa,
         "matn": f["q"],
         "f": f,
         "topildi": sahifa.paginator.count,
         "qidiruv_satri": urlencode(soralgan),
-        "tugagan": Mahsulot.objects.filter(faol=True, qoldiq__lte=0).count(),
+        "toifalar": toifalar,
         "qoralamalar": OmborYangilanish.objects.filter(holat=OmborYangilanish.QORALAMA).count(),
         "pdf_qoralamalar": Nakladnoy.objects.filter(holat=Nakladnoy.QORALAMA).count(),
     })
@@ -175,7 +185,10 @@ def kirim(request, pk):
 
             mahsulot = Mahsulot.objects.select_for_update().get(pk=pk)
             mahsulot.qoldiq += miqdor
-            mahsulot.save(update_fields=["qoldiq"])
+            # Bo'sh qoldirilgan chiziq eskisini o'chirmaydi — o'chirish tovar tahririda
+            if form.cleaned_data["chegara"] is not None:
+                mahsulot.chegara = form.cleaned_data["chegara"]
+            mahsulot.save(update_fields=["qoldiq", "chegara"])
             OmborHarakati.objects.create(
                 mahsulot=mahsulot, tur=HarakatTuri.KIRIM, miqdor=miqdor,
                 kiritilgan_miqdor=kiritilgan, kiritilgan_birlik=kiritilgan_birlik,

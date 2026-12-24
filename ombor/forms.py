@@ -43,9 +43,10 @@ class MahsulotForm(forms.ModelForm):
     class Meta:
         model = Mahsulot
         fields = ["kod", "shtrix_kod", "nom", "valyuta", "birlik", "olish_birligi", "olish_miqdori", "narx", "kelish_narxi", "kelish_valyutasi",
-                  "qoldiq", "faol"]
+                  "qoldiq", "chegara", "faol"]
         field_classes = {
             "qoldiq": VergulliDecimal,
+            "chegara": VergulliDecimal,
             "olish_miqdori": VergulliDecimal,
             "narx": VergulliDecimal,
             "kelish_narxi": VergulliDecimal,
@@ -77,7 +78,16 @@ class MahsulotForm(forms.ModelForm):
             "qoldiq": forms.TextInput(attrs={"class": "kirish raqam-maydon",
                                              "inputmode": "decimal", "autocomplete": "off",
                                              "placeholder": "0"}),
+            "chegara": forms.TextInput(attrs={"class": "kirish raqam-maydon",
+                                              "inputmode": "decimal", "autocomplete": "off",
+                                              "placeholder": "qo'yilmagan"}),
         }
+
+    def clean_chegara(self):
+        chegara = self.cleaned_data.get("chegara")
+        if chegara is not None and chegara < 0:
+            raise forms.ValidationError("Chiziq manfiy bo'lmaydi.")
+        return chegara
 
     def clean_shtrix_kod(self):
         value = (self.cleaned_data.get('shtrix_kod') or '').strip()
@@ -125,7 +135,7 @@ class MahsulotForm(forms.ModelForm):
         ]
         if not self.is_bound:
             self.fields["birlik_ozgaradi"].initial = self.instance.ikki_birlikmi
-            sonli = ("qoldiq", "olish_miqdori", "narx", "kelish_narxi")
+            sonli = ("qoldiq", "chegara", "olish_miqdori", "narx", "kelish_narxi")
             if self.instance.pk is None:
                 # Yangi tovarda modeldagi standart qiymatlar (0 va 1) maydonda
                 # yozuv bo'lib turmasin — placeholder ko'rinib tursin.
@@ -205,6 +215,12 @@ class KirimForm(forms.Form):
     )
     birlik = forms.ChoiceField(label="Qaysi birlikda", required=False,
                                widget=forms.RadioSelect(attrs={"class": "birlik-radio"}))
+    chegara = VergulliDecimal(
+        label="Chiziq (eng kam qoldiq)", max_digits=12, decimal_places=3, min_value=0, required=False,
+        widget=forms.TextInput(attrs={"class": "kirish raqam-maydon", "id": "kirim-chegara",
+                                      "inputmode": "decimal", "autocomplete": "off",
+                                      "placeholder": "qo'yilmagan"}),
+    )
     izoh = forms.CharField(
         label="Izoh", max_length=200, required=False,
         widget=forms.TextInput(attrs={"class": "kirish", "placeholder": "Kimdan / izoh"}),
@@ -213,6 +229,8 @@ class KirimForm(forms.Form):
     def __init__(self, *args, mahsulot=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.mahsulot = mahsulot
+        if mahsulot is not None and mahsulot.chegara is not None:
+            self.fields["chegara"].initial = tekis_matn(mahsulot.chegara)
         if mahsulot is not None and mahsulot.ikki_birlikmi:
             self.fields["birlik"].choices = [
                 (mahsulot.olish_birligi, mahsulot.olish_birligi),

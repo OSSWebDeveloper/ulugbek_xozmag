@@ -27,6 +27,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from . import chegara
 from .models import (HOLAT_MAYDONLARI, KOD_MAX, Birlik, HarakatTuri, Mahsulot, OmborHarakati,
                      OmborYangilanish, Valyuta, YangilanishQatori, holatni_qoy, kod_yasa,
                      holat_mosmi, mahsulot_holati, tekis_son)
@@ -759,9 +760,9 @@ def bekor_qil(yangilanish):
 
 # ---------- Ro'yxat va yuklab olish ----------
 
-def tovarlar(q="", valyuta="", kam_birinchi=False, tugagan=False, yashirilgan=False,
+def tovarlar(q="", valyuta="", kam_birinchi=False, toifa="", yashirilgan=False,
              bor_birinchi=False):
-    """Ombor ro'yxati va eksport uchun bir xil filtr.
+    """Ombor ro'yxati va eksport uchun bir xil filtr. `toifa` — ombor/chegara.py dagi nom.
 
     `bor_birinchi` — kassa qidiruvi uchun: natijalar soni cheklangan, tugagan tovarlar
     borlarini ro'yxatdan siqib chiqarmasin. Kod yoki shtrixga aniq moslik baribir
@@ -784,8 +785,8 @@ def tovarlar(q="", valyuta="", kam_birinchi=False, tugagan=False, yashirilgan=Fa
         qs = qs.filter(izlov | aniq)
     if valyuta in (Valyuta.SOM, Valyuta.DOLLAR):
         qs = qs.filter(valyuta=valyuta)
-    if tugagan:
-        qs = qs.filter(qoldiq__lte=0)
+    if toifa:
+        qs = qs.filter(chegara.shart(toifa))
     # «Kam qolganlar birinchi»: omborda qolgan hajmiga teskari tartib
     qs = qs.annotate(kg_tartibi=Case(
         When(birlik=Birlik.KG, then=Value(0)), default=Value(1), output_field=IntegerField(),

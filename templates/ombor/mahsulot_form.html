@@ -108,6 +108,13 @@
           {% if form.qoldiq.errors %}<div class="xato-yozuv">{{ form.qoldiq.errors|striptags }}</div>{% endif %}
         </div>
 
+        <div class="maydon keng">
+          <label for="{{ form.chegara.id_for_label }}">Chiziq — eng kam qoldiq (<span class="sotuv-birlik-nomi">dona</span>) <span class="mahsulot-ixtiyoriy">ixtiyoriy</span></label>
+          {{ form.chegara }}
+          <div class="maydon-izoh">Qoldiq shu songa yetganda do'kon egasiga SMS boradi. Bo'sh — chiziq yo'q.</div>
+          {% if form.chegara.errors %}<div class="xato-yozuv">{{ form.chegara.errors|striptags }}</div>{% endif %}
+        </div>
+
         <label class="richag keng" id="birlik-richag">
           {{ form.birlik_ozgaradi }}
           <span class="yo-l"><span class="dasta"></span></span>

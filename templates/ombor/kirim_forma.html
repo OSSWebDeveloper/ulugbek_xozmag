@@ -57,12 +57,23 @@ ombor ro'yxatidagi ichki oyna (`?oyna=1` bilan shu fayl yolg'iz qaytariladi).
 
       <div class="qoida-satri" id="kirim-natija" hidden></div>
 
+      <div class="kirim-juft">
+      <div class="maydon">
+        <label for="{{ form.chegara.id_for_label }}">{{ form.chegara.label }}, {{ mahsulot.birlik }}</label>
+        {{ form.chegara }}
+        <div class="sust kirim-izoh">Qoldiq shu songa yetganda egasiga SMS boradi.</div>
+        {% if form.chegara.errors %}
+          <div class="xato-yozuv">{{ form.chegara.errors|striptags }}</div>
+        {% endif %}
+      </div>
+
       <div class="maydon">
         <label for="{{ form.izoh.id_for_label }}">{{ form.izoh.label }}</label>
         {{ form.izoh }}
         {% if form.izoh.errors %}
           <div class="xato-yozuv">{{ form.izoh.errors|striptags }}</div>
         {% endif %}
+      </div>
       </div>
     </div>
 

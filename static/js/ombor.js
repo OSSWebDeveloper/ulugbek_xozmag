@@ -191,21 +191,25 @@
       natija.textContent = matn;
     }
 
-    // Sensorli rejimdagi raqamlar klaviaturasi — to'g'ridan-to'g'ri miqdor
-    // maydoniga yozadi, shunda jonli izoh yozayotganda ham ko'rinib turadi.
+    // Sensorli rejimdagi raqamlar klaviaturasi — miqdor maydoniga (yoki chiziq
+    // maydoni bosilgan bo'lsa o'shanga) yozadi, shunda jonli izoh yozayotganda ham ko'rinib turadi.
     var raqamlar = document.getElementById("kirim-raqamlar");
+    var nishon = miqdor;
+    [miqdor, document.getElementById("kirim-chegara")].forEach(function (el) {
+      if (el) el.addEventListener("focus", function () { nishon = el; });
+    });
     if (raqamlar) {
       raqamlar.addEventListener("click", function (e) {
         var t = e.target.closest("button");
         if (!t) return;
         if (t.dataset.raqam) {
           var b = t.dataset.raqam;
-          var q = miqdor.value === "0" ? "" : miqdor.value;
-          if (b === "." && q.indexOf(".") !== -1) return;
+          var q = nishon.value === "0" ? "" : nishon.value;
+          if (b === "." && /[.,]/.test(q)) return;
           if (b === "." && q === "") q = "0";
-          miqdor.value = q + b;
+          nishon.value = q + b;
         } else if (t.dataset.amal === "ochir") {
-          miqdor.value = miqdor.value.slice(0, -1);
+          nishon.value = nishon.value.slice(0, -1);
         }
         yangila();
       });
