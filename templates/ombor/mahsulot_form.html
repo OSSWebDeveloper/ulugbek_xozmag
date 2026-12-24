@@ -151,11 +151,21 @@
         {{ form.faol }} <span>Ro'yxatda ko'rinsin</span>
       </label>
       <div class="forma-tugmalar">
+        {% if mahsulot %}
+        <button type="submit" class="tugma xato" form="ochirish-forma" formnovalidate>
+          <svg class="ikon"><use href="#i-chiqar"></use></svg> O'chirish
+        </button>
+        {% endif %}
         <a class="tugma tinch" href="{% url 'ombor:royxat' %}">Bekor qilish</a>
         <button type="submit" class="tugma yashil">Saqlash</button>
       </div>
     </div>
   </form>
+  {% if mahsulot %}
+  <form method="post" action="{% url 'ombor:ochirish' %}" id="ochirish-forma" hidden>
+    {% csrf_token %}<input type="hidden" name="tovar" value="{{ mahsulot.pk|stringformat:'d' }}">
+  </form>
+  {% endif %}
 </div>
 {% endblock %}
 

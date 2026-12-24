@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load xozmag %}
+{% block sarlavha %}Tovarni o'chirish — Ombor{% endblock %}
+{% block tana %}
+<div class="sahifa-keng" style="max-width:860px">
+  <div class="sarlavha">Tovarni o'chirish</div>
+
+  {% if ochadi %}
+  <div class="quti">
+    <h2 style="margin:0 0 12px">{{ ochadi|length }} ta tovar butunlay o'chadi</h2>
+    <div class="xabar error" role="alert">
+      <svg class="ikon"><use href="#i-ogoh"></use></svg>
+      <span>Buni qaytarib bo'lmaydi: tovar kirim-chiqim tarixi bilan birga o'chadi, kodi bo'shaydi.
+        {% if qoldiqli %}<b>{{ qoldiqli }} tasining omborda qoldig'i bor.</b>{% endif %}</span>
+    </div>
+    <div class="jadval-quti" style="margin:var(--oraliq) 0">
+      <table class="jadval">
+        <thead><tr><th class="son" style="width:1%">Kod</th><th>Tovar</th><th class="son">Qoldiq</th></tr></thead>
+        <tbody>
+          {% for m in ochadi %}
+          <tr{% if m.qoldiq > 0 %} class="ogohlantirish"{% endif %}>
+            <td class="son"><b class="qisqa-kod">{{ m.kod }}</b></td>
+            <td>{{ m.nom }}</td>
+            <td class="son">{{ m.qoldiq|tekis }} {{ m.birlik }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if kg_bor %}<p class="sust">Kilolab sotiladigani bor: o'chirgach, tovarlarni taroziga qayta yuboring va eski tarozi etiketkalarini olib tashlang.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if qoladi %}
+  <div class="quti">
+    <h2 style="margin:0 0 8px">{{ qoladi|length }} ta tovar o'chmaydi</h2>
+    <p class="sust">Ular savdo yoki qarzda qatnashgan: cheklar, qaytarish va foyda hisobi buzilmasligi kerak.
+      Kerak bo'lmasa, tahrirda «Ro'yxatda ko'rinsin» belgisini olib tashlang.</p>
+    <table class="jadval">
+      <tbody>
+        {% for m in qoladi %}
+        <tr>
+          <td class="son" style="width:1%"><b class="qisqa-kod">{{ m.kod }}</b></td>
+          <td>{{ m.nom }}</td>
+          <td style="width:1%"><a class="tugma tinch kichik" href="{% url 'ombor:mahsulot_tahrir' m.pk %}">Tahrirlash</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if not ochadi and not qoladi %}<div class="quti">Bu tovarlar allaqachon o'chirilgan.</div>{% endif %}
+
+  <form method="post" action="{% url 'ombor:ochirish' %}" class="qator" data-bir-marta>
+    {% csrf_token %}
+    <input type="hidden" name="tasdiq" value="1">
+    <input type="hidden" name="qayt" value="{{ qayt }}">
+    {% for m in ochadi %}<input type="hidden" name="tovar" value="{{ m.pk|stringformat:'d' }}">{% endfor %}
+    <a class="tugma tinch" href="{{ royxat }}">Bekor qilish</a>
+    {% if ochadi %}
+    <button class="tugma xato" type="submit">
+      <svg class="ikon"><use href="#i-chiqar"></use></svg> {{ ochadi|length }} ta tovarni o'chirish
+    </button>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
