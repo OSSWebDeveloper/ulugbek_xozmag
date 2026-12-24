@@ -34,3 +34,7 @@ BizaroPOS.vbs
 
 # Saytdagi kunlik zaxira nusxasi (config/zaxira.py)
 zaxira_nusxa/
+
+# SMS sozlamalari: tanlangan telefon va do'kon egasining raqami
+.sms_telefon*
+.sms_egasi*

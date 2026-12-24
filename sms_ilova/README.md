@@ -10,6 +10,11 @@ bitta SMS jo'natadi. SMS telefonning o'z SIM kartasidan ketadi. Kimga va nima yo
 - Ilovada login-parol yo'q. Ilova ochilgan telefon saytdagi «SMS xabarnoma» bo'limida nomi, versiyasi va 16 belgili
   belgisi bilan chiqadi; SMS qaysi telefondan ketishi o'sha yerda tanlanadi. Ilova kuniga bir marta saytga ko'rinib turadi.
 
+**Kam qolgan tovarlar (1.3.0 dan):** tovar qoldig'i o'z chizig'iga yetsa, do'kon egasining raqamiga SMS boradi
+(`qarz/sms_qoldiq.py`). Ilova kunduzi (07:00–22:00) har 15 daqiqada saytdan so'raydi; raqam saytdagi «SMS xabarnoma»
+bo'limida yoziladi. Egasining o'zi shu telefon bo'lsa ham bo'ladi. Android telefon uxlab yotganda budilnikni biroz
+kechiktirishi mumkin.
+
 ## O'rnatish
 
 1. APK ni telefonga o'tkazing (USB: `adb install -r Xozmag-SMS.apk`, yoki o'zingizga Telegram orqali yuborib oching).
@@ -30,4 +35,4 @@ zaxirasini saqlang. Versiya: `versiya.txt` (saytnikidan alohida).
     py -3 sms_ilova/sinov_server.py                                   (alohida oynada)
     set XOZMAG_SINOV=http://127.0.0.1:8123 && qur.bat testReleaseUnitTest
 
-Jo'natish vaqti ikki joyda yozilgan, birga o'zgartiring: `qarz/sms.py` va `Vaqt.kt`.
+Jo'natish vaqti ikki joyda yozilgan, birga o'zgartiring: `qarz/sms.py`, `qarz/sms_qoldiq.py` va `Vaqt.kt`.

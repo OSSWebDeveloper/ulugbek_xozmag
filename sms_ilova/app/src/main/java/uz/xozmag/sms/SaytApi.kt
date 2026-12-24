@@ -31,8 +31,11 @@ fun agent(versiya: String, nom: String): String =
 
 private val AGENT = agent(BuildConfig.VERSIYA, telefonNomi)
 
-/** Sayt bilan aloqa (`qarz/sms.py`). Tarmoq so'rovlari — faqat fon oqimidan chaqiriladi. */
-class SaytApi(private val asos: String, private val kalit: String) {
+/**
+ * Sayt bilan aloqa (`qarz/sms.py`). Tarmoq so'rovlari — faqat fon oqimidan chaqiriladi.
+ * [bolim] "qoldiq/" — kam qolgan tovarlar haqida egasiga SMS navbati (`qarz/sms_qoldiq.py`).
+ */
+class SaytApi(private val asos: String, private val kalit: String, private val bolim: String = "") {
 
     /** Telefon tanlanmagan bo'lsa [SaytXatosi] 403. */
     fun ulash(): SaytHolati {
@@ -43,7 +46,7 @@ class SaytApi(private val asos: String, private val kalit: String) {
     }
 
     fun navbat(): Navbat {
-        val j = sorov("navbat", JSONObject())
+        val j = sorov("${bolim}navbat", JSONObject())
         val m = j.getJSONArray("xabarlar")
         return Navbat(j.getBoolean("ochiq"), (0 until m.length()).map { m.getJSONObject(it) }.map {
             Xabar(it.getLong("id"), it.getInt("urinish"), it.getString("telefon"), it.getString("matn"))
@@ -57,7 +60,11 @@ class SaytApi(private val asos: String, private val kalit: String) {
             m.put(JSONObject().put("id", id.toLong()).put("urinish", urinish.toInt())
                 .put("holat", n.kod).put("xato", n.xato))
         }
-        sorov("natija", JSONObject().put("natijalar", m))
+        sorov("${bolim}natija", JSONObject().put("natijalar", m))
+    }
+
+    companion object {
+        const val QOLDIQ = "qoldiq/"
     }
 
     private fun sorov(yol: String, tana: JSONObject): JSONObject {

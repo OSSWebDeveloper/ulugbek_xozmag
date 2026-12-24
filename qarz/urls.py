@@ -1,7 +1,7 @@
 """Qarz daftari manzillari."""
 from django.urls import path
 
-from . import sms, views
+from . import sms, sms_qoldiq, views
 
 app_name = "qarz"
 
@@ -29,4 +29,7 @@ urlpatterns = [
     path("sms/ulash/", sms.ulash, name="sms_ulash"),
     path("sms/navbat/", sms.navbat, name="sms_navbat"),
     path("sms/natija/", sms.natija, name="sms_natija"),
+    path("sms/egasi/", sms_qoldiq.egasi, name="sms_egasi"),
+    path("sms/qoldiq/navbat/", sms_qoldiq.navbat, name="sms_qoldiq_navbat"),
+    path("sms/qoldiq/natija/", sms_qoldiq.natija, name="sms_qoldiq_natija"),
 ]

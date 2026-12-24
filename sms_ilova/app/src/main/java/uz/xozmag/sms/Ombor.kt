@@ -103,8 +103,24 @@ class Sozlama(context: Context) {
         get() = p.getString("oxirgi_xabar", "") ?: ""
         set(q) = p.edit().putString("oxirgi_xabar", q).apply()
 
+    /** Kam qolgan tovarlar keyingi safar qachon tekshiriladi. */
+    var keyingiQoldiq: Long
+        get() = p.getLong("keyingi_qoldiq", 0)
+        set(q) = p.edit().putLong("keyingi_qoldiq", q).apply()
+
+    /** Kam qolgan tovarlar sayt bilan oxirgi marta tekshirilgan vaqt. */
+    var oxirgiQoldiq: Long
+        get() = p.getLong("oxirgi_qoldiq", 0)
+        set(q) = p.edit().putLong("oxirgi_qoldiq", q).apply()
+
+    val daftar = daftar("daftar")
+
+    /** Alohida daftar: saytda bu xabarlarning raqamlari qarzdorlarnikidan alohida yuradi. */
+    val qoldiqDaftari = daftar("qoldiq_daftari")
+
     // commit(): SMS ketishidan oldin albatta diskda bo'lsin
-    val daftar = Daftar({ p.getString("daftar", "[]") ?: "[]" }, { p.edit().putString("daftar", it).commit() })
+    private fun daftar(nom: String) =
+        Daftar({ p.getString(nom, "[]") ?: "[]" }, { p.edit().putString(nom, it).commit() })
 
     private companion object {
         val qulf = Any()

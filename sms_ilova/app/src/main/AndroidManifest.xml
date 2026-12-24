@@ -35,6 +35,9 @@
         <!-- Budilnik (3-sana, keyingi qism) -->
         <receiver android:name=".VaqtKeldi" android:exported="false" />
 
+        <!-- Budilnik (kam qolgan tovarlar, har 15 daqiqada) -->
+        <receiver android:name=".QoldiqVaqti" android:exported="false" />
+
         <!-- Telefon o'chib yonsa yoki ilova yangilansa budilnik yo'qoladi — qayta qo'yiladi -->
         <receiver android:name=".QaytaQoy" android:exported="true"
             tools:ignore="ExportedReceiver">

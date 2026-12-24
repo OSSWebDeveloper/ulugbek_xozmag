@@ -33,16 +33,22 @@ from socketserver import ThreadingMixIn  # noqa: E402
 from wsgiref.simple_server import WSGIServer, make_server  # noqa: E402
 
 from config import urls  # noqa: E402
-from qarz import sms  # noqa: E402
-from qarz.models import Hudud, Qarz, Qarzdor, SmsXabar  # noqa: E402
+from ombor.models import HarakatTuri, Mahsulot, OmborHarakati  # noqa: E402
+from qarz import sms, sms_qoldiq  # noqa: E402
+from qarz.models import Hudud, Qarz, Qarzdor, QoldiqSms, SmsXabar  # noqa: E402
 
 call_command("migrate", verbosity=0)
-sms.oyna_ochiq = lambda hozir: True
+sms.oyna_ochiq = sms_qoldiq.oyna_ochiq = lambda hozir: True
 
 
 @login_not_required
 def boshla(request):
     Qarzdor.objects.all().delete()
+    Mahsulot.objects.all().delete()
+    QoldiqSms.objects.all().delete()
+    m = Mahsulot.objects.create(nom="Sinov tovar", qoldiq=50, chegara=5)
+    OmborHarakati.objects.create(mahsulot=m, tur=HarakatTuri.KIRIM, miqdor=50)
+    (Path(papka.name) / ".sms_egasi").write_text("+998 90 000 00 99")
     get_user_model().objects.filter(username="egasi").delete()
     get_user_model().objects.create_user("egasi", password="sinov-parol-2026")
     hudud, _ = Hudud.objects.get_or_create(nom="Sinov")
@@ -64,11 +70,19 @@ def tanla(request, belgi):
 def ikki_soat(request):
     for x in SmsXabar.objects.exclude(vaqt=None):
         SmsXabar.objects.filter(pk=x.pk).update(vaqt=x.vaqt - timedelta(hours=2))
+    for x in QoldiqSms.objects.all():
+        QoldiqSms.objects.filter(pk=x.pk).update(vaqt=x.vaqt - timedelta(hours=2))
+    return HttpResponse("ok")
+
+
+@login_not_required
+def qoldiq(request, son):
+    Mahsulot.objects.update(qoldiq=son)
     return HttpResponse("ok")
 
 
 urls.urlpatterns[:0] = [path("sinov/boshla/", boshla), path("sinov/tanla/<str:belgi>/", tanla),
-                       path("sinov/ikki_soat/", ikki_soat)]
+                       path("sinov/ikki_soat/", ikki_soat), path("sinov/qoldiq/<int:son>/", qoldiq)]
 boshla(None)
 
 

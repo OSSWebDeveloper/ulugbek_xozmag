@@ -27,6 +27,16 @@ class VaqtTest {
         assertEquals(v(2, 3, 10), Vaqt.keyingiOchilish(v(1, 5, 20)))
         assertEquals(ZonedDateTime.of(2028, 1, 3, 10, 0, 0, 0, Vaqt.ZONA), Vaqt.keyingiOchilish(v(12, 23, 14)))
     }
+
+    @Test fun qoldiq_kunduzi_har_kuni_kechasi_yoq() {
+        assertFalse(Vaqt.qoldiqOchiq(v(6, 20, 6, 59)))
+        assertTrue(Vaqt.qoldiqOchiq(v(6, 20, 7)))
+        assertFalse(Vaqt.qoldiqOchiq(v(6, 20, 22)))
+        assertEquals(v(6, 20, 12, 15), Vaqt.keyingiQoldiq(v(6, 20, 12), 15))
+        assertEquals(v(7, 1, 7), Vaqt.keyingiQoldiq(v(6, 30, 21, 50), 15))
+        assertEquals(v(6, 20, 7), Vaqt.keyingiQoldiq(v(6, 19, 23, 50), 15))
+        assertEquals(v(6, 20, 7), Vaqt.keyingiQoldiq(v(6, 20, 3), 15))
+    }
 }
 
 class DaftarTest {
@@ -76,6 +86,7 @@ class AgentTest {
 class SaytBilanTest {
     private val asos = System.getenv("XOZMAG_SINOV") ?: ""
     private var disk = "[]"
+    private var disk2 = "[]"
     private val daftar = Daftar({ disk }, { disk = it })
     private val ketgan = mutableListOf<Xabar>()
     private fun sinov(buyruq: String) = URL("$asos/sinov/$buyruq/").readText()
@@ -122,5 +133,35 @@ class SaytBilanTest {
         sinov("tanla/${belgi("b".repeat(64))}")
         try { motor(api).ishla(); error("eski telefon uzilmadi") } catch (e: SaytXatosi) { assertEquals(403, e.kod) }
         assertEquals(0, motor(yangi).ishla().jonatildi)
+    }
+
+    /** Kam qolgan tovar: bitta SMS, ikki navbatning raqamlari aralashmaydi. */
+    @Test fun kam_qolgan_tovar() = runBlocking {
+        assumeTrue("Sinov serveri yo'q", asos.isNotEmpty())
+        sinov("boshla")
+        val kalit = "c".repeat(64)
+        sinov("tanla/${belgi(kalit)}")
+        val qoldiqDaftari = Daftar({ disk2 }, { disk2 = it })
+        fun qoldiq(natija: Natija = Natija.OK) =
+            Motor(SaytApi(asos, kalit, SaytApi.QOLDIQ), qoldiqDaftari, { ketgan += it; natija }, tanaffus = 0)
+
+        assertEquals(0, qoldiq().ishla().jonatildi)
+        sinov("qoldiq/4")       // chiziq 5
+        assertEquals(1, qoldiq(Natija(Natija.XATO, "SIM da aloqa yo'q")).ishla().xato)
+        assertEquals(0, qoldiq().ishla().jonatildi)
+        sinov("ikki_soat")
+        assertEquals(1, qoldiq().ishla().jonatildi)
+        assertEquals("Xozmag, kam qolgan tovarlar: Sinov tovar - 4 dona.", ketgan.last().matn)
+        assertEquals("+998900000099", ketgan.last().telefon)
+        sinov("ikki_soat")
+        assertEquals(0, qoldiq().ishla().jonatildi)
+
+        sinov("qoldiq/50")
+        assertEquals(0, qoldiq().ishla().jonatildi)
+        sinov("qoldiq/0")
+        assertEquals(1, qoldiq().ishla().jonatildi)
+        assertTrue(ketgan.last().matn.endsWith("Sinov tovar - tugadi."))
+        assertTrue(qoldiqDaftari.aytilmagan().isEmpty())
+        assertEquals(12, motor(SaytApi(asos, kalit)).ishla().jonatildi)     // qarzdorlar navbati o'z holicha
     }
 }
