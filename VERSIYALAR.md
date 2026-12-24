@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.26.2 — 2026-12-24
+
+Tovar kodlari doim oxiridan ketma-ket davom etadi
+
 ## 3.26.1 — 2026-12-24
 
 Kilolab sotiladigan yangi tovarga bo'shagan 4 xonali kod o'zi beriladi
