@@ -5,9 +5,12 @@ sahifa chiziqlari va harflari shu yerda yasaladi.
 """
 from datetime import timedelta
 from decimal import Decimal as D
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 
 from config.sinov import KirganTest
@@ -159,27 +162,83 @@ class KirimTest(KirganTest):
         with self.assertRaises(nk.NakladnoyXatosi):
             nk.qollash(n)
 
-    def test_takror_hujjat_taqiqlanmaydi_ogohlantiradi(self):
-        satr = [qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28")]
-        n, _ = self.yukla(satr, "20")
-        self.assertEqual(self.yukla(satr, "20"), (n, False))        # qoralama turibdi — o'zi ochiladi
-        self.assertEqual(nk.takrorlar(n), ("", {}))
-        nk.qollash(n)
-        yana, yangimi = self.yukla(satr, "20")
+    BEST = "Zaglushka kanal Best 100"
+
+    def qoldiq(self, m=None):
+        return Mahsulot.objects.get(pk=(m or self.m).pk).qoldiq
+
+    def test_qayta_yuklansa_ustiga_yoziladi_va_bekor_boladi(self):
+        tetra = Mahsulot.objects.create(nom="Zaglushka TETRA 50", qoldiq=1)
+        ikki = [qator(1, self.BEST, "20", "1", "1"), qator(2, "Zaglushka TETRA 50", "6", "1", "1")]
+        n1, _ = self.yukla(ikki, "26")
+        self.assertEqual(self.yukla(ikki, "26"), (n1, False))       # qoralama turibdi — o'zi ochiladi
+        self.assertEqual(nk.qollash(n1), (2, 0))
+        self.assertEqual((self.qoldiq(), self.qoldiq(tetra)), (23, 7))
+
+        n2, yangimi = self.yukla([qator(1, self.BEST, "25", "1", "1")], "25")       # TETRA yo'q
         self.assertTrue(yangimi)
-        hujjat, qatorlar = nk.takrorlar(yana)
-        self.assertIn("allaqachon kirim qilingan", hujjat)
-        self.assertEqual(qatorlar, {})
-        korish = reverse("ombor:nakladnoy", args=[yana.pk])
-        self.assertContains(self.client.get(korish), 'name="takror" value="1"')
-        url = reverse("ombor:nakladnoy_amal", args=[yana.pk])
-        # Ogohlantirishni ko'rmagan (eski ochiq sahifa) — qo'shilmaydi, ko'rsatiladi
-        self.assertRedirects(self.client.post(url, {"amal": "qollash"}), korish)
-        self.m.refresh_from_db()
-        self.assertEqual(self.m.qoldiq, 23)
-        self.client.post(url, {"amal": "qollash", "takror": "1"})
-        self.m.refresh_from_db()
-        self.assertEqual(self.m.qoldiq, 43)
+        self.assertEqual(nk.takrorlar(n2), {})
+        self.assertContains(self.client.get(reverse("ombor:nakladnoy", args=[n2.pk])), "ustiga yoziladi")
+        nk.qollash(n2)
+        self.assertEqual((self.qoldiq(), self.qoldiq(tetra)), (28, 7))      # +5; TETRA joyida
+
+        n3, _ = self.yukla([qator(1, self.BEST, "15", "1", "1")], "15")
+        nk.qollash(n3)
+        self.assertEqual(self.qoldiq(), 18)                         # kamaysa ham ustiga yoziladi
+        n4, _ = self.yukla([qator(1, self.BEST, "15", "1", "1")], "15")
+        nk.qollash(n4)
+        self.assertEqual(self.qoldiq(), 18)                         # bir xili — o'zgarmaydi
+        self.assertContains(self.client.get(reverse("ombor:nakladnoylar")), "Ustiga yozilgan")
+
+        with self.assertRaisesMessage(nk.NakladnoyXatosi, "ustiga yozilgan"):
+            nk.bekor_qil(n1)
+        kutilgan = [18, 28, 23, 3]
+        for n, son in zip((n4, n3, n2, n1), kutilgan):
+            nk.bekor_qil(n)
+            self.assertEqual(self.qoldiq(), son)
+        self.assertEqual(self.qoldiq(tetra), 1)
+
+    def test_konfliktli_tovar_tashlanadi_qolgani_kiradi(self):
+        tetra = Mahsulot.objects.create(nom="Zaglushka TETRA 50")
+        n1, _ = self.yukla([qator(1, self.BEST, "20", "1", "1"),
+                            qator(2, "Zaglushka TETRA 50", "6", "1", "1")], "26")
+        nk.qollash(n1)
+        Mahsulot.objects.filter(pk=self.m.pk).update(qoldiq=4)      # 19 tasi sotildi
+        n2, _ = self.yukla([qator(1, self.BEST, "10", "1", "1"), qator(2, "Zaglushka TETRA 50", "9", "1", "1"),
+                            qator(3, "Nomalum narsa", "1", "1", "1")], "20")
+        url = reverse("ombor:nakladnoy_amal", args=[n2.pk])
+        with self.captureOnCommitCallbacks() as yozish:
+            j = self.client.post(url, {"amal": "qollash"}, follow=True)
+        self.assertRedirects(j, reverse("ombor:royxat"))
+        self.assertEqual(len(yozish), 1)
+        self.assertEqual((self.qoldiq(), self.qoldiq(tetra)), (4, 9))
+        self.assertIn("sotilgan", n2.qatorlar.get(tartib=1).tashlandi)
+        self.assertIn("tanlanmagan", n2.qatorlar.get(tartib=3).tashlandi)
+        # Sotuvchi har qanday sahifada ko'radi, «Ko'rdim» deguncha
+        self.assertContains(self.client.get(reverse("ombor:nakladnoylar")), "2 ta tovar bo'yicha muammo", html=False)
+        self.assertEqual(self.client.post(reverse("ombor:jurnal_korildi", args=[n2.pk])).status_code, 204)
+        self.assertNotContains(self.client.get(reverse("ombor:nakladnoylar")), "bo'yicha muammo")
+        darajalar = list(n2.jurnal.values_list("daraja", flat=True))
+        self.assertEqual((darajalar.count("ogoh"), darajalar.count("info")), (2, 2))
+        # Tashlangani hisobga kirmagan: bekorda faqat TETRA qaytadi
+        nk.bekor_qil(n2)
+        self.assertEqual((self.qoldiq(), self.qoldiq(tetra)), (4, 6))
+
+    def test_tasdiqlanmagan_birlik_keyin_ozi_tasdiqlanib_qolmaydi(self):
+        Mahsulot.objects.create(nom="Sim 2x1.5", narx=9000, birlik="metr")
+        n, _ = self.yukla([qator(1, self.BEST, "20", "1", "1"), qator(2, "Sim 2x1.5", "1", "1", "1")], "21")
+        self.assertEqual(nk.qollash(n), (1, 1))
+        n, _ = self.yukla([qator(1, self.BEST, "20", "1", "1"), qator(2, "Sim 2x1.5", "1", "1", "1")], "21")
+        self.assertFalse(n.qatorlar.get(tartib=2).tasdiqlangan)
+
+    def test_jurnal_kompyuterga_yoziladi(self):
+        n, _ = self.bitta()
+        with TemporaryDirectory() as papka, override_settings(MALUMOT_DIR=Path(papka)):
+            with self.captureOnCommitCallbacks(execute=True):
+                nk.qollash(n, kim="kassa")
+            fayl, = (Path(papka) / "loglar").glob("ombor_*.log")
+            matn = fayl.read_text(encoding="utf-8")
+        self.assertIn("| kassa | Megamir №101 | 0001 Zaglushka kanal Best 100: +20 dona, qoldiq 23 dona.", matn)
 
     def test_takror_tovar_sanaga_qarab(self):
         n, q = self.bitta()
@@ -188,39 +247,43 @@ class KirimTest(KirganTest):
                                      hujjat_sanasi=n.hujjat_sanasi - timedelta(hours=3),
                                      qollangan=n.yaratilgan)
         b.qatorlar.create(tartib=1, nom="x", miqdor=5, birlik="шт", qoshiladi=5, mahsulot=self.m)
-        self.assertIn("23.12.2026 sanali Megamir №99 bilan 5 dona", nk.takrorlar(n)[1][q.pk])
+        self.assertIn("23.12.2026 sanali Megamir №99 bilan 5 dona", nk.takrorlar(n)[q.pk])
+        # Ogohlantirishni ko'rmagan (eski ochiq sahifa) — qo'shilmaydi; rozi bo'lsa qo'shiladi
+        url = reverse("ombor:nakladnoy_amal", args=[n.pk])
+        self.assertRedirects(self.client.post(url, {"amal": "qollash"}), reverse("ombor:nakladnoy", args=[n.pk]))
+        self.assertEqual(self.qoldiq(), 3)
         # Boshqa kungi hujjat — odatiy hol
         Nakladnoy.objects.filter(pk=b.pk).update(hujjat_sanasi=n.hujjat_sanasi - timedelta(days=1))
-        self.assertEqual(nk.takrorlar(n), ("", {}))
+        self.assertEqual(nk.takrorlar(n), {})
         # Qo'lda kirim: PDF sanasidan oldingisi hisobmas, keyingisi — ogohlantirish
         h = OmborHarakati.objects.create(mahsulot=self.m, tur=HarakatTuri.KIRIM, miqdor=20)
         OmborHarakati.objects.filter(pk=h.pk).update(sana=n.hujjat_sanasi - timedelta(days=2))
-        self.assertEqual(nk.takrorlar(n), ("", {}))
+        self.assertEqual(nk.takrorlar(n), {})
         OmborHarakati.objects.filter(pk=h.pk).update(sana=n.hujjat_sanasi + timedelta(days=1))
-        self.assertIn("24.12.2026 da qo'lda 20 dona", nk.takrorlar(n)[1][q.pk])
+        self.assertIn("24.12.2026 da qo'lda 20 dona", nk.takrorlar(n)[q.pk])
         self.assertContains(self.client.get(reverse("ombor:nakladnoy", args=[n.pk])), "Takror?")
 
     def test_bitta_pdfda_ikki_marta(self):
         n, _ = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28"),
                            qator(2, "Zaglushka kanal Best 100", "5", "0.314", "1.57")], "25")
         ikkinchi = n.qatorlar.get(tartib=2)
-        self.assertEqual(nk.takrorlar(n)[1], {ikkinchi.pk: "Shu PDF'ning 1-qatorida ham bor."})
+        self.assertEqual(nk.takrorlar(n), {ikkinchi.pk: "Shu PDF'ning 1-qatorida ham bor."})
         ikkinchi.chiqarilgan = True
         ikkinchi.save()
-        self.assertEqual(nk.takrorlar(n), ("", {}))
+        self.assertEqual(nk.takrorlar(n), {})
 
     def test_oxshash_tovar_ozi_tanlanmaydi_keyin_eslab_qoladi(self):
         n, q = self.bitta(nom="Zaglushka knal Best 100")
         self.assertIsNone(q.mahsulot)
         self.assertEqual(q.takliflar, [self.m.pk])
-        with self.assertRaisesMessage(nk.NakladnoyXatosi, "hal qiling"):
+        with self.assertRaisesMessage(nk.NakladnoyXatosi, "tayyor qator yo'q"):
             nk.qollash(n)
         url = reverse("ombor:nakladnoy_qator", args=[q.pk])
         self.client.post(url, {"amal": "tanla", "mahsulot": self.m.pk})
         self.client.post(reverse("ombor:nakladnoy_amal", args=[n.pk]), {"amal": "qollash"})
         self.m.refresh_from_db()
         self.assertEqual(self.m.qoldiq, 23)
-        with patch.object(nk, "oldingisi", return_value=None):
+        with patch.object(nk, "bir_hujjat", return_value=Nakladnoy.objects.none()):
             _, q2 = self.bitta(nom="Zaglushka knal Best 100")
         self.assertEqual((q2.mahsulot, q2.moslik, q2.tasdiqlangan), (self.m, "eslangan", True))
 
@@ -235,7 +298,7 @@ class KirimTest(KirganTest):
         nk.qollash(n)
         g.refresh_from_db()
         self.assertEqual(g.qoldiq, 200)
-        with patch.object(nk, "oldingisi", return_value=None):
+        with patch.object(nk, "bir_hujjat", return_value=Nakladnoy.objects.none()):
             _, q = self.bitta(nom="Gvozd 50", soni="3")
         self.assertEqual((q.qoshiladi, q.tasdiqlangan), (300, True))
 
@@ -274,8 +337,16 @@ class KirimTest(KirganTest):
         n, _ = self.bitta()
         nk.qollash(n)
         Mahsulot.objects.filter(pk=self.m.pk).update(qoldiq=5)
-        with self.assertRaisesMessage(nk.NakladnoyXatosi, "sotilgan"):
-            nk.bekor_qil(n)
+        self.assertEqual(nk.bekor_qil(n), (0, 1))
+        self.assertEqual(self.qoldiq(), 5)
+        # Ayrilmagani hisobda qoladi: qayta yuklansa ikki marta qo'shilmaydi
+        yana, _ = self.yukla([qator(1, self.BEST, "20", "1", "1")], "20")
+        nk.qollash(yana)
+        self.assertEqual(self.qoldiq(), 5)
+        nk.bekor_qil(yana)
+        Mahsulot.objects.filter(pk=self.m.pk).update(qoldiq=30)
+        self.assertEqual(nk.bekor_qil(n), (1, 0))                   # tovar kelgach yana urinildi
+        self.assertEqual(self.qoldiq(), 10)
 
     def test_chiqarilgan_qator_qoshilmaydi(self):
         n, _ = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28"),

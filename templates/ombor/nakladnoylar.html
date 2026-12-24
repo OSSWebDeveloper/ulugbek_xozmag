@@ -18,7 +18,8 @@
         <svg class="ikon"><use href="#i-yuklash"></use></svg> <span>PDF yuklash</span>
       </button>
     </form>
-    <div class="sust" style="margin-top:10px">Fayl yuklanganda ombor hali o'zgarmaydi — avval topilgan tovarlar ko'rsatiladi.</div>
+    <div class="sust" style="margin-top:10px">Fayl yuklanganda ombor hali o'zgarmaydi — avval topilgan tovarlar ko'rsatiladi. Bitta PDF qayta yuklansa ustiga yoziladi, ikki marta qo'shilmaydi.<br>
+      Hamma kirimlar jurnali kassa kompyuterida: <b>Documents → Xozmag_loglar</b>.</div>
   </div>
 
   <div class="jadval-quti">
@@ -30,7 +31,7 @@
             <td><a href="{% url 'ombor:nakladnoy' n.pk %}"><b>{{ n.nomi }}</b></a></td>
             <td>{{ n.hujjat_sanasi|date:"d.m.Y H:i"|default:"—" }}</td>
             <td class="son">{{ n.soni }}</td>
-            <td><span class="nishon {% if n.holat == 'qoralama' %}ogoh{% elif n.holat == 'qollandi' %}yashil{% endif %}">{{ n.get_holat_display }}</span></td>
+            <td><span class="nishon {% if n.holat == 'qoralama' %}ogoh{% elif n.holat == 'qollandi' and not n.ustida %}yashil{% endif %}">{% if n.ustida %}Ustiga yozilgan{% else %}{{ n.get_holat_display }}{% endif %}</span>{% if n.tashlangan %} <span class="nishon ogoh">{{ n.tashlangan }} tashlandi</span>{% endif %}</td>
             <td class="sust">{{ n.yaratilgan|date:"d.m.Y H:i" }}</td>
           </tr>
         {% empty %}

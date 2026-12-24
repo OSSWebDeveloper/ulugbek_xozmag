@@ -5,13 +5,13 @@ from django import forms
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from . import nakladnoy as nk
 from .forms import VergulliDecimal
-from .models import Mahsulot, Nakladnoy, NakladnoyQator as Qator
+from .models import Mahsulot, Nakladnoy, NakladnoyQator as Qator, OmborJurnal
 
 
 class PdfForm(forms.Form):
@@ -41,7 +41,7 @@ def royxat(request):
                     messages.error(request, x)
             return redirect("ombor:nakladnoylar")
         try:
-            n, yangimi = nk.fayldan_qoralama(form.cleaned_data["fayl"])
+            n, yangimi = nk.fayldan_qoralama(form.cleaned_data["fayl"], request.user.get_username())
         except nk.NakladnoyXatosi as e:
             messages.error(request, str(e))
             return redirect("ombor:nakladnoylar")
@@ -49,8 +49,11 @@ def royxat(request):
             messages.warning(request, "Bu hujjat oldin yuklangan — qoralamasi ochildi.")
         return redirect("ombor:nakladnoy", n.pk)
     qs = Nakladnoy.objects.annotate(soni=Count("qatorlar", filter=Q(qatorlar__chiqarilgan=False))).order_by("-yaratilgan")
-    return render(request, "ombor/nakladnoylar.html", {
-        "nakladnoylar": Paginator(qs, 30).get_page(request.GET.get("page"))})
+    sahifa = Paginator(qs.annotate(tashlangan=Count("qatorlar", filter=~Q(qatorlar__tashlandi=""))),
+                       30).get_page(request.GET.get("page"))
+    for n in sahifa:
+        n.ustida = nk.ustiga_yozgan(n) if n.holat == n.QOLLANDI else None
+    return render(request, "ombor/nakladnoylar.html", {"nakladnoylar": sahifa})
 
 
 def korish(request, pk):
@@ -60,26 +63,30 @@ def korish(request, pk):
     tovarlar = Mahsulot.objects.in_bulk(kerak)
     for q in qatorlar:
         q.taklif_tovarlari = [tovarlar[t] for t in q.takliflar if t in tovarlar]
-    takror_hujjat, savol = "", []
+    savol, takrorlar, oldin = [], {}, {}
     if n.holat == n.QORALAMA:
-        takror_hujjat, takrorlar = nk.takrorlar(n)
+        takrorlar, oldin = nk.takrorlar(n), nk.oldingi_sonlar(n)
         for q in qatorlar:
             q.takror = takrorlar.get(q.pk, "")
+            q.oldin = oldin.get(q.mahsulot_id)
         qatorlar.sort(key=lambda q: (q.tayyor, not q.takror))    # hal qilinmaganlari tepada
-        if takror_hujjat:
-            savol.append(takror_hujjat)
         if takrorlar:
             savol.append(f"{len(takrorlar)} ta tovar allaqachon kirim qilinganga o'xshaydi.")
         if n.ogohlar:
             savol.append("PDF o'qilishida ogohlantirish bor, sonlarni tekshiring.")
     ishlaydigan = [q for q in qatorlar if not q.chiqarilgan]
     kutmoqda = sum(not q.tasdiqlangan for q in ishlaydigan)
+    tashlangan = sum(bool(q.tashlandi) for q in ishlaydigan)
+    if n.holat == n.QORALAMA and kutmoqda:
+        savol.append(f"{kutmoqda} ta tovar hal qilinmagan — ular tashlab ketiladi, qolgani kiradi.")
     return render(request, "ombor/nakladnoy.html", {
         "n": n, "qatorlar": qatorlar, "kutmoqda": kutmoqda,
-        "tayyor": len(ishlaydigan) - kutmoqda, "chiqarilgan": len(qatorlar) - len(ishlaydigan),
-        "takror_hujjat": takror_hujjat, "takror_soni": sum(bool(getattr(q, "takror", "")) for q in qatorlar),
+        "tayyor": len(ishlaydigan) - (kutmoqda if n.holat == n.QORALAMA else tashlangan),
+        "tashlangan": tashlangan, "chiqarilgan": len(qatorlar) - len(ishlaydigan),
+        "takror_soni": len(takrorlar), "ustiga": bool(oldin), "ustida": nk.ustiga_yozgan(n),
+        "jurnal": n.jurnal.all(),
         "savol": "\n".join([*savol, "", "Baribir omborga qo'shilsinmi?"]) if savol else "",
-        "qollasa_boladi": bool(ishlaydigan) and not kutmoqda,
+        "qollasa_boladi": len(ishlaydigan) > kutmoqda,
     })
 
 
@@ -105,21 +112,22 @@ def _sonlarni_saqla(request, n):
 @require_POST
 def amal(request, pk):
     n = get_object_or_404(Nakladnoy, pk=pk)
-    a = request.POST.get("amal")
+    a, kim = request.POST.get("amal"), request.user.get_username()
     try:
         if a == "qollash":
             if n.holat == n.QORALAMA and _sonlarni_saqla(request, n):
                 return redirect("ombor:nakladnoy", pk)
-            nk.qollash(n, takrorga_rozi=request.POST.get("takror") == "1")
-            messages.success(request, f"{n.nomi}: "
-                             f"{n.qatorlar.filter(chiqarilgan=False).count()} ta tovar omborga qo'shildi.")
+            # Tashlab ketilganlari haqida xabar alohida chiqadi (base.html, ombor_ogohlar)
+            kirgan, _ = nk.qollash(n, takrorga_rozi=request.POST.get("takror") == "1", kim=kim)
+            messages.success(request, f"{n.nomi}: {kirgan} ta tovar omborga qo'shildi.")
             return redirect("ombor:royxat")
         elif a == "bekor":
-            nk.bekor_qil(n)
-            messages.success(request, "Kirim bekor qilindi — qo'shilgan miqdor ayrildi.")
+            nk.bekor_qil(n, kim=kim)
+            messages.success(request, "Kirim bekor qilindi — oldingi sonlar tiklandi.")
         elif n.holat != n.QORALAMA:
             raise nk.NakladnoyXatosi("Faqat qoralamani o'zgartirish mumkin.")
         elif a == "ochirish":
+            nk.jurnal(n, kim, [(nk.INFO, "Qoralama o'chirildi, ombor o'zgarmadi.")])
             n.delete()
             messages.success(request, "Qoralama o'chirildi, ombor o'zgarmadi.")
             return redirect("ombor:nakladnoylar")
@@ -176,3 +184,11 @@ def qator(request, pk):
         raise Http404
     q.save()
     return manzil
+
+
+@require_POST
+def jurnal_korildi(request, pk):
+    """Xodim «Ko'rdim» dedi — shu hujjat bo'yicha ogohlantirish unga boshqa chiqmaydi."""
+    for j in OmborJurnal.objects.filter(nakladnoy=pk, daraja=OmborJurnal.OGOH):
+        j.korganlar.add(request.user)
+    return HttpResponse(status=204)

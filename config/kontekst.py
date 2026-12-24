@@ -24,6 +24,23 @@ def _oqi():
     return _xotira["qiymat"]
 
 
+def _ombor_ogohlar(request):
+    """PDF kirimda tashlab ketilgan tovarlar: shu xodim hali ko'rmagan, oxirgi 3 kunlik."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from ombor.models import OmborJurnal
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return []
+    guruh = {}
+    for j in (OmborJurnal.objects.filter(daraja=OmborJurnal.OGOH, nakladnoy__isnull=False,
+                                         vaqt__gte=timezone.now() - timedelta(days=3))
+              .exclude(korganlar=user).order_by("-nakladnoy", "id")[:100]):
+        o = guruh.setdefault(j.nakladnoy_id, {"pk": j.nakladnoy_id, "hujjat": j.hujjat, "matnlar": []})
+        o["matnlar"].append(j.matn)
+    return list(guruh.values())[:3]
+
+
 def versiya(request):
     from django.utils.functional import SimpleLazyObject
     from sotuv.chek import mahalliymi
@@ -31,4 +48,5 @@ def versiya(request):
     # olinadi — sahifa yangilansa chek ikkinchi marta chiqmaydi.
     chek = SimpleLazyObject(lambda: request.session.pop("brauzer_chek", None)
                             if hasattr(request, "session") else None)
-    return {"versiya": _oqi(), "server_kompyuteri": mahalliymi(request), "brauzer_chek": chek}
+    return {"versiya": _oqi(), "server_kompyuteri": mahalliymi(request), "brauzer_chek": chek,
+            "ombor_ogohlar": SimpleLazyObject(lambda: _ombor_ogohlar(request))}

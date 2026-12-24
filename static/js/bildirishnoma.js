@@ -56,7 +56,16 @@
     if (!quti) return;
     // Bir nechta xabar bo'lsa ketma-ket o'chadi, hammasi birdan yo'qolmaydi
     [].forEach.call(quti.children, function (xabar, tartib) {
-      ulash(xabar, tartib * 500);
+      if (!xabar.hasAttribute("data-doimiy")) { ulash(xabar, tartib * 500); return; }
+      // O'zi o'chmaydi: «Ko'rdim» bosilsa server eslab qoladi va boshqa chiqmaydi
+      var tugma = xabar.querySelector("[data-korildi]");
+      tugma.addEventListener("click", function () {
+        tugma.disabled = true;
+        fetch(tugma.dataset.korildi, { method: "POST", credentials: "same-origin",
+                                       headers: { "X-CSRFToken": tugma.dataset.csrf } })
+          .then(function (j) { if (j.ok) yop(xabar); else tugma.disabled = false; })
+          .catch(function () { tugma.disabled = false; });
+      });
     });
   });
 })();

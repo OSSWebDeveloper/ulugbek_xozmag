@@ -8,6 +8,7 @@ from . import kassa_agent
 from . import etiketka_print
 from . import printer_sinov
 from . import akkaunt
+from . import jurnal
 from . import zaxira
 
 urlpatterns = [
@@ -22,6 +23,7 @@ urlpatterns = [
     path('qurilmalar/kassa-agent/yukla/', kassa_agent.paket, name='kassa_agent_yukla'),
     path('qurilmalar/kassa-agent/almashish/', kassa_agent.almashish, name='kassa_agent_almashish'),
     path('qurilmalar/kassa-agent/ulash/', kassa_agent.ulash, name='kassa_agent_ulash'),
+    path('qurilmalar/kassa-agent/jurnal/', jurnal.jurnal, name='kassa_agent_jurnal'),
     path('qurilmalar/kassa-agent/zaxira/', zaxira.zaxira, name='kassa_agent_zaxira'),
     path("qurilmalar/", qurilmalar.sahifa, name="qurilmalar"),
     path("qurilmalar/royxat/", qurilmalar.royxat, name="qurilmalar_royxat"),

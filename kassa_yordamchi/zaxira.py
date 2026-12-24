@@ -241,7 +241,7 @@ def _holat_korinishi(holat):
 
 
 @contextmanager
-def kompyuter_qulfi(kutish_ms=15 * 60 * 1000):
+def kompyuter_qulfi(kutish_ms=15 * 60 * 1000, nom='Local\\XozmagZaxira'):
     """Shu kompyuterdagi boshqa Xozmag yordamchisi zaxira yuklayotgan bo'lsa, tugashini kutadi."""
     try:
         k = ctypes.windll.kernel32
@@ -252,7 +252,7 @@ def kompyuter_qulfi(kutish_ms=15 * 60 * 1000):
     k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
     k.ReleaseMutex.argtypes = [ctypes.c_void_p]
     k.CloseHandle.argtypes = [ctypes.c_void_p]
-    h = k.CreateMutexW(None, False, 'Local\\XozmagZaxira')
+    h = k.CreateMutexW(None, False, nom)
     natija = k.WaitForSingleObject(h, kutish_ms) if h else None
     try:
         yield

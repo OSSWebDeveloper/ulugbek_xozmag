@@ -31,5 +31,6 @@ urlpatterns = [
     path("pdf-kirim/", nakladnoy_views.royxat, name="nakladnoylar"),
     path("pdf-kirim/<int:pk>/", nakladnoy_views.korish, name="nakladnoy"),
     path("pdf-kirim/<int:pk>/amal/", nakladnoy_views.amal, name="nakladnoy_amal"),
+    path("pdf-kirim/<int:pk>/korildi/", nakladnoy_views.jurnal_korildi, name="jurnal_korildi"),
     path("pdf-kirim/qator/<int:pk>/", nakladnoy_views.qator, name="nakladnoy_qator"),
 ]

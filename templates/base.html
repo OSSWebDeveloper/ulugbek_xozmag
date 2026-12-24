@@ -72,13 +72,25 @@
   </aside>
 
   <div class="ish">
-    {% if messages %}
+    {% if messages or ombor_ogohlar %}
       {# O'ng yuqorida turadi, 5 soniyadan keyin o'zi o'chadi (bildirishnoma.js) #}
       <div class="xabarlar" id="xabarlar" role="status" aria-live="polite">
         {% for xabar in messages %}
           <div class="xabar {{ xabar.tags }}">
             <svg class="ikon"><use href="#{% if 'error' in xabar.tags %}i-ogoh{% else %}i-belgi{% endif %}"></use></svg>
             <span>{{ xabar }}</span>
+          </div>
+        {% endfor %}
+        {# PDF kirimda tashlab ketilgan tovarlar: xodim «Ko'rdim» deguncha turadi #}
+        {% for o in ombor_ogohlar %}
+          <div class="xabar warning" data-doimiy>
+            <svg class="ikon"><use href="#i-ogoh"></use></svg>
+            <span><b>{{ o.hujjat }}</b>: {{ o.matnlar|length }} ta tovar bo'yicha muammo.
+              {% for m in o.matnlar|slice:":3" %}<br>{{ m }}{% endfor %}
+              {% if o.matnlar|length > 3 %}<br>…{% endif %}
+              <span class="xabar-amal"><a class="tugma kichik tinch" href="{% url 'ombor:nakladnoy' o.pk %}">Ko'rish</a>
+              <button type="button" class="tugma kichik tinch" data-korildi="{% url 'ombor:jurnal_korildi' o.pk %}"
+                      data-csrf="{{ csrf_token }}">Ko'rdim</button></span></span>
           </div>
         {% endfor %}
       </div>

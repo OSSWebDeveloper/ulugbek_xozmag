@@ -10,14 +10,22 @@ Tovar uch bosqichda topiladi:
 Faqat son qo'shiladi, narxlarga tegilmaydi. Qoldiq doim sotuv birligida: birlik mos kelmasa
 yoki tovar qadoqda olinib donalab sotilsa qator tasdiq kutadi.
 
-Takror kirim taqiqlanmaydi, sanasiga qarab **ogohlantiriladi** (`takrorlar`).
+Shu hujjat qayta yuklansa **ustiga yoziladi**: faqat oldingi kirimdan farqi qo'shiladi, yangi
+PDF'da yo'q tovarlar oldingidek qoladi. Boshqa hujjat yoki qo'lda kirim bilan takrorlansa
+taqiqlanmaydi, sanasiga qarab ogohlantiriladi (`takrorlar`).
+
+Muammoli tovar butun hujjatni to'xtatmaydi: o'zi tashlab ketiladi (`qator.tashlandi`), qolgani
+kiradi. Hammasi jurnalga yoziladi (`OmborJurnal`).
 """
+import logging
 import re
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
 from difflib import SequenceMatcher
+from pathlib import Path
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -25,11 +33,12 @@ from django.utils import timezone
 from . import nakladnoy_pdf
 from .excel import birlikni_ani
 from .models import (Birlik, HarakatTuri, Mahsulot, Nakladnoy, NakladnoyQator, OmborHarakati,
-                     keyingi_kod, tekis_matn)
+                     OmborJurnal, keyingi_kod, tekis_matn)
 
 Qator = NakladnoyQator
 NOL = Decimal("0")
 IZOH_BOSHI = "PDF kirim #"
+INFO, OGOH = OmborJurnal.INFO, OmborJurnal.OGOH
 TAKLIF_SONI = 5
 ENG_KAM_OXSHASHLIK = 0.45
 
@@ -116,6 +125,26 @@ class Izlovchi:
         return [pk for _, _, pk in natija[:TAKLIF_SONI]]
 
 
+# ---------- Jurnal ----------
+
+def jurnal(n, kim, yozuvlar):
+    """`yozuvlar` — [(daraja, matn)]. Bazaga va shu sayt ishlayotgan kompyuterdagi faylga."""
+    qatorlar = OmborJurnal.objects.bulk_create([
+        OmborJurnal(nakladnoy=n if n.pk else None, hujjat=n.nomi[:200], kim=kim[:150],
+                    daraja=d, matn=m[:500]) for d, m in yozuvlar])
+    transaction.on_commit(lambda: _faylga(qatorlar))
+
+
+def _faylga(qatorlar):
+    papka = Path(settings.MALUMOT_DIR) / "loglar"
+    try:
+        papka.mkdir(parents=True, exist_ok=True)
+        with open(papka / f"ombor_{timezone.localtime():%Y-%m}.log", "a", encoding="utf-8") as f:
+            f.writelines(q.satr + "\n" for q in qatorlar)
+    except OSError:             # jurnal bazada bor — fayl yozilmagani kirimni buzmasin
+        logging.getLogger(__name__).exception("Ombor jurnali faylga yozilmadi")
+
+
 # ---------- Miqdor ----------
 
 def miqdorni_top(m, q):
@@ -148,7 +177,8 @@ def _eslanganlar(yetkazuvchi, kalitlar):
     natija = {}
     for q in (Qator.objects.filter(nakladnoy__holat=Nakladnoy.QOLLANDI,
                                    nakladnoy__yetkazuvchi=yetkazuvchi, kalit__in=kalitlar,
-                                   chiqarilgan=False, mahsulot__isnull=False)
+                                   chiqarilgan=False, tasdiqlangan=True,
+                                   mahsulot__isnull=False)
               .order_by("nakladnoy__qollangan", "pk")):
         natija[q.kalit] = (q.mahsulot_id, q.qoshiladi / q.miqdor)
     return natija
@@ -156,12 +186,30 @@ def _eslanganlar(yetkazuvchi, kalitlar):
 
 # ---------- Qoralama ----------
 
-def oldingisi(yetkazuvchi, raqam, sana, holat):
-    """Aynan shu hujjatning (raqami va sanasi bir xil) oldingi yuklangani."""
+def bir_hujjat(yetkazuvchi, raqam, sana):
+    """Aynan shu hujjatning (yetkazuvchi, raqam va sana bir xil) hamma yuklanganlari."""
     if not raqam:
-        return None
-    return Nakladnoy.objects.filter(yetkazuvchi=yetkazuvchi, raqam=raqam, hujjat_sanasi=sana,
-                                    holat=holat).first()
+        return Nakladnoy.objects.none()
+    return Nakladnoy.objects.filter(yetkazuvchi=yetkazuvchi, raqam=raqam, hujjat_sanasi=sana)
+
+
+def _oilasi(n):
+    return bir_hujjat(n.yetkazuvchi, n.raqam, n.hujjat_sanasi).exclude(pk=n.pk)
+
+
+def oldingi_sonlar(n):
+    """{mahsulot_id: miqdor} — shu hujjat bilan oldin kirgan (bekor qilinmagan) son."""
+    jami = defaultdict(Decimal)
+    for ozgarish in _oilasi(n).values_list("ozgarish", flat=True):
+        for pk, son in ozgarish.items():
+            jami[int(pk)] += Decimal(son)
+    return {pk: son for pk, son in jami.items() if son}
+
+
+def ustiga_yozgan(n):
+    """Shu kirimning ustiga yozilgan keyingi kirim (bo'lsa)."""
+    return (_oilasi(n).filter(holat=Nakladnoy.QOLLANDI, qollangan__gt=n.qollangan).last()
+            if n.qollangan else None)
 
 
 def _kun(vaqt):
@@ -169,15 +217,12 @@ def _kun(vaqt):
 
 
 def takrorlar(n):
-    """-> (hujjat ogohlantirishi yoki "", {qator_pk: ogohlantirish}).
+    """-> {qator_pk: ogohlantirish}. Shu hujjatning o'zi hisobmas — u ustiga yoziladi.
 
     Tovar takror deb qaraladi, agar u: shu PDF'da ikki qatorda bo'lsa; sanasi shu kungi
     boshqa PDF bilan kirim qilingan bo'lsa; yoki PDF sanasidan beri qo'lda kirim qilingan
     bo'lsa (mol kelganda xodim o'zi kiritib qo'ygan). Boshqa kungi kirimlar — odatiy hol.
     """
-    bor = oldingisi(n.yetkazuvchi, n.raqam, n.hujjat_sanasi, Nakladnoy.QOLLANDI)
-    hujjat = (f"Bu hujjat {timezone.localtime(bor.qollangan):%d.%m.%Y %H:%M} da allaqachon kirim qilingan."
-              if bor else "")
     qatorlar = list(n.qatorlar.filter(chiqarilgan=False, mahsulot__isnull=False)
                     .select_related("mahsulot"))
     tovarlar = {q.mahsulot_id for q in qatorlar}
@@ -189,11 +234,9 @@ def takrorlar(n):
               .exclude(izoh__startswith=IZOH_BOSHI).select_related("mahsulot").order_by("sana")):
         sabab[h.mahsulot_id] = f"{_kun(h.sana)} da qo'lda {h.korinish} kirim qilingan."
     boshqa = Qator.objects.filter(
-        mahsulot__in=tovarlar, chiqarilgan=False, nakladnoy__holat=Nakladnoy.QOLLANDI,
+        mahsulot__in=tovarlar, chiqarilgan=False, tashlandi="", nakladnoy__holat=Nakladnoy.QOLLANDI,
         nakladnoy__hujjat_sanasi__gte=kun, nakladnoy__hujjat_sanasi__lt=kun + timedelta(days=1))
-    if bor:                     # buni hujjat ogohlantirishi aytadi, har qatorda takrorlanmasin
-        boshqa = boshqa.exclude(nakladnoy__yetkazuvchi=bor.yetkazuvchi, nakladnoy__raqam=bor.raqam,
-                                nakladnoy__hujjat_sanasi=bor.hujjat_sanasi)
+    boshqa = boshqa.exclude(nakladnoy__in=_oilasi(n))
     for q in boshqa.select_related("nakladnoy", "mahsulot").order_by("nakladnoy__qollangan"):
         sabab[q.mahsulot_id] = (f"{_kun(q.nakladnoy.hujjat_sanasi)} sanali {q.nakladnoy.nomi} bilan "
                                 f"{tekis_matn(q.qoshiladi)} {q.mahsulot.birlik} kirim qilingan.")
@@ -206,10 +249,10 @@ def takrorlar(n):
         birinchi.setdefault(q.mahsulot_id, q.tartib)
         if gap:
             natija[q.pk] = " ".join(gap)
-    return hujjat, natija
+    return natija
 
 
-def fayldan_qoralama(fayl):
+def fayldan_qoralama(fayl, kim=""):
     """-> (nakladnoy, yangimi). Shu hujjatning qoralamasi turgan bo'lsa o'shaning o'zi qaytadi."""
     try:
         d = nakladnoy_pdf.oqi(fayl)
@@ -217,7 +260,7 @@ def fayldan_qoralama(fayl):
         raise NakladnoyXatosi(str(e))
     sana = timezone.make_aware(d["sana"]) if d["sana"] else None
     with transaction.atomic():
-        bor = oldingisi(d["yetkazuvchi"], d["raqam"], sana, Nakladnoy.QORALAMA)
+        bor = bir_hujjat(d["yetkazuvchi"], d["raqam"], sana).filter(holat=Nakladnoy.QORALAMA).first()
         if bor:
             return bor, False
         n = Nakladnoy.objects.create(
@@ -238,6 +281,7 @@ def fayldan_qoralama(fayl):
                 q.takliflar = izlovchi.oxshashlar(q.kalit)
             qatorlar.append(q)
         Qator.objects.bulk_create(qatorlar)
+        jurnal(n, kim, [(INFO, f"PDF yuklandi: {n.fayl_nomi}, {len(qatorlar)} ta tovar.")])
     return n, True
 
 
@@ -260,56 +304,125 @@ def _qulfla(n, holat, xabar):
     return n
 
 
+def _muammosi(q):
+    """Qator nega kirmaydi ("" — tayyor)."""
+    if q.moslik != Qator.YANGI and q.mahsulot is None:
+        return "omborda mos tovar tanlanmagan"
+    if not q.tasdiqlangan:
+        return "birligi va soni tasdiqlanmagan"
+    return ""
+
+
+def _nomi(m):
+    return f"{m.kod} {m.nom}"
+
+
+def _ozgartir(m, farq, tur, izoh, **kw):
+    """Qoldiqni o'zgartiradi, yangi qoldiqni qaytaradi. Yetmasa — hech narsa qilmaydi, None."""
+    if farq < 0 and m.qoldiq + farq < 0:
+        return None
+    qoshimcha = {"faol": True} if farq > 0 and tur == HarakatTuri.KIRIM else {}
+    Mahsulot.objects.filter(pk=m.pk).update(qoldiq=F("qoldiq") + farq, **qoshimcha)
+    OmborHarakati.objects.create(mahsulot=m, tur=tur, miqdor=farq, izoh=izoh[:200], **kw)
+    return m.qoldiq + farq
+
+
 @transaction.atomic
-def qollash(n, takrorga_rozi=False):
-    """`takrorga_rozi` — xodim takror haqidagi ogohlantirishni ko'rib, baribir qo'sh dedi."""
+def qollash(n, takrorga_rozi=False, kim=""):
+    """Tayyor qatorlarni omborga kiritadi -> (kirgan, tashlangan) tovarlar soni.
+
+    `takrorga_rozi` — xodim takror haqidagi ogohlantirishni ko'rib, baribir qo'sh dedi.
+    """
     n = _qulfla(n, Nakladnoy.QORALAMA, "Bu hujjat allaqachon kirim qilingan yoki bekor qilingan.")
     qatorlar = list(n.qatorlar.filter(chiqarilgan=False).select_related("mahsulot"))
-    if not qatorlar:
-        raise NakladnoyXatosi("Kirim qilinadigan qator yo'q.")
-    kutmoqda = [str(q.tartib) for q in qatorlar if not q.tasdiqlangan
-                or (q.moslik != Qator.YANGI and q.mahsulot is None)]
-    if kutmoqda:
-        raise NakladnoyXatosi(f"Avval bu qatorlarni hal qiling: {', '.join(kutmoqda[:20])}.")
-    if not takrorga_rozi and any(takrorlar(n)):
+    if all(_muammosi(q) for q in qatorlar):
+        raise NakladnoyXatosi("Kirim qilinadigan tayyor qator yo'q.")
+    if not takrorga_rozi and takrorlar(n):
         raise NakladnoyXatosi("Takror kirim bo'lishi mumkin — ogohlantirishni ko'rib, qayta saqlang.")
 
-    izoh = f"{IZOH_BOSHI}{n.pk}: {n.nomi}"[:200]
+    izoh = f"{IZOH_BOSHI}{n.pk}: {n.nomi}"
+    yozuvlar, guruh = [], defaultdict(list)
+
+    def tashla(qlar, nomi, sabab):
+        for q in qlar:
+            q.tashlandi = sabab[:300]
+            q.save(update_fields=["tashlandi"])
+        yozuvlar.append((OGOH, f"{nomi} — tashlab ketildi: {sabab}."))
+
     for q in qatorlar:
-        if q.moslik == Qator.YANGI:
-            q.mahsulot = _yangi_tovar(q)
-        m = Mahsulot.objects.select_for_update().get(pk=q.mahsulot_id)
-        Mahsulot.objects.filter(pk=m.pk).update(qoldiq=F("qoldiq") + q.qoshiladi, faol=True)
-        boshqa = q.qoshiladi != q.miqdor
-        OmborHarakati.objects.create(
-            mahsulot=m, tur=HarakatTuri.KIRIM, miqdor=q.qoshiladi,
-            kiritilgan_miqdor=q.miqdor if boshqa else None,
-            kiritilgan_birlik=(birlikni_ani(q.birlik) or "") if boshqa else "", izoh=izoh)
-        q.save(update_fields=["mahsulot"])
+        sabab = _muammosi(q)
+        if not sabab and q.moslik == Qator.YANGI:
+            try:
+                q.mahsulot = _yangi_tovar(q)
+                q.save(update_fields=["mahsulot"])
+            except NakladnoyXatosi as e:
+                sabab = str(e).rstrip(".")
+        if sabab:
+            tashla([q], q.nom, sabab)
+        else:
+            guruh[q.mahsulot_id].append(q)
+
+    oldin = oldingi_sonlar(n)
+    n.ozgarish, kirgan = {}, 0
+    for pk, qlar in guruh.items():
+        m = Mahsulot.objects.select_for_update().get(pk=pk)
+        yangi, eski = sum(q.qoshiladi for q in qlar), oldin.get(pk, NOL)
+        farq, b = yangi - eski, m.birlik
+        nechta = (f"{tekis_matn(eski)} → {tekis_matn(yangi)} {b} (ustiga yozildi)" if eski
+                  else f"+{tekis_matn(yangi)} {b}")
+        if farq:
+            q, kw = qlar[0], {}
+            if len(qlar) == 1 and not eski and q.qoshiladi != q.miqdor:
+                kw = {"kiritilgan_miqdor": q.miqdor, "kiritilgan_birlik": birlikni_ani(q.birlik) or ""}
+            qoldiq = _ozgartir(m, farq, HarakatTuri.KIRIM if farq > 0 else HarakatTuri.TUZATISH,
+                               f"{izoh}, {nechta}" if eski else izoh, **kw)
+            if qoldiq is None:
+                tashla(qlar, _nomi(m), f"oldingi {tekis_matn(eski)} {b} o'rniga {tekis_matn(yangi)} "
+                       f"yozib bo'lmaydi, omborda {tekis_matn(m.qoldiq)} {b} qolgan (sotilgan)")
+                continue
+            n.ozgarish[str(pk)] = str(farq)
+        else:
+            qoldiq = m.qoldiq
+        kirgan += 1
+        yozuvlar.append((INFO, f"{_nomi(m)}: {nechta}, qoldiq {tekis_matn(qoldiq)} {b}."))
+
     n.holat, n.qollangan = Nakladnoy.QOLLANDI, timezone.now()
-    n.save(update_fields=["holat", "qollangan"])
-    return n
+    n.save(update_fields=["holat", "qollangan", "ozgarish"])
+    jurnal(n, kim, yozuvlar)
+    return kirgan, sum(d == OGOH for d, _ in yozuvlar)
 
 
 # ---------- Bekor qilish ----------
 
 @transaction.atomic
-def bekor_qil(n):
-    """Qo'shilgan miqdor qaytib ayriladi. Yangi ochilgan tovar o'chmaydi — kodlar tartibi
-    buzilmasin, qoldig'i 0 bo'lib qoladi."""
-    n = _qulfla(n, Nakladnoy.QOLLANDI, "Faqat kirim qilingan hujjatni bekor qilish mumkin.")
-    izoh = f"{IZOH_BOSHI}{n.pk} bekor qilindi"
-    for q in n.qatorlar.filter(chiqarilgan=False):
-        m = Mahsulot.objects.select_for_update().filter(pk=q.mahsulot_id).first()
+def bekor_qil(n, kim=""):
+    """Shu kirim o'zgartirgan son qaytariladi -> (qaytgan, tashlangan). Ustiga yozgan kirim bekor
+    qilinsa oldingi son tiklanadi. Sotilib ketgan tovar tashlab ketiladi va `ozgarish` da qoladi:
+    keyin yana urinish mumkin. Yangi ochilgan tovar o'chmaydi — kodlar tartibi buzilmasin."""
+    n = Nakladnoy.objects.select_for_update().get(pk=n.pk)
+    if n.holat != n.QOLLANDI and not (n.holat == n.BEKOR and n.ozgarish):
+        raise NakladnoyXatosi("Faqat kirim qilingan hujjatni bekor qilish mumkin.")
+    keyingi = ustiga_yozgan(n)
+    if keyingi:
+        raise NakladnoyXatosi(f"Bu kirimning ustiga yozilgan. Avval {timezone.localtime(keyingi.qollangan):%d.%m.%Y %H:%M} "
+                              "dagisini bekor qiling.")
+    yozuvlar, qoldi = [], {}
+    for pk, son in n.ozgarish.items():
+        m = Mahsulot.objects.select_for_update().filter(pk=pk).first()
         if m is None:
             continue
-        if m.qoldiq < q.qoshiladi:
-            raise NakladnoyXatosi(
-                f"Bekor qilib bo'lmaydi: {m.nom} dan {tekis_matn(q.qoshiladi)} {m.birlik} kelgan, "
-                f"omborda {tekis_matn(m.qoldiq)} qoldi (sotilgan).")
-        Mahsulot.objects.filter(pk=m.pk).update(qoldiq=F("qoldiq") - q.qoshiladi)
-        OmborHarakati.objects.create(mahsulot=m, tur=HarakatTuri.TUZATISH, miqdor=-q.qoshiladi,
-                                     izoh=izoh)
-    n.holat, n.bekor_qilingan = Nakladnoy.BEKOR, timezone.now()
-    n.save(update_fields=["holat", "bekor_qilingan"])
-    return n
+        farq = -Decimal(son)
+        qoldiq = _ozgartir(m, farq, HarakatTuri.TUZATISH, f"{IZOH_BOSHI}{n.pk} bekor qilindi")
+        if qoldiq is None:
+            qoldi[pk] = son
+            yozuvlar.append((OGOH, f"{_nomi(m)} — bekor qilinmadi: {tekis_matn(-farq)} {m.birlik} ayrilishi "
+                                   f"kerak, omborda {tekis_matn(m.qoldiq)} qolgan (sotilgan)."))
+        else:
+            belgi = "+" if farq > 0 else ""
+            yozuvlar.append((INFO, f"{_nomi(m)}: bekor qilindi, {belgi}{tekis_matn(farq)} {m.birlik}, "
+                                   f"qoldiq {tekis_matn(qoldiq)}."))
+    qaytgan = len(n.ozgarish) - len(qoldi)
+    n.holat, n.bekor_qilingan, n.ozgarish = Nakladnoy.BEKOR, timezone.now(), qoldi
+    n.save(update_fields=["holat", "bekor_qilingan", "ozgarish"])
+    jurnal(n, kim, yozuvlar or [(INFO, "Kirim bekor qilindi, ombor o'zgarmadi.")])
+    return qaytgan, len(qoldi)

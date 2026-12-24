@@ -138,6 +138,11 @@ def main():
         zaxira.boshla(ROOT, config, stop, state)
     except Exception:
         logging.exception('Zaxira ishga tushmadi')
+    try:
+        import jurnal
+        jurnal.boshla(config, stop)
+    except Exception:
+        logging.exception('Ombor jurnali ishga tushmadi')
     restart=False
     try:
         restart=run_tray(ROOT,config,stop,state)

@@ -1,8 +1,10 @@
 """Ombor (sklad) modellari."""
 from decimal import ROUND_DOWN, Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 KOD_UZUNLIK = 4       # eng qisqa ko'rinishi: 0001 … 9999, undan keyin 5 xonali 10000 … 99999
@@ -545,6 +547,9 @@ class Nakladnoy(models.Model):
     yaratilgan = models.DateTimeField("Yuklangan", auto_now_add=True)
     qollangan = models.DateTimeField("Kirim qilingan", null=True, blank=True)
     bekor_qilingan = models.DateTimeField("Bekor qilingan", null=True, blank=True)
+    # {mahsulot_id: "miqdor"} — shu kirim qoldiqni amalda qanchaga o'zgartirgani. Hujjat qayta
+    # yuklansa ustiga yoziladi: bir hujjatning hamma kirimlaridagi yig'indi = hozirgi soni.
+    ozgarish = models.JSONField("Qoldiq o'zgarishi", default=dict, blank=True)
 
     class Meta:
         verbose_name = "PDF kirim"
@@ -583,6 +588,7 @@ class NakladnoyQator(models.Model):
     tasdiqlangan = models.BooleanField("Tayyor", default=False)
     chiqarilgan = models.BooleanField("Qo'llanmaydi", default=False)
     ogohlantirish = models.CharField("Ogohlantirish", max_length=300, blank=True)
+    tashlandi = models.CharField("Tashlab ketilgan sababi", max_length=300, blank=True)
 
     class Meta:
         verbose_name = "PDF kirim qatori"
@@ -592,3 +598,36 @@ class NakladnoyQator(models.Model):
     @property
     def tayyor(self):
         return self.chiqarilgan or self.tasdiqlangan
+
+
+class OmborJurnal(models.Model):
+    """PDF kirim jurnali. Kassa yordamchisi buni do'kon kompyuteriga yozib boradi
+    (`config/jurnal.py`, `kassa_yordamchi/jurnal.py`). OGOH yozuvlari har bir xodimga
+    «Ko'rdim» deguncha ekranda ko'rinib turadi."""
+
+    INFO, OGOH = "info", "ogoh"
+
+    vaqt = models.DateTimeField("Vaqti", auto_now_add=True)
+    kim = models.CharField("Xodim", max_length=150, blank=True)
+    daraja = models.CharField("Daraja", max_length=5, default=INFO,
+                              choices=[(INFO, "Ma'lumot"), (OGOH, "Ogohlantirish")])
+    nakladnoy = models.ForeignKey(Nakladnoy, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="jurnal")
+    hujjat = models.CharField("Hujjat", max_length=200, blank=True)
+    matn = models.CharField("Yozuv", max_length=500)
+    korganlar = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+")
+
+    class Meta:
+        verbose_name = "Ombor jurnali yozuvi"
+        verbose_name_plural = "Ombor jurnali"
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.satr
+
+    @property
+    def satr(self):
+        """Log faylidagi bitta qator."""
+        belgi = "OGOH" if self.daraja == self.OGOH else "INFO"
+        return " | ".join([f"{timezone.localtime(self.vaqt):%Y-%m-%d %H:%M:%S}", f"#{self.pk}", belgi,
+                           self.kim or "-", self.hujjat or "-", " ".join(self.matn.split())])

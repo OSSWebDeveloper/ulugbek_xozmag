@@ -7,7 +7,7 @@
 <div class="sahifa-keng sahifa-toliq">
   <div class="sarlavha">
     {{ n.nomi }}
-    <span class="nishon {% if n.holat == 'qoralama' %}ogoh{% elif n.holat == 'qollandi' %}yashil{% endif %}">{% if n.holat == 'qoralama' %}hali kirim qilinmagan{% else %}{{ n.get_holat_display }}{% endif %}</span>
+    <span class="nishon {% if n.holat == 'qoralama' %}ogoh{% elif n.holat == 'qollandi' %}yashil{% endif %}">{% if n.holat == 'qoralama' %}hali kirim qilinmagan{% elif ustida and n.holat == 'qollandi' %}ustiga yozilgan{% else %}{{ n.get_holat_display }}{% endif %}</span>
     <span class="kichik">{{ n.hujjat_sanasi|date:"d.m.Y H:i" }}</span>
   </div>
 
@@ -17,12 +17,13 @@
       {% if n.holat == 'qoralama' %}
         <div class="korsatkich {% if kutmoqda %}ogoh{% endif %}"><div class="nomi">Tekshirish kerak</div><div class="qiymati">{{ kutmoqda }}</div></div>
       {% endif %}
+      {% if tashlangan %}<div class="korsatkich ogoh"><div class="nomi">Tashlab ketilgan</div><div class="qiymati">{{ tashlangan }}</div></div>{% endif %}
       {% if chiqarilgan %}<div class="korsatkich"><div class="nomi">Chiqarilgan</div><div class="qiymati">{{ chiqarilgan }}</div></div>{% endif %}
     </div>
 
     {% if n.holat == 'qoralama' %}
-      {% if takror_hujjat %}
-        <div class="xabar warning" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>{{ takror_hujjat }} Yana saqlasangiz, tovarlar ikkinchi marta qo'shiladi.</span></div>
+      {% if ustiga %}
+        <div class="xabar" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-belgi"></use></svg><span>Bu hujjat oldin kirim qilingan — saqlansa <b>ustiga yoziladi</b>, ikki marta qo'shilmaydi. Bu PDF'da yo'q tovarlar oldingidek qoladi.</span></div>
       {% endif %}
       {% if takror_soni %}
         <div class="xabar warning" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>{{ takror_soni }} ta tovar allaqachon kirim qilinganga o'xshaydi. Ortiqchasini × bilan chiqaring.</span></div>
@@ -34,7 +35,7 @@
         <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" id="qollash-forma" data-bir-marta
               {% if savol %}data-tasdiq="{{ savol }}"{% endif %}>
           {% csrf_token %}<input type="hidden" name="amal" value="qollash">
-          {% if takror_hujjat or takror_soni %}<input type="hidden" name="takror" value="1">{% endif %}
+          {% if takror_soni %}<input type="hidden" name="takror" value="1">{% endif %}
           <button class="tugma yashil" type="submit" {% if not qollasa_boladi %}disabled{% endif %}>
             <svg class="ikon"><use href="#i-belgi"></use></svg> Omborga saqlash</button>
         </form>
@@ -42,14 +43,17 @@
           {% csrf_token %}<input type="hidden" name="amal" value="ochirish">
           <button class="tugma xato" type="submit">Qoralamani o'chirish</button>
         </form>
-        {% if kutmoqda %}<span class="ogoh-yozuv">Avval {{ kutmoqda }} ta qatorni tekshiring — ular ro'yxat boshida.</span>{% endif %}
+        {% if kutmoqda %}<span class="ogoh-yozuv">{{ kutmoqda }} ta qatorni tekshiring (ro'yxat boshida), aks holda ular tashlab ketiladi.</span>{% endif %}
       </div>
-    {% elif n.holat == 'qollandi' %}
+    {% elif ustida %}
+      <div class="sust" style="margin-top:var(--oraliq)">Ustiga yozilgan. Bekor qilish uchun avval
+        <a href="{% url 'ombor:nakladnoy' ustida.pk %}">{{ ustida.qollangan|date:"d.m.Y H:i" }} dagi kirimni</a> bekor qiling.</div>
+    {% elif n.holat == 'qollandi' or n.ozgarish %}
       <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" class="qator tor" style="margin-top:var(--oraliq);align-items:center"
-            data-tasdiq="Kirim bekor qilinsinmi? Qo'shilgan miqdor ombordan ayriladi.">
+            data-tasdiq="Kirim bekor qilinsinmi? Ombordagi son shu kirimdan oldingi holatiga qaytadi.">
         {% csrf_token %}<input type="hidden" name="amal" value="bekor">
         <button class="tugma xato" type="submit">↶ Bekor qilish</button>
-        <span class="sust">{{ n.qollangan|date:"d.m.Y H:i" }} da kirim qilingan. Bekor qilinsa qo'shilgan son qaytib ayriladi.</span>
+        <span class="sust">{% if n.holat == 'bekor' %}Ba'zi tovarlar sotilgani uchun ayrilmagan (jurnalga qarang). Yana urinib ko'rish mumkin.{% else %}{{ n.qollangan|date:"d.m.Y H:i" }} da kirim qilingan. Bekor qilinsa oldingi son tiklanadi.{% endif %}</span>
       </form>
     {% endif %}
   </div>
@@ -74,6 +78,7 @@
               <span class="nishon {% if q.moslik == 'aniq' %}yashil{% else %}kok{% endif %}">{{ q.get_moslik_display }}</span>
               {% if not q.mahsulot.faol %}<span class="nishon">yashirilgan</span>{% endif %}
               {% if n.holat == 'qoralama' %}<div class="sust">Hozir omborda: {{ q.mahsulot.qoldiq_toliq }}</div>{% endif %}
+              {% if q.oldin %}<div class="sust">Shu hujjat bilan oldin {{ q.oldin|tekis }} {{ q.mahsulot.birlik }} kirgan — ustiga yoziladi.</div>{% endif %}
               {% if q.takror %}<div class="ogoh-yozuv"><b>Takror?</b> {{ q.takror }}</div>{% endif %}
               {% if q.ogohlantirish %}<div class="ogoh-yozuv">{{ q.ogohlantirish }}</div>{% endif %}
             {% elif q.moslik == 'yangi' %}
@@ -100,6 +105,7 @@
                 <button class="tugma kichik yashil"><svg class="ikon"><use href="#i-plus"></use></svg> Yangi tovar qilib ochish</button>
               </form>
             {% else %}—{% endif %}
+            {% if q.tashlandi %}<div class="ogoh-yozuv"><b>Tashlab ketildi:</b> {{ q.tashlandi }}</div>{% endif %}
           </td>
           <td style="white-space:nowrap">
             {% if n.holat == 'qoralama' and not q.chiqarilgan and q.mahsulot and q.tasdiqlangan %}
@@ -142,6 +148,15 @@
       </tbody>
     </table>
   </div>
+
+  {% if jurnal %}
+  <details class="quti pdf-jurnal"{% if tashlangan %} open{% endif %}>
+    <summary>Jurnal ({{ jurnal|length }})</summary>
+    {% for j in jurnal %}
+      <div class="{% if j.daraja == 'ogoh' %}ogoh-yozuv{% else %}sust{% endif %}">{{ j.vaqt|date:"d.m.Y H:i:s" }} · {{ j.kim|default:"—" }} · {{ j.matn }}</div>
+    {% endfor %}
+  </details>
+  {% endif %}
 
   <a class="tugma tinch" href="{% url 'ombor:nakladnoylar' %}"><svg class="ikon"><use href="#i-chap"></use></svg> PDF kirimlar</a>
 </div>
