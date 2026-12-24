@@ -3,6 +3,7 @@
 Haqiqiy PDF omborga qo'yilmaydi (unda mijoz ismi, telefoni va qarzi bor, ombor ochiq) —
 sahifa chiziqlari va harflari shu yerda yasaladi.
 """
+from datetime import timedelta
 from decimal import Decimal as D
 from unittest.mock import patch
 
@@ -157,10 +158,56 @@ class KirimTest(KirganTest):
         nk.qollash(n)
         with self.assertRaises(nk.NakladnoyXatosi):
             nk.qollash(n)
-        yana, yangimi = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28")], "20")
-        self.assertEqual((yana.pk, yangimi), (n.pk, False))
-        nk.bekor_qil(n)                                     # bekor qilingach qayta yuklash mumkin
-        self.assertTrue(self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28")], "20")[1])
+
+    def test_takror_hujjat_taqiqlanmaydi_ogohlantiradi(self):
+        satr = [qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28")]
+        n, _ = self.yukla(satr, "20")
+        self.assertEqual(self.yukla(satr, "20"), (n, False))        # qoralama turibdi — o'zi ochiladi
+        self.assertEqual(nk.takrorlar(n), ("", {}))
+        nk.qollash(n)
+        yana, yangimi = self.yukla(satr, "20")
+        self.assertTrue(yangimi)
+        hujjat, qatorlar = nk.takrorlar(yana)
+        self.assertIn("allaqachon kirim qilingan", hujjat)
+        self.assertEqual(qatorlar, {})
+        korish = reverse("ombor:nakladnoy", args=[yana.pk])
+        self.assertContains(self.client.get(korish), 'name="takror" value="1"')
+        url = reverse("ombor:nakladnoy_amal", args=[yana.pk])
+        # Ogohlantirishni ko'rmagan (eski ochiq sahifa) — qo'shilmaydi, ko'rsatiladi
+        self.assertRedirects(self.client.post(url, {"amal": "qollash"}), korish)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 23)
+        self.client.post(url, {"amal": "qollash", "takror": "1"})
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.qoldiq, 43)
+
+    def test_takror_tovar_sanaga_qarab(self):
+        n, q = self.bitta()
+        # Boshqa PDF, sanasi shu kun
+        b = Nakladnoy.objects.create(yetkazuvchi="Megamir", raqam="99", holat=Nakladnoy.QOLLANDI,
+                                     hujjat_sanasi=n.hujjat_sanasi - timedelta(hours=3),
+                                     qollangan=n.yaratilgan)
+        b.qatorlar.create(tartib=1, nom="x", miqdor=5, birlik="шт", qoshiladi=5, mahsulot=self.m)
+        self.assertIn("23.12.2026 sanali Megamir №99 bilan 5 dona", nk.takrorlar(n)[1][q.pk])
+        # Boshqa kungi hujjat — odatiy hol
+        Nakladnoy.objects.filter(pk=b.pk).update(hujjat_sanasi=n.hujjat_sanasi - timedelta(days=1))
+        self.assertEqual(nk.takrorlar(n), ("", {}))
+        # Qo'lda kirim: PDF sanasidan oldingisi hisobmas, keyingisi — ogohlantirish
+        h = OmborHarakati.objects.create(mahsulot=self.m, tur=HarakatTuri.KIRIM, miqdor=20)
+        OmborHarakati.objects.filter(pk=h.pk).update(sana=n.hujjat_sanasi - timedelta(days=2))
+        self.assertEqual(nk.takrorlar(n), ("", {}))
+        OmborHarakati.objects.filter(pk=h.pk).update(sana=n.hujjat_sanasi + timedelta(days=1))
+        self.assertIn("24.12.2026 da qo'lda 20 dona", nk.takrorlar(n)[1][q.pk])
+        self.assertContains(self.client.get(reverse("ombor:nakladnoy", args=[n.pk])), "Takror?")
+
+    def test_bitta_pdfda_ikki_marta(self):
+        n, _ = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28"),
+                           qator(2, "Zaglushka kanal Best 100", "5", "0.314", "1.57")], "25")
+        ikkinchi = n.qatorlar.get(tartib=2)
+        self.assertEqual(nk.takrorlar(n)[1], {ikkinchi.pk: "Shu PDF'ning 1-qatorida ham bor."})
+        ikkinchi.chiqarilgan = True
+        ikkinchi.save()
+        self.assertEqual(nk.takrorlar(n), ("", {}))
 
     def test_oxshash_tovar_ozi_tanlanmaydi_keyin_eslab_qoladi(self):
         n, q = self.bitta(nom="Zaglushka knal Best 100")

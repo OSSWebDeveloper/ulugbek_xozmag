@@ -9,9 +9,12 @@ Tovar uch bosqichda topiladi:
 
 Faqat son qo'shiladi, narxlarga tegilmaydi. Qoldiq doim sotuv birligida: birlik mos kelmasa
 yoki tovar qadoqda olinib donalab sotilsa qator tasdiq kutadi.
+
+Takror kirim taqiqlanmaydi, sanasiga qarab **ogohlantiriladi** (`takrorlar`).
 """
 import re
 from collections import defaultdict
+from datetime import timedelta
 from decimal import Decimal
 from difflib import SequenceMatcher
 
@@ -26,6 +29,7 @@ from .models import (Birlik, HarakatTuri, Mahsulot, Nakladnoy, NakladnoyQator, O
 
 Qator = NakladnoyQator
 NOL = Decimal("0")
+IZOH_BOSHI = "PDF kirim #"
 TAKLIF_SONI = 5
 ENG_KAM_OXSHASHLIK = 0.45
 
@@ -150,23 +154,68 @@ def _eslanganlar(yetkazuvchi, kalitlar):
 
 # ---------- Qoralama ----------
 
-def oldingisi(yetkazuvchi, raqam, sana, bundan_tashqari=None):
-    """Shu hujjat allaqachon yuklanganmi (bekor qilingani hisobmas)."""
+def oldingisi(yetkazuvchi, raqam, sana, holat):
+    """Aynan shu hujjatning (raqami va sanasi bir xil) oldingi yuklangani."""
     if not raqam:
         return None
-    qs = Nakladnoy.objects.filter(yetkazuvchi=yetkazuvchi, raqam=raqam, hujjat_sanasi=sana)
-    return qs.exclude(holat=Nakladnoy.BEKOR).exclude(pk=bundan_tashqari).first()
+    return Nakladnoy.objects.filter(yetkazuvchi=yetkazuvchi, raqam=raqam, hujjat_sanasi=sana,
+                                    holat=holat).first()
+
+
+def _kun(vaqt):
+    return timezone.localtime(vaqt).strftime("%d.%m.%Y")
+
+
+def takrorlar(n):
+    """-> (hujjat ogohlantirishi yoki "", {qator_pk: ogohlantirish}).
+
+    Tovar takror deb qaraladi, agar u: shu PDF'da ikki qatorda bo'lsa; sanasi shu kungi
+    boshqa PDF bilan kirim qilingan bo'lsa; yoki PDF sanasidan beri qo'lda kirim qilingan
+    bo'lsa (mol kelganda xodim o'zi kiritib qo'ygan). Boshqa kungi kirimlar — odatiy hol.
+    """
+    bor = oldingisi(n.yetkazuvchi, n.raqam, n.hujjat_sanasi, Nakladnoy.QOLLANDI)
+    hujjat = (f"Bu hujjat {timezone.localtime(bor.qollangan):%d.%m.%Y %H:%M} da allaqachon kirim qilingan."
+              if bor else "")
+    qatorlar = list(n.qatorlar.filter(chiqarilgan=False, mahsulot__isnull=False)
+                    .select_related("mahsulot"))
+    tovarlar = {q.mahsulot_id for q in qatorlar}
+    sana = n.hujjat_sanasi or n.yaratilgan
+    kun = timezone.localtime(sana).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    sabab = {}
+    for h in (OmborHarakati.objects.filter(mahsulot__in=tovarlar, tur=HarakatTuri.KIRIM, sana__gte=kun)
+              .exclude(izoh__startswith=IZOH_BOSHI).select_related("mahsulot").order_by("sana")):
+        sabab[h.mahsulot_id] = f"{_kun(h.sana)} da qo'lda {h.korinish} kirim qilingan."
+    boshqa = Qator.objects.filter(
+        mahsulot__in=tovarlar, chiqarilgan=False, nakladnoy__holat=Nakladnoy.QOLLANDI,
+        nakladnoy__hujjat_sanasi__gte=kun, nakladnoy__hujjat_sanasi__lt=kun + timedelta(days=1))
+    if bor:                     # buni hujjat ogohlantirishi aytadi, har qatorda takrorlanmasin
+        boshqa = boshqa.exclude(nakladnoy__yetkazuvchi=bor.yetkazuvchi, nakladnoy__raqam=bor.raqam,
+                                nakladnoy__hujjat_sanasi=bor.hujjat_sanasi)
+    for q in boshqa.select_related("nakladnoy", "mahsulot").order_by("nakladnoy__qollangan"):
+        sabab[q.mahsulot_id] = (f"{_kun(q.nakladnoy.hujjat_sanasi)} sanali {q.nakladnoy.nomi} bilan "
+                                f"{tekis_matn(q.qoshiladi)} {q.mahsulot.birlik} kirim qilingan.")
+
+    natija, birinchi = {}, {}
+    for q in qatorlar:
+        gap = [sabab[q.mahsulot_id]] if q.mahsulot_id in sabab else []
+        if q.mahsulot_id in birinchi:
+            gap.append(f"Shu PDF'ning {birinchi[q.mahsulot_id]}-qatorida ham bor.")
+        birinchi.setdefault(q.mahsulot_id, q.tartib)
+        if gap:
+            natija[q.pk] = " ".join(gap)
+    return hujjat, natija
 
 
 def fayldan_qoralama(fayl):
-    """-> (nakladnoy, yangimi). Oldin yuklangan hujjat bo'lsa o'shaning o'zi qaytadi."""
+    """-> (nakladnoy, yangimi). Shu hujjatning qoralamasi turgan bo'lsa o'shaning o'zi qaytadi."""
     try:
         d = nakladnoy_pdf.oqi(fayl)
     except nakladnoy_pdf.PdfXatosi as e:
         raise NakladnoyXatosi(str(e))
     sana = timezone.make_aware(d["sana"]) if d["sana"] else None
     with transaction.atomic():
-        bor = oldingisi(d["yetkazuvchi"], d["raqam"], sana)
+        bor = oldingisi(d["yetkazuvchi"], d["raqam"], sana, Nakladnoy.QORALAMA)
         if bor:
             return bor, False
         n = Nakladnoy.objects.create(
@@ -210,7 +259,8 @@ def _qulfla(n, holat, xabar):
 
 
 @transaction.atomic
-def qollash(n):
+def qollash(n, takrorga_rozi=False):
+    """`takrorga_rozi` — xodim takror haqidagi ogohlantirishni ko'rib, baribir qo'sh dedi."""
     n = _qulfla(n, Nakladnoy.QORALAMA, "Bu hujjat allaqachon kirim qilingan yoki bekor qilingan.")
     qatorlar = list(n.qatorlar.filter(chiqarilgan=False).select_related("mahsulot"))
     if not qatorlar:
@@ -219,12 +269,10 @@ def qollash(n):
                 or (q.moslik != Qator.YANGI and q.mahsulot is None)]
     if kutmoqda:
         raise NakladnoyXatosi(f"Avval bu qatorlarni hal qiling: {', '.join(kutmoqda[:20])}.")
-    bor = Nakladnoy.objects.filter(holat=Nakladnoy.QOLLANDI, yetkazuvchi=n.yetkazuvchi,
-                                   raqam=n.raqam, hujjat_sanasi=n.hujjat_sanasi).first()
-    if bor and n.raqam:
-        raise NakladnoyXatosi(f"Bu hujjat allaqachon kirim qilingan (#{bor.pk}).")
+    if not takrorga_rozi and any(takrorlar(n)):
+        raise NakladnoyXatosi("Takror kirim bo'lishi mumkin — ogohlantirishni ko'rib, qayta saqlang.")
 
-    izoh = f"PDF kirim #{n.pk}: {n.nomi}"[:200]
+    izoh = f"{IZOH_BOSHI}{n.pk}: {n.nomi}"[:200]
     for q in qatorlar:
         if q.moslik == Qator.YANGI:
             q.mahsulot = _yangi_tovar(q)
@@ -248,7 +296,7 @@ def bekor_qil(n):
     """Qo'shilgan miqdor qaytib ayriladi. Yangi ochilgan tovar o'chmaydi — kodlar tartibi
     buzilmasin, qoldig'i 0 bo'lib qoladi."""
     n = _qulfla(n, Nakladnoy.QOLLANDI, "Faqat kirim qilingan hujjatni bekor qilish mumkin.")
-    izoh = f"PDF kirim #{n.pk} bekor qilindi"
+    izoh = f"{IZOH_BOSHI}{n.pk} bekor qilindi"
     for q in n.qatorlar.filter(chiqarilgan=False):
         m = Mahsulot.objects.select_for_update().filter(pk=q.mahsulot_id).first()
         if m is None:

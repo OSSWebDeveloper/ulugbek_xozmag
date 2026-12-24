@@ -46,9 +46,7 @@ def royxat(request):
             messages.error(request, str(e))
             return redirect("ombor:nakladnoylar")
         if not yangimi:
-            messages.warning(request, "Bu hujjat oldin yuklangan — "
-                             + ("kirim qilingan, qayta qo'shilmadi." if n.holat == n.QOLLANDI
-                                else "qoralamasi ochildi."))
+            messages.warning(request, "Bu hujjat oldin yuklangan — qoralamasi ochildi.")
         return redirect("ombor:nakladnoy", n.pk)
     qs = Nakladnoy.objects.annotate(soni=Count("qatorlar", filter=Q(qatorlar__chiqarilgan=False))).order_by("-yaratilgan")
     return render(request, "ombor/nakladnoylar.html", {
@@ -62,13 +60,25 @@ def korish(request, pk):
     tovarlar = Mahsulot.objects.in_bulk(kerak)
     for q in qatorlar:
         q.taklif_tovarlari = [tovarlar[t] for t in q.takliflar if t in tovarlar]
-    if n.holat == n.QORALAMA:       # hal qilinmaganlari tepada
-        qatorlar.sort(key=lambda q: q.tayyor)
+    takror_hujjat, savol = "", []
+    if n.holat == n.QORALAMA:
+        takror_hujjat, takrorlar = nk.takrorlar(n)
+        for q in qatorlar:
+            q.takror = takrorlar.get(q.pk, "")
+        qatorlar.sort(key=lambda q: (q.tayyor, not q.takror))    # hal qilinmaganlari tepada
+        if takror_hujjat:
+            savol.append(takror_hujjat)
+        if takrorlar:
+            savol.append(f"{len(takrorlar)} ta tovar allaqachon kirim qilinganga o'xshaydi.")
+        if n.ogohlar:
+            savol.append("PDF o'qilishida ogohlantirish bor, sonlarni tekshiring.")
     ishlaydigan = [q for q in qatorlar if not q.chiqarilgan]
     kutmoqda = sum(not q.tasdiqlangan for q in ishlaydigan)
     return render(request, "ombor/nakladnoy.html", {
         "n": n, "qatorlar": qatorlar, "kutmoqda": kutmoqda,
         "tayyor": len(ishlaydigan) - kutmoqda, "chiqarilgan": len(qatorlar) - len(ishlaydigan),
+        "takror_hujjat": takror_hujjat, "takror_soni": sum(bool(getattr(q, "takror", "")) for q in qatorlar),
+        "savol": "\n".join([*savol, "", "Baribir omborga qo'shilsinmi?"]) if savol else "",
         "qollasa_boladi": bool(ishlaydigan) and not kutmoqda,
     })
 
@@ -100,7 +110,7 @@ def amal(request, pk):
         if a == "qollash":
             if n.holat == n.QORALAMA and _sonlarni_saqla(request, n):
                 return redirect("ombor:nakladnoy", pk)
-            nk.qollash(n)
+            nk.qollash(n, takrorga_rozi=request.POST.get("takror") == "1")
             messages.success(request, f"{n.nomi}: "
                              f"{n.qatorlar.filter(chiqarilgan=False).count()} ta tovar omborga qo'shildi.")
             return redirect("ombor:royxat")

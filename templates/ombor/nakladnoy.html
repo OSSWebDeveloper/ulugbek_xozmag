@@ -21,13 +21,20 @@
     </div>
 
     {% if n.holat == 'qoralama' %}
+      {% if takror_hujjat %}
+        <div class="xabar warning" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>{{ takror_hujjat }} Yana saqlasangiz, tovarlar ikkinchi marta qo'shiladi.</span></div>
+      {% endif %}
+      {% if takror_soni %}
+        <div class="xabar warning" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>{{ takror_soni }} ta tovar allaqachon kirim qilinganga o'xshaydi. Ortiqchasini × bilan chiqaring.</span></div>
+      {% endif %}
       {% for o in n.ogohlar %}
         <div class="xabar warning" style="margin-top:var(--oraliq)"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>{{ o }}</span></div>
       {% endfor %}
       <div class="qator tor" style="margin-top:var(--oraliq);align-items:center">
         <form method="post" action="{% url 'ombor:nakladnoy_amal' n.pk %}" id="qollash-forma" data-bir-marta
-              {% if n.ogohlar %}data-tasdiq="PDF bo'yicha ogohlantirish bor. Sonlarni tekshirdingizmi, omborga qo'shilsinmi?"{% endif %}>
+              {% if savol %}data-tasdiq="{{ savol }}"{% endif %}>
           {% csrf_token %}<input type="hidden" name="amal" value="qollash">
+          {% if takror_hujjat or takror_soni %}<input type="hidden" name="takror" value="1">{% endif %}
           <button class="tugma yashil" type="submit" {% if not qollasa_boladi %}disabled{% endif %}>
             <svg class="ikon"><use href="#i-belgi"></use></svg> Omborga saqlash</button>
         </form>
@@ -67,6 +74,7 @@
               <span class="nishon {% if q.moslik == 'aniq' %}yashil{% else %}kok{% endif %}">{{ q.get_moslik_display }}</span>
               {% if not q.mahsulot.faol %}<span class="nishon">yashirilgan</span>{% endif %}
               {% if n.holat == 'qoralama' %}<div class="sust">Hozir omborda: {{ q.mahsulot.qoldiq_toliq }}</div>{% endif %}
+              {% if q.takror %}<div class="ogoh-yozuv"><b>Takror?</b> {{ q.takror }}</div>{% endif %}
               {% if q.ogohlantirish %}<div class="ogoh-yozuv">{{ q.ogohlantirish }}</div>{% endif %}
             {% elif q.moslik == 'yangi' %}
               <span class="nishon yashil">Yangi tovar</span>
