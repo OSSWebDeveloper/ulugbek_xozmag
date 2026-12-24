@@ -865,7 +865,7 @@ def _yoriqnoma(wb):
     ws.append(["Ombor shabloni", ""])
     ws["A1"].font = Font(bold=True, size=14)
     for a, b in [
-        ("Kod", "0001 … 99999 — tovar turgan joyi (taroziga faqat 9999 gacha boradi). Bo'sh qolsa navbatdagi bo'sh "
+        ("Kod", "0001 … 99999 — tovar turgan joyi. Bo'sh qolsa navbatdagi bo'sh "
                 "kod beriladi. Tovar avval kod bo'yicha topiladi."),
         ("Tovar nomi", "Kod bo'lmasa tovar nomi bo'yicha topiladi (harfma-harf bir xil)."),
         ("Birlik", ", ".join(b.value for b in Birlik) + " — bo'sh bo'lsa dona."),

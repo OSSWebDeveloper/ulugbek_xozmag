@@ -42,10 +42,11 @@ Prefiks `2` — GS1 da do'kon o'zi bosadigan kodlar uchun ajratilgan
 from collections import namedtuple
 from decimal import Decimal
 
-from .models import KOD_MAX, KOD_UZUNLIK, TAROZI_KOD_MAX, Mahsulot, kod_yasa
+from .models import KOD_MAX, KOD_UZUNLIK, Mahsulot, kod_yasa
 
 PREFIKS = "2"          # do'konning o'z kodlari uchun ajratilgan boshlanish
 PLU_UZUNLIK = 6        # shtrix ichidagi tovar raqami
+ESKI_PLU_MAX = 9999     # eski yorliqlarda tovar kodining o'zi turgan; undan kattasi faqat tarozi_kodi
 OGIRLIK_UZUNLIK = 5    # og'irlik grammda: 99999 g = 99,999 kg
 SHTRIX_UZUNLIK = 13
 
@@ -170,8 +171,9 @@ def topish(kiritilgan):
         mahsulot = Mahsulot.objects.filter(tarozi_kodi=plu).first()
         xato = None
         if mahsulot is None:
-            # Taroziga 5 xonali kod yuborilmaydi — eski yorliq yangi tovarga tushmasin.
-            if int(plu) > TAROZI_KOD_MAX:
+            # 5 xonali kodli tovarning yorlig'ida ham kod emas, tarozi_kodi turadi:
+            # notanish yorliq kodi o'xshash boshqa tovarga tushib qolmasin.
+            if int(plu) > ESKI_PLU_MAX:
                 return Natija(None, miqdor, "tarozi",
                               'Tarozi shtrix kodi ro‘yxatda yo‘q. Etiketkani tekshiring.')
             mahsulot, xato = _kod_bilan(plu)

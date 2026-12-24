@@ -1,4 +1,4 @@
-"""9999 ta kod to'lgach 5 xonali kod beriladi; tarozi 4 xonali qoladi (v3.24.2)."""
+"""9999 ta kod to'lgach 5 xonali kod beriladi, taroziga ham shu kod boradi (v3.24.2, v3.26.3)."""
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -42,14 +42,16 @@ class BeshXonaliKodTest(KirganTest):
         Mahsulot.objects.create(nom="Besh")
         self.assertIsNone(topish(ichki_shtrix("10000", Decimal("1.5"))).mahsulot)
 
-    def test_taroziga_faqat_4_xonali_boradi(self):
-        Mahsulot.objects.create(nom="Mix", kod="0005", birlik="kg", narx=100)
-        Mahsulot.objects.create(nom="Mix katta", birlik="kg", narx=100)
+    def test_taroziga_5_xonali_ham_boradi(self):
+        Mahsulot.objects.create(nom="Mix", kod="0005", birlik="kg", narx=100, tarozi_kodi="009999")
+        Mahsulot.objects.create(nom="Dona")                                   # 10000
+        self.yangi(birlik="kg")                                               # 10001
         rows, skipped = rongta.prepare()
-        self.assertEqual([r["LFCode"] for r in rows], [5])
-        self.assertEqual([s["kod"] for s in skipped], ["10000"])
-        self.assertIn("4 xonali", skipped[0]["sabab"])
-        self.assertContains(self.yangi(birlik="kg"), "taroziga bormaydi")
+        self.assertEqual(([r["LFCode"] for r in rows], skipped), ([5, 10001], []))
+        self.assertEqual(self.client.get(reverse("tarozi_royxat")).json()["tayyor"][1]["kod"], "10001")
+        # Yorliqdagi raqam (tarozi_kodi = 010000) boshqa tovarning kodiga teng bo'lsa ham adashmaydi
+        yorliq = topish(ichki_shtrix(rows[1]["Code"], Decimal("1.25")))
+        self.assertEqual((rows[1]["Code"], yorliq.mahsulot.kod, yorliq.miqdor), ("10000", "10001", Decimal("1.250")))
 
     def test_kodlar_ketma_ket_kg_ham_oxiridan(self):
         """Orada bo'sh kod bo'lsa ham sanoq oxiridan davom etadi (foydalanuvchi talabi)."""

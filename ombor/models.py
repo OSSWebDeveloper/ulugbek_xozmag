@@ -8,7 +8,6 @@ from django.db import models
 KOD_UZUNLIK = 4       # eng qisqa ko'rinishi: 0001 … 9999, undan keyin 5 xonali 10000 … 99999
 KOD_MAX = 99999
 KOD_MAYDON = 5        # bazadagi maydon uzunligi
-TAROZI_KOD_MAX = 9999  # tarozida kod 4 xonali; kattasi taroziga yuborilmaydi
 QISQA_UZUNLIK = KOD_UZUNLIK   # kassada butun kod uriladi, boshidagi nollarsiz ham bo'ladi
 ETIKETKA_KOPI = 500   # bir yo'la chop etiladigan etiketkalar chegarasi
 
