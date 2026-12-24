@@ -13,7 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from . import excel
+from . import chegara, excel
 from .forms import ExcelYuklashForm, QatorForm
 from .models import OmborYangilanish, YangilanishQatori
 
@@ -24,8 +24,12 @@ Qator = YangilanishQatori
 def filtrlar(request):
     """Ro'yxat va yuklab olish uchun bir xil filtr (GET dan)."""
     g = request.GET
+    toifa = g.get("toifa") or ""
+    if toifa not in chegara.NOMLAR:
+        # Eski havolalar: ?tugagan=1 — hozirgi «Umuman yo'q»
+        toifa = chegara.YOQ if g.get("tugagan") == "1" and not toifa else ""
     return {"q": (g.get("q") or "").strip(), "valyuta": g.get("valyuta") or "",
-            "kam_birinchi": g.get("kam") == "1", "tugagan": g.get("tugagan") == "1",
+            "kam_birinchi": g.get("kam") == "1", "toifa": toifa,
             "yashirilgan": g.get("yashirilgan") == "1"}
 
 
@@ -42,6 +46,8 @@ def eksport(request):
     # uchun ham): yashirilgan tovarlar ham «Ko'rinadi: Yo'q» bilan tushadi
     f["yashirilgan"] = True
     qism = " (kam qolganlar birinchi)" if f["kam_birinchi"] else ""
+    if f["toifa"]:
+        qism = f" ({chegara.NOMLAR[f['toifa']]}){qism}"
     from .excel_qarzdor import eksport_royxati
     return _xlsx(excel.excel_yoz(excel.tovarlar(**f).iterator(chunk_size=2000), eksport_royxati(),
                                  sotuvlar=True),

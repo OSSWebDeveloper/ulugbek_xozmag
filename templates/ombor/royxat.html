@@ -28,12 +28,18 @@
       {# Omborda qolgan hajmiga teskari tartib: eng kam qolgani birinchi #}
       <label class="ombor-belgi"><input type="checkbox" name="kam" value="1" form="ombor-filtr"
              {% if f.kam_birinchi %}checked{% endif %}> Kam qolganlar birinchi</label>
-      <label class="ombor-belgi"><input type="checkbox" name="tugagan" value="1" form="ombor-filtr"
-             {% if f.tugagan %}checked{% endif %}> Faqat tugaganlar</label>
       <label class="ombor-belgi"><input type="checkbox" name="yashirilgan" value="1" form="ombor-filtr"
              {% if f.yashirilgan %}checked{% endif %}> Yashirilganlar ham</label>
       <span class="sust">{{ topildi|tekis }} ta tovar</span>
     </div>
+    {# Qoldiq toifalari — ranglari jadvaldagi bilan bir xil (ombor/chegara.py) #}
+    <nav class="ombor-toifalar" aria-label="Qoldiq bo'yicha toifalar">
+      {% if f.toifa %}<input type="hidden" name="toifa" value="{{ f.toifa }}" form="ombor-filtr">{% endif %}
+      {% for t in toifalar %}
+        <a class="toifa-tugma toifa-{{ t.nom|default:'hammasi' }}{% if t.tanlangan %} tanlangan{% endif %}"
+           href="?{{ t.satr }}"{% if t.tanlangan %} aria-current="true"{% endif %}>{{ t.matn }} <b>{{ t.soni|tekis }}</b></a>
+      {% endfor %}
+    </nav>
     <div class="ombor-excel">
       <a class="tugma kichik yashil" href="{% url 'ombor:eksport' %}{% if qidiruv_satri %}?{{ qidiruv_satri }}{% endif %}"
          title="Yuqoridagi filtr va tartib bilan">
@@ -63,12 +69,6 @@
       <button type="button" class="tugma kichik tinch" data-tarozi-och
               title="Sotish birligi kg bo'lgan tovarlarni Rongta tarozisiga yuborish">Taroziga yuborish</button>
     </div>
-    {% if tugagan %}
-      <div class="xabar warning" style="margin-top:var(--oraliq)">
-        <svg class="ikon"><use href="#i-ogoh"></use></svg>
-        <span>{{ tugagan|tekis }} ta tovar tugagan — kirim qilish kerak.</span>
-      </div>
-    {% endif %}
   </div>
 
   {# Skaner yoki kod: to'g'ridan-to'g'ri o'sha tovarning kirim oynasini ochadi #}
@@ -87,7 +87,7 @@
       </thead>
       <tbody>
         {% for m in mahsulotlar %}
-          <tr class="bosiladi {% if m.qoldiq <= 0 %}ogohlantirish{% endif %}"
+          <tr class="bosiladi toifa-{{ m.toifa }}"
               data-kirim="{% url 'ombor:kirim' m.pk %}?oyna=1" data-nom="{{ m.nom }}"
               title="Kirim qilish uchun bosing">
             <td class="son">
@@ -98,6 +98,9 @@
               <b>{{ m.nom }}</b>
               {% if m.dollarmi %}<span class="nishon dollar">$</span>{% endif %}
               {% if not m.faol %} <span class="nishon">yashirilgan</span>{% endif %}
+              {% if m.toifa != 'chiziqsiz' %}
+                <div><span class="nishon toifa-nishon">{{ m.toifa_nomi }}{% if m.chegara != None %} · chiziq {{ m.chegara|tekis }}{% endif %}</span></div>
+              {% endif %}
             </td>
             <td data-kirimsiz class="shtrix-maydon">
               <button type="button" class="tugma tinch kichik shtrix-och" title="Shtrix kodni kiritish yoki tahrirlash">{{ m.shtrix_kod|default:'—' }}</button>
@@ -127,13 +130,9 @@
             </td>
             <td class="son sust">{{ m|narxi|default:"—" }}</td>
             <td class="son">
-              {% if m.qoldiq > 0 %}
-                <b>{{ m.qoldiq|tekis }}</b>
-                {% if m.ikki_birlikmi %}
-                  <div class="sust">{{ m.qadoq_matni }}</div>
-                {% endif %}
-              {% else %}
-                <span class="nishon ogoh">Tugagan</span>
+              <b>{{ m.qoldiq|tekis }}</b>
+              {% if m.qoldiq > 0 and m.ikki_birlikmi %}
+                <div class="sust">{{ m.qadoq_matni }}</div>
               {% endif %}
               <div style="margin-top:6px">
                 <a class="tugma tinch kichik" data-kirimsiz
@@ -163,7 +162,7 @@
             <td colspan="8">
               <div class="bosh-holat">
                 <svg class="ikon"><use href="#i-quti"></use></svg>
-                <b>Sklad bo'sh</b>
+                <b>{% if f.toifa or matn or f.valyuta %}Bunday tovar yo'q{% else %}Sklad bo'sh{% endif %}</b>
                 <a class="tugma yashil" href="{% url 'ombor:mahsulot_yangi' %}"
                    style="margin-top:12px">Tovar qo'shish</a>
               </div>

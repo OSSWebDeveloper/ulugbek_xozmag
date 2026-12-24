@@ -1672,3 +1672,23 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 /* Uzoq turadi — ostidagi yozuv ko'rinib, chalkashtirmasin */
 .xabar[data-doimiy] { background-image: linear-gradient(var(--ogoh-fon), var(--ogoh-fon)); background-color: var(--panel); }
 .xabar-amal { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Ombor: qoldiq toifalari. Rang bitta joyda beriladi, qator foni, chap chizig'i,
+   nishon va tugma shundan oladi. Umuman yo'q va chizig'i qo'yilmagan — rangsiz. */
+.toifa-qizil { --toifa: var(--xato); --toifa-fon: var(--xato-fon); --toifa-chek: var(--xato-chek); }
+.toifa-sariq { --toifa: var(--ogoh); --toifa-fon: var(--ogoh-fon); --toifa-chek: var(--ogoh-chek); }
+.toifa-yashil { --toifa: var(--tasdiq); --toifa-fon: var(--tasdiq-fon); --toifa-chek: var(--tasdiq-chek); }
+table.jadval tr[class*="toifa-"]:not(:hover) td { background: var(--toifa-fon, transparent); }
+table.jadval tr[class*="toifa-"] > td:first-child { box-shadow: inset 4px 0 0 var(--toifa, transparent); }
+.toifa-nishon { margin-top: 4px; white-space: nowrap; background: var(--toifa-fon, var(--panel-2));
+                color: var(--toifa, var(--matn-2)); border-color: var(--toifa-chek, var(--chegara-2)); }
+table.jadval tr[class*="toifa-"] .tugma.tinch { border-color: var(--chegara-2); }
+.kirim-izoh { font-size: 13px; margin-top: 4px; }
+.kirim-juft { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 12px; margin-top: var(--oraliq); }
+.ombor-toifalar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.toifa-tugma { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px;
+               border: 1px solid var(--toifa-chek, var(--chegara-2)); border-radius: 999px;
+               background: var(--toifa-fon, transparent); color: var(--toifa, var(--matn-rang));
+               font-weight: 600; text-decoration: none; white-space: nowrap; }
+.toifa-tugma:hover, .toifa-tugma.tanlangan { box-shadow: inset 0 0 0 2px currentColor; }
+@media (max-width: 684px) { .ombor-toifalar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } }

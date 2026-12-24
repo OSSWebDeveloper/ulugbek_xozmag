@@ -136,6 +136,11 @@ class Mahsulot(models.Model):
                                        choices=Valyuta, blank=True, default="")
     manba = models.JSONField("Import manbasi", default=dict, blank=True)
     qoldiq = models.DecimalField("Qoldiq", max_digits=12, decimal_places=3, default=0)
+    # Eng kam qoldiq («chiziq»), sotuv birligida. Rang qoidasi — ombor/chegara.py
+    chegara = models.DecimalField("Chiziq (eng kam qoldiq)", max_digits=12, decimal_places=3,
+                                  null=True, blank=True)
+    # Chiziqqa yetgani haqida egasiga SMS tayyorlangan vaqt; chiziqdan ko'tarilsa bo'shaydi
+    chegara_xabari = models.DateTimeField("Chiziq SMS i", null=True, blank=True, editable=False)
     faol = models.BooleanField("Faol", default=True)
     yaratilgan = models.DateTimeField(auto_now_add=True)
 
@@ -266,6 +271,12 @@ class Mahsulot(models.Model):
         return miqdor
 
     # ---------- Ko'rinish uchun ----------
+
+    @property
+    def toifa(self):
+        """Qoldiq rangi: yoq / qizil / sariq / yashil / chiziqsiz (ombor/chegara.py)."""
+        from .chegara import toifa
+        return toifa(self.qoldiq, self.chegara)
 
     @property
     def qoldiq_son(self):
