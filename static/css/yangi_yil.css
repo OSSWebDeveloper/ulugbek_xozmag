@@ -1,0 +1,160 @@
+/* Bosh sahifaning yangi yil bezagi (qarz/yangi_yil.py, faqat 20-dekabr – 7-yanvar yuklanadi).
+   O'lchamlar 1215×555 lik asl rasmdan olingan: --s — rasmning bir pikseli ekranda necha px. */
+body .sahifa.sahifa:has(.yy) {
+  padding: 0;
+  container-type: size;
+  background: #00215a;
+}
+.yy {
+  --s: min(100cqw / 1215, 100cqh / 555);
+  --ortiq: min(100cqh - var(--s) * 555, var(--s) * 240);     /* baland ekranda tugmalar ham kattaroq */
+  position: relative;
+  min-height: 100%;
+  gap: calc(var(--s) * 13);
+  justify-content: flex-start;
+  overflow: hidden;
+  isolation: isolate;
+  /* Osmon va qor rangi pastdan o'lchanadi — bo'lak rasmlarning chetlari bilan bir xil tushadi */
+  --osmon: linear-gradient(0deg, #c4c5f2 calc(var(--s) * 15), #b1c5fa calc(var(--s) * 105), #95b3f4 calc(var(--s) * 165),
+    #789dee calc(var(--s) * 215), #4b7dc9 calc(var(--s) * 270), #2f75d2 calc(var(--s) * 345), #0959b2 calc(var(--s) * 405),
+    #00458f calc(var(--s) * 450), #003880 calc(var(--s) * 490), #002660 calc(var(--s) * 555), #001f52 calc(var(--s) * 800));
+}
+
+/* ---- Manzara ---- */
+.yy-manzara { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: var(--osmon); }
+.yy-manzara img { position: absolute; display: block; height: auto; }
+.yy-archa { left: 0; bottom: 0; width: calc(var(--s) * 326); }
+.yy-qorbobo { right: 0; bottom: 0; width: calc(var(--s) * 277); }
+.yy-shox-chap { left: 0; top: 0; width: calc(var(--s) * 300); }
+.yy-shox-ong { right: 0; top: 0; width: calc(var(--s) * 295); }
+.yy-qor {
+  position: absolute; inset: -320px 0 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 40px 60px, #fff 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 150px 210px, rgba(255, 255, 255, .85) 0 2.2px, transparent 3.2px),
+    radial-gradient(circle at 250px 110px, rgba(255, 255, 255, .7) 0 1.3px, transparent 2px),
+    radial-gradient(circle at 290px 280px, #fff 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 90px 300px, rgba(255, 255, 255, .6) 0 1.2px, transparent 2px);
+  background-size: 320px 320px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yy-qor { will-change: transform; animation: yy-qor 16s linear infinite; }
+}
+@keyframes yy-qor { to { transform: translateY(320px); } }
+
+/* Kechki rejim: manzara biroz xira, tugmalar quyuq */
+body:not(.kunduzgi) .yy-manzara, body:not(.kunduzgi) .yy-taxta::before { filter: brightness(.8); }
+
+/* ---- Sarlavha ---- */
+.yy-sarlavha { text-align: center; color: #fff; }
+.yy-sarlavha h1 { margin: 0; line-height: 0; }
+.yy-sarlavha img { width: calc(var(--s) * 513); height: auto; }
+.yy-sarlavha p {
+  margin: calc(var(--s) * -14) 0 0;
+  font: italic 600 max(13px, var(--s) * 18)/1.25 "Segoe UI", system-ui, sans-serif;
+  text-shadow: 0 1px 3px rgba(0, 20, 60, .8);
+}
+
+/* ---- Tugmalar: havola va yozuvlar o'sha-o'sha, faqat ko'rinishi ---- */
+.yy .tanlov-setka { width: calc(var(--s) * 650); max-width: none; gap: calc(var(--s) * 12); }
+.yy .tanlov-setka:not(.tortta) { margin-top: auto; }
+.yy .tanlov-setka.tortta { margin-bottom: auto; }
+.yy .tanlov { aspect-ratio: auto; height: calc(var(--s) * 145 + var(--ortiq) * .3); padding: 6px; gap: calc(var(--s) * 9); border-radius: calc(var(--s) * 8); }
+.yy .tanlov.kichik { height: calc(var(--s) * 107 + var(--ortiq) * .2); gap: calc(var(--s) * 7); }
+.yy .tanlov .belgi { width: calc(var(--s) * 45); height: calc(var(--s) * 45); border-radius: calc(var(--s) * 11); }
+.yy .tanlov .belgi .ikon { width: 60%; height: 60%; }
+.yy .tanlov.kichik .belgi { width: calc(var(--s) * 35); height: calc(var(--s) * 35); border-radius: calc(var(--s) * 9); }
+.yy .tanlov .bosh { font-size: max(12px, var(--s) * 19); line-height: 1.2; }
+.yy .tanlov.kichik .bosh { font-size: max(11px, var(--s) * 14.5); }
+body .yy.yy .tanlov {
+  background: rgba(10, 24, 66, .86);
+  border-color: rgba(190, 215, 255, .28);
+  box-shadow: 0 6px 18px rgba(0, 18, 66, .35);
+  backdrop-filter: none; -webkit-backdrop-filter: none;      /* sekin kompyuterlar uchun */
+}
+body .yy.yy .tanlov:hover { background: rgba(22, 44, 104, .94); border-color: rgba(255, 214, 110, .8); }
+body.kunduzgi .yy.yy .tanlov { background: #f1f5ff; border-color: #fff; }
+body.kunduzgi .yy.yy .tanlov:hover { background: #fff; border-color: #f0b93a; }
+body.kunduzgi .yy.yy .tanlov .bosh { color: #101f63; }
+body.kunduzgi .yy.yy .tanlov .belgi { background: #cfe3fd; color: #0f4fd0; }
+body.kunduzgi .yy.yy .tanlov.qarz .belgi { background: #c5e8f9; color: #0c78a8; }
+body.kunduzgi .yy.yy .tanlov.yangi .belgi { background: #bfe9dc; color: #0b8457; }
+
+/* ---- Taxta va taymer ---- */
+.yy-taxta {
+  position: relative; flex: none;
+  width: calc(var(--s) * 736); height: calc(var(--s) * 175);
+  margin-top: calc(var(--s) * -11);
+  left: calc(var(--s) * 61);
+  color: #fff;
+}
+.yy-taxta::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: url("../rasm/yangi_yil/taxta.webp") center / 100% 100% no-repeat;
+}
+.yy-lenta {
+  position: absolute; left: 27.2%; width: 35.4%; top: calc(var(--s) * 17); height: calc(var(--s) * 28);
+  display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  font-size: calc(var(--s) * 15.5); font-weight: 650;
+  text-shadow: 0 1px 2px rgba(90, 0, 0, .7);
+}
+.yy-yil {
+  position: absolute; left: calc(var(--s) * 96); width: calc(var(--s) * 172); top: calc(var(--s) * 52); height: calc(var(--s) * 74);
+  display: flex; align-items: center; justify-content: center;
+  font: italic 900 calc(var(--s) * 66)/1 "Segoe UI Black", "Arial Black", system-ui, sans-serif;
+  letter-spacing: -.045em;
+  color: #ffc62e;
+  background: linear-gradient(180deg, #fff3a6 18%, #ffd447 42%, #f6a915 66%, #ffd95e 86%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 calc(var(--s) * 1.5) 0 #8a4708) drop-shadow(0 calc(var(--s) * 2) calc(var(--s) * 2) rgba(30, 8, 0, .8));
+}
+.yy-raqamlar {
+  position: absolute; left: calc(var(--s) * 276); top: calc(var(--s) * 52); padding-left: calc(var(--s) * 19);
+  border-left: calc(var(--s) * 2) solid #f6ead8;
+  display: flex; gap: calc(var(--s) * 20); height: calc(var(--s) * 72);
+}
+.yy-raqamlar div { width: calc(var(--s) * 56); display: flex; flex-direction: column; align-items: center; }
+.yy-raqamlar b {
+  width: 100%; height: calc(var(--s) * 51); flex: none;
+  display: grid; place-items: center;
+  border: max(1px, var(--s) * 1.5) solid #f7c877; border-radius: calc(var(--s) * 8);
+  background: linear-gradient(180deg, #e01212, #c00309);
+  box-shadow: 0 calc(var(--s) * 2) calc(var(--s) * 5) rgba(30, 8, 0, .5);
+  font-size: calc(var(--s) * 34); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.yy-raqamlar span { font-size: calc(var(--s) * 15.5); font-weight: 650; line-height: 1.35; }
+.yy-xabar {
+  position: absolute; left: calc(var(--s) * 276); width: calc(var(--s) * 304); top: calc(var(--s) * 52); height: calc(var(--s) * 72);
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  border-left: calc(var(--s) * 2) solid #f6ead8;
+  font-size: calc(var(--s) * 29); font-weight: 750; color: #ffe39a; text-shadow: 0 2px 4px rgba(30, 8, 0, .8);
+}
+.yy-taxta:not(.yy-bayram) .yy-tabrik, .yy-taxta.yy-bayram .yy-sanoq { display: none; }
+
+/* ---- Tor ekran (telefon): manzara pastda, taxta soddaroq va yirikroq ---- */
+@container (max-width: 620px) {
+  .yy { --s: calc(100cqw / 640); gap: 12px; padding: 0 10px calc(var(--s) * 520); }
+  .yy-sarlavha { padding-top: calc(var(--s) * 120); }
+  .yy-sarlavha img { width: calc(var(--s) * 560); }
+  .yy-sarlavha p { margin-top: 0; }
+  .yy .tanlov-setka { width: 100%; gap: 8px; }
+  .yy .tanlov-setka:not(.tortta), .yy .tanlov-setka.tortta { margin-block: 0; }
+  .yy .tanlov-setka:not(.tortta) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .yy .tanlov-setka.tortta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .yy .tanlov, .yy .tanlov.kichik { height: auto; min-height: 84px; gap: 6px; border-radius: 10px; }
+  .yy .tanlov .belgi, .yy .tanlov.kichik .belgi { width: 36px; height: 36px; border-radius: 10px; }
+  .yy-taxta {
+    left: 0; width: 100%; height: auto; margin: 8px 0 0; padding: 0 10px 12px; border-radius: 10px;
+    background: linear-gradient(180deg, #7a3a16, #5a2409 45%, #6b2f10); border: 2px solid #3f1804; border-top: 6px solid #eef3ff;
+  }
+  .yy-taxta::before { content: none; }
+  .yy-lenta, .yy-yil, .yy-raqamlar, .yy-xabar { position: static; width: auto; height: auto; border: 0; padding: 0; }
+  .yy-lenta { margin: -10px auto 6px; padding: 5px 8px; background: #c4070d; border-radius: 4px; font-size: 13px; }
+  .yy-yil { font-size: 44px; }
+  .yy-raqamlar { justify-content: center; gap: 8px; margin-top: 8px; }
+  .yy-raqamlar div { width: 52px; }
+  .yy-raqamlar b { height: 46px; font-size: 27px; border-radius: 8px; }
+  .yy-raqamlar span { font-size: 12px; }
+  .yy-xabar { font-size: 22px; margin-top: 6px; }
+}

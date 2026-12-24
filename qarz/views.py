@@ -5,12 +5,14 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.cache import add_never_cache_headers
 
 from ombor.models import Mahsulot
 from ombor.models import HarakatTuri, Valyuta
 from ombor.xizmat import (OmborXatosi, hujjatga_qosh, oxirgi_kurs, oyna_tovarlari, pulga,
                           qaytar, qaytarishni_oqi, songa, summalarni_oqi)
 
+from . import yangi_yil
 from .forms import QarzdorForm, TolovForm
 from .models import Hudud, Qarz, QarzQator, Qarzdor, Tolov
 from config.kassa import hujjat
@@ -41,7 +43,11 @@ def yopiq_hujjat(request, qarz):
 
 def boshlash(request):
     """Bosh sahifa: eski qarzdormi yoki yangi qarzdormi?"""
-    return render(request, "qarz/boshlash.html")
+    bezak = yangi_yil.bezak()
+    javob = render(request, "qarz/boshlash.html", {"yangi_yil": bezak})
+    if bezak:       # «Orqaga» bosilganda taymer keshdagi eski vaqtdan boshlanmasin
+        add_never_cache_headers(javob)
+    return javob
 
 
 def hudud_kartalari():

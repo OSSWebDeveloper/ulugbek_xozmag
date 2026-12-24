@@ -1,0 +1,14 @@
+  <div class="yy-taxta{% if yangi_yil.bayram %} yy-bayram{% endif %}" id="yy-taymer" data-qoldi="{{ yangi_yil.qoldi }}">
+    <div class="yy-lenta">
+      <span class="yy-sanoq">❄ Yangi yilgacha qolgan vaqt: ❄</span>
+      <span class="yy-tabrik">❄ Yangi yil kirib keldi ❄</span>
+    </div>
+    <div class="yy-yil">{{ yangi_yil.yil }}</div>
+    <div class="yy-raqamlar yy-sanoq" role="timer">
+      <div><b data-yy="kun">{{ yangi_yil.kun|stringformat:"02d" }}</b><span>Kun</span></div>
+      <div><b data-yy="soat">{{ yangi_yil.soat|stringformat:"02d" }}</b><span>Soat</span></div>
+      <div><b data-yy="minut">{{ yangi_yil.minut|stringformat:"02d" }}</b><span>Minut</span></div>
+      <div><b data-yy="sekund">{{ yangi_yil.sekund|stringformat:"02d" }}</b><span>Sekund</span></div>
+    </div>
+    <div class="yy-xabar yy-tabrik">Yangi yil muborak!</div>
+  </div>
