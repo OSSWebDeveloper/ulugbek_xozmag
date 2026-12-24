@@ -215,9 +215,9 @@ class KirimTest(KirganTest):
         self.assertIn("sotilgan", n2.qatorlar.get(tartib=1).tashlandi)
         self.assertIn("tanlanmagan", n2.qatorlar.get(tartib=3).tashlandi)
         # Sotuvchi har qanday sahifada ko'radi, «Ko'rdim» deguncha
-        self.assertContains(self.client.get(reverse("ombor:nakladnoylar")), "2 ta tovar bo'yicha muammo", html=False)
+        self.assertContains(self.client.get(reverse("ombor:nakladnoylar")), "2 ta tovar tashlab ketildi.")
         self.assertEqual(self.client.post(reverse("ombor:jurnal_korildi", args=[n2.pk])).status_code, 204)
-        self.assertNotContains(self.client.get(reverse("ombor:nakladnoylar")), "bo'yicha muammo")
+        self.assertNotContains(self.client.get(reverse("ombor:nakladnoylar")), "tashlab ketildi.")
         darajalar = list(n2.jurnal.values_list("daraja", flat=True))
         self.assertEqual((darajalar.count("ogoh"), darajalar.count("info")), (2, 2))
         # Tashlangani hisobga kirmagan: bekorda faqat TETRA qaytadi

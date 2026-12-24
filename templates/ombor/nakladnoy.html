@@ -122,6 +122,7 @@
                 <span class="sust">{{ q.mahsulot.birlik }}</span>
                 <button class="tugma kichik yashil">To'g'ri</button>
               </form>
+            {% elif q.tashlandi %}—
             {% elif q.mahsulot or q.moslik == 'yangi' %}
               <b>{{ q.qoshiladi|tekis }}</b> <span class="sust">{{ q.mahsulot.birlik|default:q.birlik }}</span>
             {% else %}—{% endif %}

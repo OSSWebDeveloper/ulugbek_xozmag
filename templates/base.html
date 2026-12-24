@@ -85,9 +85,7 @@
         {% for o in ombor_ogohlar %}
           <div class="xabar warning" data-doimiy>
             <svg class="ikon"><use href="#i-ogoh"></use></svg>
-            <span><b>{{ o.hujjat }}</b>: {{ o.matnlar|length }} ta tovar bo'yicha muammo.
-              {% for m in o.matnlar|slice:":3" %}<br>{{ m }}{% endfor %}
-              {% if o.matnlar|length > 3 %}<br>…{% endif %}
+            <span title="{% for m in o.matnlar %}{{ m }}&#10;{% endfor %}"><b>{{ o.hujjat }}</b>: {{ o.matnlar|length }} ta tovar tashlab ketildi.
               <span class="xabar-amal"><a class="tugma kichik tinch" href="{% url 'ombor:nakladnoy' o.pk %}">Ko'rish</a>
               <button type="button" class="tugma kichik tinch" data-korildi="{% url 'ombor:jurnal_korildi' o.pk %}"
                       data-csrf="{{ csrf_token }}">Ko'rdim</button></span></span>

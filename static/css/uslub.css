@@ -1669,4 +1669,6 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 .pdf-jurnal { max-height: 220px; overflow: auto; flex: none; }
 .pdf-jurnal summary { cursor: pointer; font-weight: 600; }
 .pdf-jurnal div { margin-top: 6px; }
+/* Uzoq turadi — ostidagi yozuv ko'rinib, chalkashtirmasin */
+.xabar[data-doimiy] { background-image: linear-gradient(var(--ogoh-fon), var(--ogoh-fon)); background-color: var(--panel); }
 .xabar-amal { display: flex; gap: 8px; margin-top: 8px; }
