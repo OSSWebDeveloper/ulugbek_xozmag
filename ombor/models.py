@@ -18,15 +18,20 @@ def kod_yasa(raqam):
     return f"{int(raqam):0{KOD_UZUNLIK}d}"
 
 
-def keyingi_kod(band=None):
+def keyingi_kod(band=None, kg=False):
     """Navbatdagi bo'sh kod: eng kattasidan keyingisi, 99999 to'lsa — bo'shliqlardan.
 
     `band` — qo'shimcha band kodlar (masalan hali saqlanmagan qoralama qatorlari).
-    Bo'sh kod qolmagan bo'lsa None.
+    `kg` — tarozida sotiladigan tovar: 9999 to'lgan bo'lsa avval bo'shagan 4 xonali
+    kod qidiriladi, chunki tarozi 5 xonalini olmaydi. Bo'sh kod qolmagan bo'lsa None.
     """
     band = set(band or ()) | set(Mahsulot.objects.values_list("kod", flat=True))
     raqamlar = {int(k) for k in band if k and k.isdigit()}
     eng_katta = max(raqamlar, default=0)
+    if kg and eng_katta >= TAROZI_KOD_MAX:
+        bosh = next((r for r in range(1, TAROZI_KOD_MAX + 1) if r not in raqamlar), None)
+        if bosh:
+            return kod_yasa(bosh)
     if eng_katta < KOD_MAX:
         return kod_yasa(eng_katta + 1)
     bosh = next((r for r in range(1, KOD_MAX + 1) if r not in raqamlar), None)
@@ -297,7 +302,7 @@ class Mahsulot(models.Model):
         if not self.olish_birligi:
             self.olish_miqdori = Decimal("1")
         if not self.kod:
-            self.kod = keyingi_kod()
+            self.kod = keyingi_kod(kg=self.birlik == Birlik.KG)
         elif self.kod.isdigit() and 1 <= int(self.kod) <= KOD_MAX:
             self.kod = kod_yasa(self.kod)
         super().save(*args, **kwargs)

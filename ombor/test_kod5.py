@@ -44,12 +44,12 @@ class BeshXonaliKodTest(KirganTest):
 
     def test_taroziga_faqat_4_xonali_boradi(self):
         Mahsulot.objects.create(nom="Mix", kod="0005", birlik="kg", narx=100)
-        Mahsulot.objects.create(nom="Mix katta", birlik="kg", narx=100)
+        Mahsulot.objects.create(nom="Mix katta", kod="10000", birlik="kg", narx=100)
         rows, skipped = rongta.prepare()
         self.assertEqual([r["LFCode"] for r in rows], [5])
         self.assertEqual([s["kod"] for s in skipped], ["10000"])
         self.assertIn("4 xonali", skipped[0]["sabab"])
-        self.assertContains(self.yangi(birlik="kg"), "taroziga bormaydi")
+        self.assertContains(self.yangi(birlik="kg", kod="10001"), "taroziga bormaydi")
 
     def test_tartib_son_boyicha(self):
         Mahsulot.objects.create(nom="Besh")
@@ -67,3 +67,21 @@ class BeshXonaliKodTest(KirganTest):
             javob = self.yangi()
         self.assertContains(javob, "kod qolmadi")
         self.assertFalse(Mahsulot.objects.filter(nom="Yangi tovar").exists())
+
+    def test_kg_tovarga_boshagan_4_xonali_kod(self):
+        Mahsulot.objects.bulk_create([Mahsulot(nom=f"T{i}", kod=f"{i:04d}", tarozi_kodi=f"{i:06d}")
+                                      for i in range(1, 9999) if i not in (207, 300)], batch_size=300)
+        self.assertEqual(Mahsulot.objects.create(nom="Dona").kod, "10000")
+        beruvchi = excel._KodBeruvchi(Mahsulot.objects.values_list("kod", flat=True))
+        self.assertEqual([beruvchi.ber(kg=True), beruvchi.ber(), beruvchi.ber(kg=True), beruvchi.ber(kg=True)],
+                         ["0207", "10001", "0300", "10002"])
+        self.assertNotContains(self.yangi(birlik="kg"), "taroziga bormaydi")
+        self.assertEqual(Mahsulot.objects.get(nom="Yangi tovar").kod, "0207")
+        self.assertEqual([r["LFCode"] for r in rongta.prepare()[0]], [207])
+        self.assertEqual(Mahsulot.objects.create(nom="K2", birlik="kg").kod, "0300")
+        self.assertEqual(Mahsulot.objects.create(nom="K3", birlik="kg").kod, "10001")
+
+    def test_kg_oddiy_omborda_navbatdagi_kod(self):
+        self.oxirgi.delete()
+        Mahsulot.objects.create(nom="A", kod="0005")
+        self.assertEqual(Mahsulot.objects.create(nom="B", birlik="kg").kod, "0006")
