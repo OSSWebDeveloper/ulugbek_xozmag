@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.24.2 — 2026-12-24
+
+Tovar kodi 9999 dan keyin 5 xonali davom etadi; tarozi 4 xonali qoladi
+
 ## 3.24.1 — 2026-12-23
 
 Sof foyda: dollar kursi sanaga bog'liq emas, doim bugungi; ustidan yozib o'zgartiriladi
