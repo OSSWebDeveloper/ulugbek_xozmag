@@ -63,7 +63,9 @@ class MatnTest(SimpleTestCase):
             self.assertEqual((sms.oyna_ochiq(v), sms.keyingi_sana(v).isoformat()), (ochiq, keyingi), v)
 
 
-class SmsTest(TestCase):
+class SmsAsos(TestCase):
+    """Vaqti to'xtatilgan, telefoni tanlangan holat (sinovlarsiz)."""
+
     kalit = "a" * 64
 
     def setUp(self):
@@ -104,6 +106,15 @@ class SmsTest(TestCase):
         Qarz.objects.create(qarzdor=q, jami=som, jami_dollar=dollar, yakunlangan=True)
         return q
 
+    def ulan(self, harf, agent):
+        return Client().post(reverse("qarz:sms_ulash"), "{}", content_type="application/json",
+                             HTTP_AUTHORIZATION="Bearer " + harf * 64, HTTP_USER_AGENT=agent)
+
+    def kir(self):
+        self.client.force_login(get_user_model().objects.create_user("xodim", password="x"))
+
+
+class SmsTest(SmsAsos):
     def test_tanlanmagan_telefon_hech_narsa_olmaydi(self):
         self.qarzdor("Maxfiy")
         for kalit in ("b" * 64, "ў", "A" * 64, "qisqa"):
@@ -117,13 +128,6 @@ class SmsTest(TestCase):
             self.assertEqual(self.post("navbat").status_code, 403)
             self.assertEqual(Client().post(reverse("qarz:sms_navbat")).status_code, 403)
         self.assertFalse(SmsXabar.objects.exists())
-
-    def ulan(self, harf, agent):
-        return Client().post(reverse("qarz:sms_ulash"), "{}", content_type="application/json",
-                             HTTP_AUTHORIZATION="Bearer " + harf * 64, HTTP_USER_AGENT=agent)
-
-    def kir(self):
-        self.client.force_login(get_user_model().objects.create_user("xodim", password="x"))
 
     def test_sahifa_telefonlar_va_tanlash(self):
         self.fayl.unlink()

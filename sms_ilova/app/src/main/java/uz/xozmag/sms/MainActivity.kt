@@ -61,7 +61,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 private val Kok = Color(0xFF1F5FA8)
 private val Yashil = Color(0xFF1B7A43)
@@ -139,6 +141,9 @@ private fun Ekran(qaytish: Int) {
                     "${h.oladi} ta qarzdorga")
                 if (h.jonatildi + h.qolgan + h.xato > 0)
                     Text("Shu oy ketdi: ${h.jonatildi}, qoldi: ${h.qolgan}, xato: ${h.xato}")
+                Text("Kam qolgan tovarlar: har 15 daqiqada" + if (s.oxirgiQoldiq == 0L) "" else ", oxirgisi " +
+                    Instant.ofEpochMilli(s.oxirgiQoldiq).atZone(Vaqt.ZONA)
+                        .format(DateTimeFormatter.ofPattern("dd.MM HH:mm")), fontSize = 14.sp, color = Color.Gray)
                 if (h.raqamsiz.isNotEmpty())
                     Text("Raqami yo'q, SMS bormaydi: ${h.raqamsiz.joinToString(", ")}", fontSize = 14.sp, color = Qizil)
             }

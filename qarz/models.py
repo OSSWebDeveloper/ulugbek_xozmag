@@ -300,3 +300,30 @@ class SmsXabar(models.Model):
 
     def __str__(self):
         return f"{self.oy:%Y-%m} {self.qarzdor} — {self.get_holat_display()}"
+
+
+class QoldiqSms(models.Model):
+    """Chiziqqa yetgan tovarlar haqida do'kon egasiga bitta SMS (qarz/sms_qoldiq.py).
+    Raqam bu yerda saqlanmaydi."""
+
+    class Holat(models.TextChoices):
+        BERILDI = "berildi", "Telefonga berildi"
+        JONATILDI = "jonatildi", "Jo'natildi"
+        XATO = "xato", "Xato"
+
+    # Xabardagi tovarlarning `chegara_xabari` ham aynan shu vaqt
+    yaratilgan = models.DateTimeField("Tuzilgan")
+    matn = models.CharField("Matn", max_length=400)
+    soni = models.PositiveIntegerField("Tovarlar soni")
+    holat = models.CharField("Holat", max_length=12, choices=Holat, default=Holat.BERILDI)
+    xato = models.CharField("Xato", max_length=200, blank=True)
+    vaqt = models.DateTimeField("Oxirgi o'zgarish")
+    qurilma = models.CharField("Jo'natgan telefon belgisi", max_length=16)
+
+    class Meta:
+        verbose_name = "Kam qolgan tovar SMS i"
+        verbose_name_plural = "Kam qolgan tovar SMS lari"
+        ordering = ["-pk"]
+
+    def __str__(self):
+        return f"{self.yaratilgan:%Y-%m-%d %H:%M} — {self.get_holat_display()}"

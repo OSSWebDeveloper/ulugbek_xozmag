@@ -36,6 +36,7 @@ class XozmagSms : Application() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(KANAL, "SMS jo'natish", NotificationManager.IMPORTANCE_DEFAULT))
         Reja.qoy(this)
+        Reja.qoldiqTikla(this)
     }
 }
 
@@ -43,6 +44,8 @@ class XozmagSms : Application() {
  * Qachon uyg'onish. Asosiysi — budilnik (3-sana 10:00, keyin har qism uchun). Ba'zi telefonlar
  * budilnikni o'chirib yuboradi, shuning uchun WorkManager har soatda qarab turadi; jo'natish
  * vaqti bo'lmasa u saytga kuniga bir martadan ortiq murojaat qilmaydi.
+ *
+ * Kam qolgan tovarlar uchun alohida budilnik: kunduzi har 15 daqiqada bitta kichik so'rov.
  */
 object Reja {
     private val tarmoq = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -66,6 +69,33 @@ object Reja {
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build())
     }
 
+    /** Keyingi qoldiq tekshiruvi. Vaqti saqlanadi: jarayon qayta ochilganda kechikib ketmasin. */
+    fun qoldiqQoy(c: Context, daqiqa: Long = QOLDIQ_ORALIQ) =
+        qoldiqBudilnigi(c, Vaqt.keyingiQoldiq(Vaqt.hozir(), daqiqa).toInstant().toEpochMilli())
+
+    /** Telefon yonganda, ilova ochilganda yoki yangilanganda budilnikni tiklaydi. */
+    fun qoldiqTikla(c: Context) {
+        val vaqt = Sozlama(c).keyingiQoldiq
+        val qoldi = vaqt - System.currentTimeMillis()
+        // O'tib ketgan yoki telefon soati o'zgargan — darrov
+        if (qoldi in 0..12 * 3_600_000L) qoldiqBudilnigi(c, vaqt) else qoldiqQoy(c, 1)
+    }
+
+    private fun qoldiqBudilnigi(c: Context, vaqt: Long) {
+        Sozlama(c).keyingiQoldiq = vaqt
+        c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, vaqt,
+            PendingIntent.getBroadcast(c, 2, Intent(c, QoldiqVaqti::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
+    fun qoldiqniBoshla(c: Context) {
+        WorkManager.getInstance(c).enqueueUniqueWork("qoldiq", ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<QoldiqIshi>().setConstraints(tarmoq)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build())
+    }
+
+    private const val QOLDIQ_ORALIQ = 15L
+
     private fun budilnik(c: Context) = PendingIntent.getBroadcast(c, 1, Intent(c, VaqtKeldi::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
@@ -74,8 +104,48 @@ class VaqtKeldi : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) = Reja.ishniBoshla(c)
 }
 
+class QoldiqVaqti : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        Reja.qoldiqQoy(c)       // ish bajarilmay qolsa ham zanjir uzilmasin
+        Reja.qoldiqniBoshla(c)
+    }
+}
+
 class QaytaQoy : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) = Reja.qoy(c)
+    override fun onReceive(c: Context, i: Intent) {
+        Reja.qoy(c)
+        Reja.qoldiqTikla(c)
+    }
+}
+
+/** Kam qolgan tovarlar haqida do'kon egasiga SMS: saytda tayyor xabar bo'lsa jo'natadi. */
+class QoldiqIshi(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
+
+    override suspend fun doWork(): Result {
+        val c = applicationContext
+        val s = Sozlama(c)
+        if (!Vaqt.qoldiqOchiq(Vaqt.hozir()) && s.qoldiqDaftari.aytilmagan().isEmpty()) return Result.success()
+        try {
+            val sms = SmsYuboruvchi(c, s.sim)
+            val x = withContext(Dispatchers.IO) {
+                Motor(SaytApi(BuildConfig.SAYT, s.kalit, SaytApi.QOLDIQ), s.qoldiqDaftari,
+                    { sms.yubor(it.telefon, it.matn) }).ishla()
+            }
+            s.oxirgiQoldiq = System.currentTimeMillis()
+            if (x.jonatildi > 0) s.oxirgiXabar = "Kam qolgan tovarlar haqida egasiga SMS ketdi"
+            if (x.xato > 0) {
+                s.oxirgiXabar = "Kam qolgan tovarlar haqida SMS ketmadi: ${x.sabab}"
+                xabarBer(c, "Kam qolgan tovarlar", s.oxirgiXabar, 3)
+            }
+        } catch (e: SaytXatosi) {
+            // Telefon tanlanmagan yoki sayt hali eski: tez-tez so'rashdan foyda yo'q
+            if (e.kod == 403 || e.kod == 404) Reja.qoldiqQoy(c, 60)
+        }
+        return Result.success()
+    }
+
+    override suspend fun getForegroundInfo() =
+        ForegroundInfo(4, bildirishnoma(applicationContext, "Kam qolgan tovarlar", "Tekshirilmoqda"))
 }
 
 class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
@@ -107,7 +177,7 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                     if (x.qolgan > 0) append(". Yana ${x.qolgan} ta qoldi")
                 }
                 s.oxirgiXabar = matn
-                xabarBer(matn)
+                xabarBer(applicationContext, QARZDORLAR, matn, 1)
             }
             Reja.qoy(applicationContext, if (yaqinda) Motor.ORALIQ - otgan else x.keyinDaqiqa)
         } catch (e: SaytXatosi) {
@@ -137,26 +207,26 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     }
 
     // Android 11 va undan eskisida tezkor ish bildirishnoma bilan yuradi
-    override suspend fun getForegroundInfo() = ForegroundInfo(2, bildirishnoma("SMS jo'natilmoqda"))
-
-    private fun bildirishnoma(matn: String): Notification =
-        NotificationCompat.Builder(applicationContext, KANAL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Qarzdorlarga SMS")
-            .setContentText(matn)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(matn))
-            .setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(applicationContext, 0,
-                Intent(applicationContext, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .build()
-
-    private fun xabarBer(matn: String) {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            !ruxsatBor(applicationContext, Manifest.permission.POST_NOTIFICATIONS)) return
-        applicationContext.getSystemService(NotificationManager::class.java).notify(1, bildirishnoma(matn))
-    }
+    override suspend fun getForegroundInfo() = ForegroundInfo(2, bildirishnoma(applicationContext, QARZDORLAR, "SMS jo'natilmoqda"))
 
     companion object {
         private val qulf = Mutex()
+        private const val QARZDORLAR = "Qarzdorlarga SMS"
     }
+}
+
+private fun bildirishnoma(c: Context, sarlavha: String, matn: String): Notification =
+    NotificationCompat.Builder(c, KANAL)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(sarlavha)
+        .setContentText(matn)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(matn))
+        .setAutoCancel(true)
+        .setContentIntent(PendingIntent.getActivity(c, 0,
+            Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+        .build()
+
+private fun xabarBer(c: Context, sarlavha: String, matn: String, raqam: Int) {
+    if (android.os.Build.VERSION.SDK_INT >= 33 && !ruxsatBor(c, Manifest.permission.POST_NOTIFICATIONS)) return
+    c.getSystemService(NotificationManager::class.java).notify(raqam, bildirishnoma(c, sarlavha, matn))
 }

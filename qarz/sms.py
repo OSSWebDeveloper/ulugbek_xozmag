@@ -1,4 +1,5 @@
 """Qarzdorlarga oylik SMS eslatma — telefondagi «Xozmag SMS» ilovasi (sms_ilova/) uchun.
+(Kam qolgan tovarlar haqida egasiga SMS — `sms_qoldiq.py`.)
 
 Har oyning 3-sanasida qarzi bor har bir qarzdorga bitta SMS boradi. SMS telefonning SIM
 kartasidan ketadi; sayt faqat kimga va nima yozilishini aytadi:
@@ -211,12 +212,15 @@ def telefon_kerak(view):
 # ---------- «SMS xabarnoma» sahifasi ----------
 
 def sahifa(request):
+    from .sms_qoldiq import holat       # u shu moduldan foydalanadi
     belgi = tanlangan_belgi()
     chegara = timezone.now() - TELEFON_YANGI
     telefonlar = [t for t in SmsTelefon.objects.all() if t.belgi == belgi or t.oxirgi_aloqa >= chegara]
+    tanlangan = next((t for t in telefonlar if t.belgi == belgi), None)
     return render(request, "qarz/sms.html", {
+        **holat(tanlangan),
         "telefonlar": telefonlar,
-        "tanlangan": next((t for t in telefonlar if t.belgi == belgi), None),
+        "tanlangan": tanlangan,
         "tanlangan_belgi": "-".join(belgi[i:i + 4] for i in range(0, len(belgi), 4)),
     })
 
@@ -303,15 +307,22 @@ def navbat(request):
                          "qolgan": son[H.KUTILMOQDA] + son[H.BERILDI] - len(beriladi)})
 
 
+def natijalarni_oqi(request):
+    """{id: (urinish, holat, xato)}; buzuq so'rovda ValueError."""
+    try:
+        return {int(n["id"]): (int(n["urinish"]), str(n["holat"]), str(n.get("xato", ""))[:200])
+                for n in json.loads(request.body)["natijalar"]}
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ValueError("natijalar") from e
+
+
 @telefon_kerak
 @require_POST
 def natija(request):
     """[{id, urinish, holat: jonatildi|xato|nomalum, xato}]. Takror kelsa zarari yo'q."""
     try:
-        royxat = json.loads(request.body)["natijalar"]
-        natijalar = {int(n["id"]): (int(n["urinish"]), str(n["holat"]), str(n.get("xato", ""))[:200])
-                     for n in royxat}
-    except (ValueError, KeyError, TypeError, AttributeError):
+        natijalar = natijalarni_oqi(request)
+    except ValueError:
         return JsonResponse({"xato": "So'rov noto'g'ri."}, status=400)
     hozir = timezone.now()
     with transaction.atomic():
