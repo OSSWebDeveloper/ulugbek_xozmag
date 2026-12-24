@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.27.0 — 2026-12-24
+
+SMS xabarnoma bo'limi: telefonlar, ilova versiyasi va SMS qaysi telefondan ketishi
+
 ## 3.26.3 — 2026-12-24
 
 Yangi kilolik tovarlar taroziga 5 xonali kodi bilan yuboriladi
