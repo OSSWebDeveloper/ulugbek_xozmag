@@ -36,7 +36,7 @@
     <nav class="ombor-toifalar" aria-label="Qoldiq bo'yicha toifalar">
       {% if f.toifa %}<input type="hidden" name="toifa" value="{{ f.toifa }}" form="ombor-filtr">{% endif %}
       {% for t in toifalar %}
-        <a class="toifa-tugma toifa-{{ t.nom|default:'hammasi' }}{% if t.tanlangan %} tanlangan{% endif %}"
+        <a class="toifa-tugma toifa-{{ t.nom|default:'hammasi' }}{% if t.tanlangan %} tanlangan{% endif %}{% if not t.soni %} bosh{% endif %}"
            href="?{{ t.satr }}"{% if t.tanlangan %} aria-current="true"{% endif %}>{{ t.matn }} <b>{{ t.soni|tekis }}</b></a>
       {% endfor %}
     </nav>

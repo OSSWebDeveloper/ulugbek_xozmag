@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="asosiy">#FF1F5FA8</color>
+    <color name="asosiy">#FF0068E0</color>
+    <color name="fon">#FFF2F4F7</color>
     <style name="Mavzu" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/fon</item>
     </style>
 </resources>
