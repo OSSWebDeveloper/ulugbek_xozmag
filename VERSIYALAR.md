@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.28.1 — 2026-12-25
+
+PDF'dan kirim: bitta «Omborga saqlash» tugmasi, saqlangach Ombor sahifasiga o'tadi
+
 ## 3.28.0 — 2026-12-25
 
 Ombor: PDF'dan kirim — katta do'kon bergan PDF yuklanadi, tovarlar nomi bo'yicha o'zi topiladi va soni qo'shiladi
