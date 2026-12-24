@@ -1,7 +1,11 @@
 {% extends "base.html" %}
+{% load statik_versiya %}
+
+{% block uslub %}{% if yangi_yil %}<link rel="stylesheet" href="{% statik 'css/yangi_yil.css' %}">{% endif %}{% endblock %}
 
 {% block tana %}
-<div class="bosh-sahifa">
+<div class="bosh-sahifa{% if yangi_yil %} yy{% endif %}">
+  {% if yangi_yil %}{% include "qarz/_yangi_yil_tepa.html" %}{% endif %}
   <div class="tanlov-setka">
     <a class="tanlov sotuv" href="{% url 'sotuv:boshlash' %}">
       <span class="belgi"><svg class="ikon"><use href="#i-savdo"></use></svg></span>
@@ -37,5 +41,8 @@
       <span class="bosh">Tovar qo'shish</span>
     </a>
   </div>
+  {% if yangi_yil %}{% include "qarz/_yangi_yil_taymer.html" %}{% endif %}
 </div>
 {% endblock %}
+
+{% block skript %}{% if yangi_yil %}<script src="{% statik 'js/yangi_yil.js' %}"></script>{% endif %}{% endblock %}
