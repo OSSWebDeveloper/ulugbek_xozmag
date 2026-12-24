@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.27.1 — 2026-12-24
+
+Ichki tozalash: imzo.js alohida fayli olib tashlandi
+
 ## 3.27.0 — 2026-12-24
 
 SMS xabarnoma bo'limi: telefonlar, ilova versiyasi va SMS qaysi telefondan ketishi
