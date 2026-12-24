@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.29.0 — 2026-12-25
+
+PDF kirim: qayta yuklansa ustiga yoziladi, muammoli tovar tashlab ketiladi, jurnal do'kon kompyuterida; Bosh sahifada yangi yil taymeri
+
 ## 3.28.2 — 2026-12-25
 
 PDF'dan kirim: takror hujjat va tovar sanasiga qarab ogohlantiriladi; tuzatilgan son keyingi safar takrorlanmaydi
