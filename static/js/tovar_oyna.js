@@ -51,6 +51,23 @@
     });
   }
 
+  /* AI qidiruv (ombor/ai_qidiruv.py) — server yoqilgan desagina ishlaydi, hozir o'chiq.
+     Har bir so'rov pullik: kassir yozishdan to'xtaganidan keyin bir marta so'raladi. */
+  var AI_KECHIKISH = 1200;
+  function aidanSora(manzil, soz, raqam, chiz) {
+    taymer = setTimeout(function () {
+      fetch(manzil + "?ai=1&q=" + encodeURIComponent(soz), { credentials: "same-origin" })
+        .then(function (j) { return j.json(); })
+        .then(function (javob) {
+          if (raqam !== oxirgiSorov || !javob.tovarlar.length) return;
+          javob.tovarlar.forEach(function (d) { tanish[d.id] = d; });
+          chiz(javob.tovarlar, false);
+          if (window.xabarBer) window.xabarBer("Aynan topilmadi — AI taklif qilgan tovarlar.", "warning");
+        })
+        .catch(function () {});
+    }, AI_KECHIKISH);
+  }
+
   /* Qidiruv: natija `chiz(tovarlar, yana)` ga keladi. Bo'sh so'z — darrov
      bo'sh ro'yxat. Eskirgan javoblar (yangi harf yozilgandan keyin kelgan)
      tashlab yuboriladi. */
@@ -69,6 +86,7 @@
           if (raqam !== oxirgiSorov) return;
           javob.tovarlar.forEach(function (d) { tanish[d.id] = d; });
           chiz(javob.tovarlar, javob.yana);
+          if (javob.ai && !javob.tovarlar.length) aidanSora(manzil, soz, raqam, chiz);
         })
         .catch(function () {
           if (raqam === oxirgiSorov && window.xabarBer) {

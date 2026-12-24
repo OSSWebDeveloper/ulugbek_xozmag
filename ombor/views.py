@@ -8,7 +8,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from . import excel
+from . import ai_qidiruv, excel
 from .excel_views import filtrlar
 from .forms import KirimForm, MahsulotForm, QoldiqTuzatishForm
 from .kod import topish
@@ -95,9 +95,14 @@ def tovar_qidir(request):
     if not matn:
         return JsonResponse({"tovarlar": []})
     topilgan = list(excel.tovarlar(q=matn, bor_birinchi=True)[:QIDIRUV_SONI + 1])
+    javob = {}
+    if not topilgan and ai_qidiruv.sozlama():       # standart holatda o'chiq
+        javob["ai"] = True
+        if request.GET.get("ai") == "1":
+            topilgan = ai_qidiruv.qidir(matn, QIDIRUV_SONI)
     return JsonResponse({
         "tovarlar": [karta_malumoti(m) for m in topilgan[:QIDIRUV_SONI]],
-        "yana": len(topilgan) > QIDIRUV_SONI,
+        "yana": len(topilgan) > QIDIRUV_SONI, **javob,
     })
 
 
