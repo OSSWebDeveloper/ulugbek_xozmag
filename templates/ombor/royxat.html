@@ -50,14 +50,6 @@
       {# Kirim kabi shu yerda ichki oyna bo'lib ochiladi (pastdagi #tarozi-oyna) #}
       <button type="button" class="tugma kichik tinch" data-tarozi-och
               title="Sotish birligi kg bo'lgan tovarlarni Rongta tarozisiga yuborish">Taroziga yuborish</button>
-      {# Belgilangan tovarlar: avval tasdiqlash sahifasi ochiladi (ombor/ochirish.py) #}
-      <form method="post" action="{% url 'ombor:ochirish' %}" id="ochirish-forma" hidden>
-        {% csrf_token %}
-        <input type="hidden" name="qayt" value="{{ request.GET.urlencode }}">
-        <button type="submit" class="tugma kichik xato">
-          <svg class="ikon"><use href="#i-chiqar"></use></svg> <span>Belgilanganlarni o'chirish (<b id="ochirish-soni">0</b>)</span>
-        </button>
-      </form>
     </div>
     {% if tugagan %}
       <div class="xabar warning" style="margin-top:var(--oraliq)">
@@ -72,10 +64,7 @@
     <table class="jadval">
       <thead>
         <tr>
-          <th class="son" style="width:1%;white-space:nowrap">
-            {% if mahsulotlar %}<label class="ochir-joy" title="Shu sahifadagilarning hammasini belgilash"><input
-                   type="checkbox" class="ochir-tanlov" id="hammasini-belgila" aria-label="Hammasini belgilash"></label>{% endif %}
-            Kod</th>
+          <th class="son" style="width:1%">Kod</th>
           <th>Tovar</th>
           <th>Shtrix kod</th><th>Birlik</th>
           <th class="son">Kelish narxi</th>
@@ -89,10 +78,7 @@
           <tr class="bosiladi {% if m.qoldiq <= 0 %}ogohlantirish{% endif %}"
               data-kirim="{% url 'ombor:kirim' m.pk %}?oyna=1" data-nom="{{ m.nom }}"
               title="Kirim qilish uchun bosing">
-            <td class="son" style="white-space:nowrap">
-              <label class="ochir-joy" data-kirimsiz title="O'chirish uchun belgilash">
-                <input type="checkbox" class="ochir-tanlov" name="tovar" value="{{ m.pk|stringformat:'d' }}"
-                       form="ochirish-forma" autocomplete="off" aria-label="{{ m.nom }} — belgilash"></label>
+            <td class="son">
               {# Tovar turgan joyi; kassada va tarozida shu kod uriladi #}
               <b class="qisqa-kod">{{ m.qisqa_kod }}</b>
             </td>
@@ -255,25 +241,5 @@
 document.querySelectorAll("#ombor-filtr select, .ombor-belgi input").forEach(function (el) {
   el.addEventListener("change", function () { document.getElementById("ombor-filtr").submit(); });
 });
-
-/* O'chirish uchun belgilash: tugma faqat biror tovar belgilanganda chiqadi */
-(function () {
-  var hammasi = document.getElementById("hammasini-belgila");
-  if (!hammasi) return;
-  var tanlov = [].slice.call(document.querySelectorAll('input[name="tovar"]'));
-  function yangila() {
-    var soni = tanlov.filter(function (t) { return t.checked; }).length;
-    document.getElementById("ochirish-forma").hidden = !soni;
-    document.getElementById("ochirish-soni").textContent = soni;
-    hammasi.checked = soni === tanlov.length;
-    hammasi.indeterminate = soni > 0 && soni < tanlov.length;
-  }
-  hammasi.addEventListener("change", function () {
-    tanlov.forEach(function (t) { t.checked = hammasi.checked; });
-    yangila();
-  });
-  tanlov.forEach(function (t) { t.addEventListener("change", yangila); });
-  window.addEventListener("pageshow", yangila);
-})();
 </script>
 {% endblock %}

@@ -126,9 +126,8 @@ def mahsulot_yangi(request):
                 xabar += f" — {mahsulot.qoldiq_toliq}"
             messages.success(request, xabar + ".")
             if mahsulot.birlik == Birlik.KG and int(mahsulot.kod) > TAROZI_KOD_MAX:
-                messages.warning(request, f"Kodi {mahsulot.kod} — 5 xonali, taroziga bormaydi. "
-                                          "4 xonali bo'sh kod kerak: keraksiz tovarni o'chirsangiz, "
-                                          "kodi bo'shaydi.")
+                messages.warning(request, f"Kodi {mahsulot.kod} — 5 xonali, taroziga bormaydi: "
+                                          "tarozi faqat 4 xonali kodni oladi.")
             # Kod tayyor: endi etiketkasini chop etib tovarlarga yopishtirish qoladi.
             # Nusxalar soni — kelgan qadoqlar (3 rulon) yoki donalar (20 ta).
             qadoq = form.cleaned_data.get("qadoq_soni")

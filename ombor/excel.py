@@ -27,7 +27,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from .models import (HOLAT_MAYDONLARI, KOD_MAX, TAROZI_KOD_MAX, Birlik, HarakatTuri, Mahsulot, OmborHarakati,
+from .models import (HOLAT_MAYDONLARI, KOD_MAX, Birlik, HarakatTuri, Mahsulot, OmborHarakati,
                      OmborYangilanish, Valyuta, YangilanishQatori, holatni_qoy, kod_yasa,
                      holat_mosmi, mahsulot_holati, tekis_son)
 
@@ -372,12 +372,7 @@ class _KodBeruvchi:
         self.band = {int(k) for k in band if k and str(k).isdigit()}
         self.keyingi = max(self.band, default=0) + 1
 
-    def ber(self, kg=False):
-        if kg and max(self.band, default=0) >= TAROZI_KOD_MAX:   # tarozi faqat 4 xonalini oladi
-            bosh = next((k for k in range(1, TAROZI_KOD_MAX + 1) if k not in self.band), None)
-            if bosh:
-                self.band.add(bosh)
-                return kod_yasa(bosh)
+    def ber(self):
         while self.keyingi <= KOD_MAX and self.keyingi in self.band:
             self.keyingi += 1
         if self.keyingi > KOD_MAX:                 # oxiriga yetdi — bo'shliqlardan
@@ -465,7 +460,7 @@ def tahlil_qil(yangilanish, xom_qatorlar):
             else:
                 yangi = kelishni_tekisla(_bosh_holat() | holat)
                 if not kod:
-                    yangi["kod"] = kodlar.ber(kg=yangi["birlik"] == Birlik.KG)
+                    yangi["kod"] = kodlar.ber()
                     if not yangi["kod"]:
                         natija[idx] = Qator(amal=Qator.XATO, excel_qator=excel_qator, yangi=holat,
                                             xato="bo'sh kod qolmadi (99999 to'lgan)")
@@ -560,8 +555,7 @@ def qatorni_yangila(qator, holat, ogoh=""):
         eski, yangi, amal = None, kelishni_tekisla(_bosh_holat() | holat), Qator.YANGI
         if not yangi["kod"]:
             yangi["kod"] = _KodBeruvchi(set(Mahsulot.objects.values_list("kod", flat=True))
-                                        | set(boshqalar.values_list("kod", flat=True))).ber(
-                                            kg=yangi["birlik"] == Birlik.KG)
+                                        | set(boshqalar.values_list("kod", flat=True))).ber()
     for maydon, nomi in (("kod", "Kod"), ("nom", "Nom")):
         qiymat = yangi[maydon]
         toqnash = [q for q in boshqalar.exclude(amal=Qator.YASHIRILDI)

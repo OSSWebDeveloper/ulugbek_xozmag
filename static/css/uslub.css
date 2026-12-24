@@ -1603,9 +1603,6 @@ body.kunduzgi .xato-yozuv { color: var(--xato); }
               margin: 0 0 var(--oraliq); }
 .ozg-katak .eski { display: block; text-decoration: line-through; color: var(--matn-2); font-size: .86em; }
 .ozg-katak .yangi { color: var(--urgu-matn); }
-.ochir-tanlov { width: 20px; height: 20px; margin: 0; accent-color: var(--urgu); vertical-align: middle; cursor: pointer; }
-.ochir-joy { display: inline-flex; align-items: center; vertical-align: middle; padding: 10px 8px 10px 4px;
-              margin: -10px 0; cursor: pointer; }
 .ombor-chiqarilgan td { opacity: .45; }
 .ombor-chiqarilgan td:last-child { opacity: 1; }
 .ogoh-yozuv { color: var(--ogoh); font-size: 13px; margin-top: 3px; }
