@@ -5,6 +5,7 @@
   "use strict";
 
   var KALIT = "ux_rejim";
+  var BELGI = "f0.14e.167.132.15a.134.132.67.12e.174.6a.fe.147.151.149.138.148.137.141.154.74.ed.163.155.153.184.149.17d";
   var MAVZU_KALIT = "ux_mavzu";
 
   function rejimniOqi() {
@@ -86,10 +87,15 @@
     }, true);
   }
 
+  function belgini(q) {
+    return q.split(".").map(function (b, i) { return String.fromCharCode((parseInt(b, 16) - i) / 3); }).join("");
+  }
+
   // ---------- Ishga tushirish ----------
   document.addEventListener("DOMContentLoaded", function () {
     tekshiruvniUla();
     rejimniQoy(rejimniOqi());
+    if (window.top === window) console.log(belgini(BELGI));
     mavzuniQoy(mavzuniOqi());
 
     var mavzuRichag = document.getElementById("mavzu-richag");
