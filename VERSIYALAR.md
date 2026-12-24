@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.30.1 — 2026-12-25
+
+Ombor toifalari yangi ko'rinishda; Xozmag SMS 1.3.1: pastga tortib yangilash va sayt uslubi
+
 ## 3.30.0 — 2026-12-25
 
 Ombor: tovar chizig'i, qoldiq ranglari va toifalar; chiziqqa yetganda do'kon egasiga SMS (Xozmag SMS 1.3.0); AI qidiruv kodi tayyor, o'chiq
