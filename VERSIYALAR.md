@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.30.0 — 2026-12-25
+
+Ombor: tovar chizig'i, qoldiq ranglari va toifalar; chiziqqa yetganda do'kon egasiga SMS (Xozmag SMS 1.3.0); AI qidiruv kodi tayyor, o'chiq
+
 ## 3.29.0 — 2026-12-25
 
 PDF kirim: qayta yuklansa ustiga yoziladi, muammoli tovar tashlab ketiladi, jurnal do'kon kompyuterida; Bosh sahifada yangi yil taymeri
