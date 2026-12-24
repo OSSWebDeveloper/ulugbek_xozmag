@@ -134,10 +134,12 @@ def miqdorni_top(m, q):
 def tovarni_qoy(q, m, moslik, koef=None):
     """Qatorga tovar biriktiradi va miqdorini hisoblaydi (saqlamaydi)."""
     q.mahsulot, q.moslik = m, moslik
-    if koef:                    # oldin xodim «1 pachka = 100 dona» deb tasdiqlagan
+    q.qoshiladi, q.ogohlantirish = miqdorni_top(m, q)
+    # Oldin xodim «1 pachka = 100 dona» deb tasdiqlagan bo'lsa qayta so'ralmaydi. Faqat birligi
+    # noaniq qatorda va butun nisbatda: 40 o'rniga 33 dona kelgani bir martalik tuzatish, qoida emas.
+    if q.ogohlantirish and koef and koef == koef.to_integral_value() and (
+            not m.ikki_birlikmi or koef in (1, m.olish_miqdori)):
         q.qoshiladi, q.ogohlantirish = (q.miqdor * koef).quantize(Decimal("0.001")), ""
-    else:
-        q.qoshiladi, q.ogohlantirish = miqdorni_top(m, q)
     q.tasdiqlangan = not q.ogohlantirish
 
 

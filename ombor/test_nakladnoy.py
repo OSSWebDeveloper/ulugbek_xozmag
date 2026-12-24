@@ -239,6 +239,20 @@ class KirimTest(KirganTest):
             _, q = self.bitta(nom="Gvozd 50", soni="3")
         self.assertEqual((q.qoshiladi, q.tasdiqlangan), (300, True))
 
+    def test_bir_martalik_son_tuzatishi_eslab_qolinmaydi(self):
+        g = Mahsulot.objects.create(nom="Gvozd 50", birlik="dona", olish_birligi="pachka",
+                                    olish_miqdori=100)
+        for nom, soni, tuzatilgan, keyin in (("Zaglushka kanal Best 100", "40", 33, (40, True)),
+                                             ("Gvozd 50", "2", 195, (2, False))):
+            n, q = self.bitta(nom=nom, soni=soni)
+            q.qoshiladi, q.tasdiqlangan = tuzatilgan, True      # kam keldi
+            q.save()
+            nk.qollash(n, takrorga_rozi=True)
+            yana, q = self.bitta(nom=nom, soni=soni)
+            self.assertEqual((q.moslik, q.qoshiladi, q.tasdiqlangan), ("eslangan", *keyin))
+            yana.delete()                                   # keyingi yuklash shu qoralamani ochmasin
+        self.assertEqual(q.mahsulot, g)
+
     def test_birlik_boshqa_bolsa_tasdiq_soraydi(self):
         Mahsulot.objects.create(nom="Sim 2x1.5", narx=9000, birlik="metr")
         _, q = self.bitta(nom="Sim 2х1,5", soni="1", narx="0.5", summa="0.5")    # kirill «х»
