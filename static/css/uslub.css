@@ -178,6 +178,7 @@ body {
   transition: background .12s ease, color .12s ease;
 }
 .menyu-tugma .ikon { width: 22px; height: 22px; }
+button.menyu-tugma { background: none; border: 0; font-family: inherit; cursor: pointer; }   /* brauzerning kulrang tugmasi chiqmasin */
 .menyu-tugma:hover { background: var(--panel-2); color: var(--matn-rang); }
 .menyu-tugma.faol { background: var(--urgu-fon); color: var(--urgu-matn); }
 

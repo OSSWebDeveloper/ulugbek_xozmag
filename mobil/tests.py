@@ -197,11 +197,11 @@ class OmborTests(Asos):
 
     def test_sorovlar_soni_tovar_soniga_boglanmaydi(self):
         self.tovar("Birinchi")
-        with self.assertNumQueries(4):      # seans, foydalanuvchi, tovarlar, toifa sonlari
+        with self.assertNumQueries(7):      # seans, foydalanuvchi, mobil hisobmi, tovarlar, toifa sonlari, qo'ng'iroq (2)
             self._ol_seanssiz("ombor")
         for i in range(SAHIFA):
             self.tovar(f"Tovar {i}")
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(7):
             self._ol_seanssiz("ombor")
 
     def _ol_seanssiz(self, nom):

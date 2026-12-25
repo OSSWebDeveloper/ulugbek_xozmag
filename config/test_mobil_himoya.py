@@ -8,9 +8,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.core.management import call_command
-from django.http import HttpResponse
 from django.test import TestCase, override_settings
-from django.urls import get_resolver, include, path, resolve, reverse
+from django.urls import get_resolver, resolve, reverse
 from django.urls.resolvers import RegexPattern, URLResolver
 from django.utils import timezone
 from django.utils.regex_helper import normalize
@@ -22,20 +21,6 @@ from sotuv.models import KassaTerminal
 
 TOKEN = "d" * 64
 OCHIQ = {"xabar:royxat", "xabar:soni", "xabar:oqildi", "chiqish"}
-
-
-# `mobil` va `xabar` ilovalari o'rniga soxta manzillar: himoya ular bilan birga sinaladi
-def _sahifa(request):
-    return HttpResponse("ochildi")
-
-
-urlpatterns = [
-    path("mobil/", include(([path("", _sahifa, name="bosh"), path("ombor/", _sahifa, name="ombor")], "mobil"))),
-    path("xabar/", include(([path(f"{n}/", _sahifa, name=n)
-                             for n in ("royxat", "soni", "oqildi", "yuborish", "ochirish")], "xabar"))),
-    path("", include("config.urls")),
-]
-
 NAMUNA = {"int": "1", "str": "x", "slug": "x", "path": "x", "uuid": "0" * 8 + "-0000-4000-8000-" + "0" * 12}
 
 
@@ -67,7 +52,6 @@ def mobil_yarat(login="mobil", parol="mobil"):
     return user
 
 
-@override_settings(ROOT_URLCONF="config.test_mobil_himoya")
 class RuxsatRoyxatiTests(TestCase):
     def setUp(self):
         self.user = mobil_yarat()
@@ -98,12 +82,12 @@ class RuxsatRoyxatiTests(TestCase):
         self.assertYopiq("/bunday-sahifa-yoq/")
 
     def test_xabar_manzillari(self):
-        self.assertEqual(self.client.get("/xabar/royxat/").content, b"ochildi")
-        self.assertEqual(self.client.get("/xabar/soni/").content, b"ochildi")
-        self.assertEqual(self.client.post("/xabar/oqildi/").content, b"ochildi")
-        self.assertEqual(self.client.post("/xabar/royxat/").status_code, 403)
+        self.assertEqual(self.client.get("/xabar/").status_code, 200)
+        self.assertEqual(self.client.get("/xabar/soni/").json(), {"soni": 0, "yangi": []})
+        self.assertEqual(self.client.post("/xabar/oqildi/", {"id": 1}).status_code, 200)
+        self.assertEqual(self.client.post("/xabar/").status_code, 403)
         self.assertYopiq("/xabar/yuborish/")
-        self.assertYopiq("/xabar/ochirish/")
+        self.assertYopiq("/xabar/1/ochirish/")
 
     def test_json_sorov_403(self):
         yol = reverse("ombor:tovar_qidir")
@@ -127,7 +111,7 @@ class RuxsatRoyxatiTests(TestCase):
     def test_boshqa_hisoblar_cheklanmaydi(self):
         self.client.force_login(get_user_model().objects.create_user("xodim", password="x"))
         self.assertEqual(self.client.get(reverse("ombor:royxat")).status_code, 200)
-        self.assertEqual(self.client.get("/mobil/").content, b"ochildi")
+        self.assertEqual(self.client.get("/mobil/").status_code, 200)
 
 
 class TerminalKalitiTests(TestCase):
