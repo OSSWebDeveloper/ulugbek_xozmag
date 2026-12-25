@@ -5,9 +5,9 @@
 {% else %}
 <p class="m-katta{% if foyda < 0 %} manfiy{% endif %}">{{ foyda|pul }} <small>so'm</small></p>
 <p class="m-izoh">
-  {% if foiz is not None %}Sotilgan {{ tushum|pul }} so'mning {{ foiz|floatformat:1 }} foizi. {% endif %}1 $ = {{ kurs|tekis }} so'm ({{ manba }}).
+  {% if foiz is not None %}Sotilgan <span>{{ tushum|pul }}</span> so'mning {{ foiz|floatformat:1 }} foizi. {% endif %}<span>1 $ = {{ kurs|tekis }} so'm</span> ({{ manba }}).
 </p>
 {% if kirmagan_soni %}
-<p class="m-ogoh">{{ kirmagan_soni }} xil tovar hisobga kirmadi ({{ chiqarilgan|pul }} so'mlik savdo): kelish narxi yozilmagan yoki to'g'ri kelmaydi.</p>
+<p class="m-ogoh">{{ kirmagan_soni }} xil tovar hisobga kirmadi (<span>{{ chiqarilgan|pul }}</span> so'mlik savdo): kelish narxi yozilmagan yoki to'g'ri kelmaydi.</p>
 {% endif %}
 {% endif %}

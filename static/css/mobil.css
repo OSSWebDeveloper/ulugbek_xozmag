@@ -72,6 +72,8 @@ body.mobil:not(.kunduzgi) #mavzu-richag path { fill: currentColor; }
 .m-katta.ikkinchi { font-size: clamp(18px, 5.6vw, 22px); }
 .m-katta.manfiy { color: var(--xato); }
 .m-izoh { margin-top: 6px; font-size: 13px; color: var(--matn-2); }
+/* Son ichidagi bo'shliqda qator uzilmasin */
+[data-foyda] p span { white-space: nowrap; }
 .m-tashqi { margin: -4px 4px 14px; }
 .m-ogoh { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 13px;
           background: var(--ogoh-fon); color: var(--ogoh); }
