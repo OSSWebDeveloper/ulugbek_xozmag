@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.31.0 — 2026-12-26
+
+Mobil kuzatuv: telefondan maxsus login bilan ombor, statistika, sof foyda va qarzlar (faqat ko'rish). Bildirishnomalar: sayt egasi do'kon kompyuterlari va telefonga xabar yuboradi
+
 ## 3.30.1 — 2026-12-25
 
 Ombor toifalari yangi ko'rinishda; Xozmag SMS 1.3.1: pastga tortib yangilash va sayt uslubi
