@@ -38,6 +38,7 @@
 }
 .chek:has(> .bx-toastlar) { position: relative; }
 .chek > .bx-toastlar { position: absolute; left: 12px; right: auto; bottom: 12px; }
+body.mobil > .bx-toastlar { top: calc(64px + env(safe-area-inset-top)); bottom: auto; }     /* planshetda ham tab bar ochiq qolsin */
 @media (max-width: 684px) {
   /* Telefon: pastda tab bar bor, shuning uchun tepada, sarlavha ostida */
   body > .bx-toastlar { top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: 10px; width: auto; }
