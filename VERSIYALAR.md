@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.31.1 — 2026-12-26
+
+Mobil kuzatuv do'kon hisoblarida ko'rinmaydi; xabar hammaga boradi
+
 ## 3.31.0 — 2026-12-26
 
 Mobil kuzatuv: telefondan maxsus login bilan ombor, statistika, sof foyda va qarzlar (faqat ko'rish). Bildirishnomalar: sayt egasi do'kon kompyuterlari va telefonga xabar yuboradi
