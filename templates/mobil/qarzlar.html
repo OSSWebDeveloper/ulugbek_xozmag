@@ -1,0 +1,17 @@
+{% extends "mobil/asos.html" %}
+{% load xozmag mobil %}
+{% block sarlavha %}Qarzlar — Ulug'bek Xozmag{% endblock %}
+{% block tana %}
+<h1>Qarzlar</h1>
+<section class="m-quti">
+  <h2>Umumiy qarz</h2>
+  <p class="m-katta">{{ jami_som|pul }} <small>so'm</small></p>
+  {% if jami_dollar %}<p class="m-katta ikkinchi">{{ jami_dollar|dollar }} <small>$</small></p>{% endif %}
+  <p class="m-izoh">{{ soni }} ta qarzdor</p>
+</section>
+<form class="m-qidiruv" action="{% url 'mobil:qarzlar' %}" data-qidiruv="natija" role="search">
+  <svg class="ikon"><use href="#i-qidir"></use></svg>
+  <input type="search" name="q" value="{{ q }}" placeholder="Ism, hudud yoki telefon" aria-label="Ism, hudud yoki telefon" autocomplete="off" enterkeyhint="search">
+</form>
+<div id="natija">{% include "mobil/_qarzlar_natija.html" %}</div>
+{% endblock %}

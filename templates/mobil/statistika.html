@@ -1,0 +1,40 @@
+{% extends "mobil/asos.html" %}
+{% load xozmag mobil %}
+{% block sarlavha %}Statistika — Ulug'bek Xozmag{% endblock %}
+{% block tana %}
+<h1>Statistika</h1>
+<div class="m-chiplar">
+  {% for nom, matn in davrlar %}
+  <a class="m-chip" href="?davr={{ nom }}{% if nom == 'tanlov' %}&amp;dan={{ dan|date:'Y-m-d' }}&amp;gacha={{ gacha|date:'Y-m-d' }}{% endif %}"
+     {% if nom == davr %}aria-current="true"{% endif %}>{{ matn }}</a>
+  {% endfor %}
+</div>
+{% if davr == "tanlov" %}
+<form class="m-sanalar" action="{% url 'mobil:statistika' %}">
+  <input type="hidden" name="davr" value="tanlov">
+  <label>Dan <input type="date" name="dan" value="{{ dan|date:'Y-m-d' }}" max="{{ bugun|date:'Y-m-d' }}" required></label>
+  <label>Gacha <input type="date" name="gacha" value="{{ gacha|date:'Y-m-d' }}" max="{{ bugun|date:'Y-m-d' }}" required></label>
+  <button type="submit">Ko'rsatish</button>
+</form>
+{% endif %}
+<p class="m-davr">{{ dan|date:"d.m.Y" }}{% if dan != gacha %} — {{ gacha|date:"d.m.Y" }}{% endif %}</p>
+{% include "mobil/_tushum.html" with sarlavha="Tushum" ortacha=True %}
+{% include "mobil/_foyda_joy.html" %}
+<p class="m-izoh m-tashqi">Tushum — kassaga tushgan pul. Sof foydaga qarzga sotilgani ham kiradi; ijara, oylik kabi xarajatlar ayirilmagan.</p>
+{% include "mobil/_grafik.html" with sarlavha="Tushum" %}
+
+<section class="m-quti">
+  <h2>Eng ko'p sotilgan 10 tovar</h2>
+  {% if top %}
+  <ol class="m-top">
+    {% for t in top %}
+    <li><span class="m-top-nom">{{ t.m.nom }}</span>
+      <span class="m-top-son"><b>{{ t.savdo }}</b> marta</span>
+      <span class="m-top-miqdor">{{ t.miqdor|tekis }} {{ t.m.birlik }}</span>
+      <span class="m-top-yol"><i style="width:{{ t.foiz }}%"></i></span></li>
+    {% endfor %}
+  </ol>
+  <p class="m-izoh">Nechta savdoda olingani bo'yicha, qarzga berilgani bilan.</p>
+  {% else %}<p class="m-izoh">Bu davrda savdo yo'q.</p>{% endif %}
+</section>
+{% endblock %}

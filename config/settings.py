@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "ombor",
     "qarz",
     "sotuv",
+    "mobil",
 ]
 
 MIDDLEWARE = [

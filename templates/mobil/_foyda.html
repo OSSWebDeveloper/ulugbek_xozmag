@@ -1,0 +1,13 @@
+{% load xozmag %}
+{% if xato %}<p class="m-xato">{{ xato }}</p>
+{% elif kurssiz %}
+<p class="m-izoh">Dollar kursi noma'lum, shuning uchun foyda hisoblanmadi. Internetni tekshirib, sahifani yangilang.</p>
+{% else %}
+<p class="m-katta{% if foyda < 0 %} manfiy{% endif %}">{{ foyda|pul }} <small>so'm</small></p>
+<p class="m-izoh">
+  {% if foiz is not None %}Sotilgan {{ tushum|pul }} so'mning {{ foiz|floatformat:1 }} foizi. {% endif %}1 $ = {{ kurs|tekis }} so'm ({{ manba }}).
+</p>
+{% if kirmagan_soni %}
+<p class="m-ogoh">{{ kirmagan_soni }} xil tovar hisobga kirmadi ({{ chiqarilgan|pul }} so'mlik savdo): kelish narxi yozilmagan yoki to'g'ri kelmaydi.</p>
+{% endif %}
+{% endif %}

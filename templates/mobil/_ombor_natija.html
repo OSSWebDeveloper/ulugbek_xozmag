@@ -1,0 +1,12 @@
+{% load xozmag %}
+<div class="m-chiplar">
+  {% for t in toifalar %}
+  <a class="m-chip{% if t.nom %} toifa-{{ t.nom }}{% endif %}" href="{% url 'mobil:ombor' %}{{ t.satr }}" data-almashtir="natija"
+     {% if t.tanlangan %}aria-current="true"{% endif %}>{{ t.matn }} <b>{{ t.soni|pul }}</b></a>
+  {% endfor %}
+</div>
+{% if qatorlar %}
+<ul class="m-royxat">{% include "mobil/_ombor_qatorlar.html" %}</ul>
+{% else %}
+<p class="m-bosh">{% if q %}«{{ q }}» bo'yicha tovar topilmadi.{% elif toifa %}Bu toifada tovar yo'q.{% else %}Omborda hali tovar yo'q.{% endif %}</p>
+{% endif %}

@@ -1,0 +1,10 @@
+{% extends "mobil/asos.html" %}
+{% block sarlavha %}Ombor — Ulug'bek Xozmag{% endblock %}
+{% block tana %}
+<h1>Ombor</h1>
+<form class="m-qidiruv" action="{% url 'mobil:ombor' %}" data-qidiruv="natija" role="search">
+  <svg class="ikon"><use href="#i-qidir"></use></svg>
+  <input type="search" name="q" value="{{ q }}" placeholder="Nom, kod yoki shtrix" aria-label="Nom, kod yoki shtrix" autocomplete="off" enterkeyhint="search">
+</form>
+<div id="natija">{% include "mobil/_ombor_natija.html" %}</div>
+{% endblock %}

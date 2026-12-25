@@ -1,0 +1,20 @@
+{% load xozmag mobil %}
+{% for g in grafiklar %}
+<section class="m-quti m-grafik{% if g.tor %} tor{% endif %}" data-grafik>
+  <h2>{{ sarlavha }}, {{ g.belgi }}{% if g.oylik %} <small>oylar bo'yicha</small>{% endif %}</h2>
+  <p class="m-oqish" aria-live="polite"><span data-nom>Eng ko'pi: {{ g.tepa.nom }}</span>
+    <b data-qiymat>{% if g.valyuta == 'som' %}{{ g.tepa.qiymat|pul }}{% else %}{{ g.tepa.qiymat|dollar }}{% endif %} {{ g.belgi }}</b></p>
+  <div class="m-ustunlar" role="list">
+    {% for u in g.ustunlar %}
+    <div class="m-ustun" role="listitem" data-nom="{{ u.nom }}"
+         data-qiymat="{% if g.valyuta == 'som' %}{{ u.qiymat|pul }}{% else %}{{ u.qiymat|dollar }}{% endif %} {{ g.belgi }}"
+         aria-label="{{ u.nom }}: {{ u.qiymat|pul }} {{ g.belgi }}">
+      <span class="m-ustun-son">{% if not g.tor and u.qiymat %}{{ u.qiymat|qisqa }}{% endif %}</span>
+      <span class="m-ustun-yol"><i style="height:{{ u.foiz }}%"></i></span>
+      {% if not g.tor %}<span class="m-ustun-nom">{{ u.qisqa }}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if g.tor %}<div class="m-chetlar"><span>{{ g.ustunlar.0.nom }}</span><span>{% with g.ustunlar|last as u %}{{ u.nom }}{% endwith %}</span></div>{% endif %}
+</section>
+{% endfor %}

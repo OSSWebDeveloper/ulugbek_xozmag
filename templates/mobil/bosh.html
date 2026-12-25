@@ -1,0 +1,28 @@
+{% extends "mobil/asos.html" %}
+{% load xozmag mobil %}
+{% block sarlavha %}Bosh — Ulug'bek Xozmag{% endblock %}
+{% block tana %}
+<div class="m-sarlavha">
+  <h1>Bugun</h1>
+  <a class="m-yangila" href="{% url 'mobil:bosh' %}">
+    <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.2"/><path d="M20 5v6h-6"/></svg>
+    Yangilandi {{ hozir|date:"H:i" }}</a>
+</div>
+{% include "mobil/_tushum.html" with sarlavha="Tushum" %}
+{% include "mobil/_foyda_joy.html" with dan=bugun gacha=bugun %}
+{% include "mobil/_grafik.html" with sarlavha="Oxirgi 7 kun tushumi" %}
+
+<a class="m-quti m-havola" href="{% url 'mobil:qarzlar' %}">
+  <h2>Umumiy qarz</h2>
+  <p class="m-katta">{{ qarz_som|pul }} <small>so'm</small></p>
+  {% if qarz_dollar %}<p class="m-katta ikkinchi">{{ qarz_dollar|dollar }} <small>$</small></p>{% endif %}
+  <p class="m-izoh">{{ qarzdorlar }} ta qarzdor</p>
+</a>
+
+<section class="m-quti m-holatlar">
+  <h2>Ombor</h2>
+  <a class="toifa-qizil" href="{% url 'mobil:ombor' %}?toifa=qizil">Chiziqdan tushgan <b>{{ sonlar.qizil|pul }}</b></a>
+  <a class="toifa-sariq" href="{% url 'mobil:ombor' %}?toifa=sariq">Chiziqqa yaqin <b>{{ sonlar.sariq|pul }}</b></a>
+  <a class="toifa-yoq" href="{% url 'mobil:ombor' %}?toifa=yoq">Umuman yo'q <b>{{ sonlar.yoq|pul }}</b></a>
+</section>
+{% endblock %}
