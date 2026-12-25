@@ -9,6 +9,6 @@ register = template.Library()
 @register.simple_tag(takes_context=True)
 def qongiroq_holati(context):
     request = context.get("request")
-    if request is None or not request.user.is_authenticated:
+    if not hasattr(request, "session") or not request.user.is_authenticated:
         return None
     return holat(request)
