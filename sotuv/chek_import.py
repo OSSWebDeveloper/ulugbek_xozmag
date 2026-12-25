@@ -388,8 +388,9 @@ def _kod_norm(kod):
 
 def _foydalanuvchilar():
     from django.contrib.auth import get_user_model
+    from config.akkaunt import MOBIL_GURUH
     x = {}
-    for u in get_user_model().objects.all():
+    for u in get_user_model().objects.exclude(groups__name=MOBIL_GURUH):
         x.setdefault(_norm(u.username), u.pk)
         if u.get_full_name():
             x.setdefault(_norm(u.get_full_name()), u.pk)

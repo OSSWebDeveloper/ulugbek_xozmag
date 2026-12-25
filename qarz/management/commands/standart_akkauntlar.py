@@ -1,4 +1,4 @@
-"""Ilk o'rnatishda server va kassa foydalanuvchilarini bir marta yaratadi.
+"""Ilk o'rnatishda server, kassa va mobil (faqat kuzatuv) foydalanuvchilarini bir marta yaratadi.
 
 Markirovka auth.Group orqali ma'lumotlar bazasida saqlanadi: login/parol
 o'zgargach yoki server qayta ishga tushgach standart hisob qayta yaratilmaydi.
@@ -8,12 +8,11 @@ from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-SERVER_GURUH = "BizaroPOS-boshlangich-server"
-KASSA_GURUH = "BizaroPOS-boshlangich-kassa"
+from config.akkaunt import KASSA_GURUH, MOBIL_GURUH, SERVER_GURUH
 
 
 class Command(BaseCommand):
-    help = "Birinchi ishga tushishda server/server va kassa/kassa akkauntlarini yaratadi"
+    help = "Birinchi ishga tushishda server/server, kassa/kassa va mobil/mobil akkauntlarini yaratadi"
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -35,3 +34,18 @@ class Command(BaseCommand):
                 f"{login}: " + ("yaratildi" if created else "mavjud hisob saqlandi")
                 + ". Ilk kirishda parolni almashtiring."
             ))
+        self.mobil(User)
+
+    def mobil(self, User):
+        """Mobil hisob faqat kuzatadi, shuning uchun parolini almashtirish shart emas."""
+        guruh, yangi = Group.objects.get_or_create(name=MOBIL_GURUH)
+        if not yangi:
+            self.stdout.write("mobil: avval sozlangan, login va parolga tegilmadi.")
+        elif User.objects.filter(username__iexact="mobil").exists():
+            # Bu oddiy xodim: guruhga qo'shilsa u saytda ishlay olmay qoladi
+            self.stdout.write(self.style.WARNING(
+                "mobil: bunday nomli xodim bor, unga tegilmadi. Mobil hisobni server hisobi "
+                "«Login / Parol» sahifasida boshqa nom bilan yaratadi."))
+        else:
+            guruh.user_set.add(User.objects.create_user("mobil", password="mobil"))
+            self.stdout.write(self.style.SUCCESS("mobil: yaratildi. Faqat kuzatuv uchun."))

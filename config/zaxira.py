@@ -39,8 +39,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from sotuv.models import KassaTerminal
-from .kassa_agent import digest
+from .kassa_agent import digest, faol_terminallar
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +68,7 @@ def terminal_ol(request):
         value = digest(auth[7:])
     except UnicodeError:
         return None
-    terminal = KassaTerminal.objects.filter(kalit_hash=value, kassir__is_active=True).first()
+    terminal = faol_terminallar().filter(kalit_hash=value).first()
     if not terminal or not hmac.compare_digest(terminal.kalit_hash, value):
         return None
     return terminal

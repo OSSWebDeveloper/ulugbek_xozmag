@@ -225,7 +225,7 @@ def _oqi(path):
 
 def agentlar():
     """Tirik yordamchilarning tarozi hisobotlari: eng yaxshisi birinchi."""
-    from sotuv.models import KassaTerminal
+    from .kassa_agent import faol_terminallar
     data, _ = folders()
     hisobotlar = {}
     for path in data.glob('rongta_agent_*.json'):
@@ -233,8 +233,7 @@ def agentlar():
         if isinstance(h, dict) and isinstance(h.get('terminal'), int):
             hisobotlar[h['terminal']] = h
     chegara = timezone.now() - timedelta(seconds=AGENT_JONLI)
-    tirik = set(KassaTerminal.objects.filter(pk__in=hisobotlar, oxirgi_aloqa__gte=chegara,
-                                             kassir__is_active=True).values_list('pk', flat=True))
+    tirik = set(faol_terminallar().filter(pk__in=hisobotlar, oxirgi_aloqa__gte=chegara).values_list('pk', flat=True))
     natija = [h for pk, h in hisobotlar.items() if pk in tirik]
     natija.sort(key=lambda h: (h.get('ok') is True, h.get('drayver') is True, h.get('t', 0)), reverse=True)
     return natija

@@ -77,6 +77,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Mobil hisob faqat ruxsat ro'yxatidagi sahifalarni ochadi
+    "config.mobil_middleware.MobilMiddleware",
     # Barcha sahifa login talab qiladi (kirish sahifasidan tashqari)
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
