@@ -1,0 +1,30 @@
+{% extends asos %}
+{% block sarlavha %}Bildirishnomalar{% endblock %}
+{% block tana %}
+<div class="bx-sahifa">
+  <div class="sarlavha">
+    Bildirishnomalar
+    {% if yubora_oladi %}<a class="tugma asosiy kichik bx-ongga" href="{% url 'xabar:yuborish' %}">Xabar yuborish</a>{% endif %}
+  </div>
+
+  {# Oddiy xabar ekranda ko'ringach o'qilgan bo'ladi, muhimi — «Ko'rdim» bosilganda (js/xabar.js) #}
+  {% for x in sahifa %}
+    <article class="bx-karta{% if x.yangi %} bx-yangi{% endif %}{% if x.daraja == 'muhim' %} bx-muhim{% endif %}"
+             data-bx-id="{{ x.pk }}"{% if x.yangi and x.daraja != 'muhim' %} data-bx-oqish{% endif %}>
+      <div class="bx-bosh">
+        <h2>{{ x.sarlavha }}</h2>
+        {% if x.daraja == 'muhim' %}<span class="nishon ogoh">Muhim</span>{% endif %}
+        {% if x.yangi %}<span class="nishon kok bx-yangi-belgi">Yangi</span>{% endif %}
+        <time>{{ x.vaqt|date:"d.m.Y H:i" }}</time>
+      </div>
+      <div class="bx-matn">{{ x.matn }}</div>
+      {% if x.yangi and x.daraja == 'muhim' %}
+        <button type="button" class="tugma asosiy" data-bx-korildi="{{ x.pk }}">Ko'rdim</button>
+      {% endif %}
+    </article>
+  {% empty %}
+    <div class="quti bosh-holat"><b>Hali xabar yo'q</b>Do'kon egasi yozgan xabarlar shu yerda ko'rinadi.</div>
+  {% endfor %}
+  {% include "xabar/_sahifalar.html" %}
+</div>
+{% endblock %}

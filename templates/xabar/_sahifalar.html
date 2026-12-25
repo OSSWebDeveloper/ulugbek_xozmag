@@ -1,0 +1,7 @@
+{% if sahifa.paginator.num_pages > 1 %}
+<div class="bx-sahifalar">
+  {% if sahifa.has_previous %}<a class="tugma tinch kichik" href="?page={{ sahifa.previous_page_number }}">&lsaquo; Oldingi</a>{% endif %}
+  <span>{{ sahifa.number }} / {{ sahifa.paginator.num_pages }}</span>
+  {% if sahifa.has_next %}<a class="tugma tinch kichik" href="?page={{ sahifa.next_page_number }}">Keyingi &rsaquo;</a>{% endif %}
+</div>
+{% endif %}

@@ -61,7 +61,13 @@ Kirgan har bir foydalanuvchiga ochiq (Wi-Fi va ngrok orqali ham). Yon menyudagi 
 - Yangilashdan oldin bazani zaxiralang; yangi branch o'zgarishlarini sinov muhitida tekshiring.
 - Dastur ochiq tarmoqqa chiqarilsa HTTPS, aniq `ALLOWED_HOSTS`, autentifikatsiya va foydalanuvchi huquqlarini tekshirish zarur.
 
-## 11. Texnik ishga tushirish (dasturchi uchun)
+## 11. Bildirishnomalar
+`server` hisobi xabar yozib yuboradi: yon menyu → `Bildirishnomalar` → `Xabar yuborish`. Kimga borishi (hammaga, do'kon kompyuterlariga yoki mobil loginga) va darajasi tanlanadi. `kassa` va mobil hisob faqat o'qiydi.
+- Xabar sayt ochiq turgan qurilmalarda bir daqiqa ichida kichik oynachada chiqadi, yopiq bo'lsa keyingi kirishda ko'rinadi. `Muhim` xabar `Ko'rdim` bosilguncha turadi.
+- Jo'natish sahifasida xabarni qaysi loginlar o'qigani ko'rinadi, `O'chirish` uni hammadan olib tashlaydi.
+- Bir login bilan bir nechta qurilma ishlasa, bittasida o'qilgani hammasida o'qilgan hisoblanadi.
+
+## 12. Texnik ishga tushirish (dasturchi uchun)
 Virtual muhit va loyiha kutubxonalarini o'rnating. So'ng:
 ```bash
 python manage.py check
