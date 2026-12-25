@@ -1,0 +1,12 @@
+{% if ikkalasi %}
+<div class="m-chiplar">
+  <a class="m-chip" href="{% url 'mobil:qarzlar' %}{{ som_satr }}" data-almashtir="natija" {% if tartib == 'som' %}aria-current="true"{% endif %}>So'm qarzi bo'yicha</a>
+  <a class="m-chip" href="{% url 'mobil:qarzlar' %}{{ dollar_satr }}" data-almashtir="natija" {% if tartib == 'dollar' %}aria-current="true"{% endif %}>Dollar qarzi bo'yicha</a>
+</div>
+{% endif %}
+{% if qatorlar %}
+{% if q %}<p class="m-davr">{{ topildi }} ta topildi</p>{% endif %}
+<ul class="m-royxat">{% include "mobil/_qarzlar_qatorlar.html" %}</ul>
+{% else %}
+<p class="m-bosh">{% if q %}«{{ q }}» bo'yicha qarzdor topilmadi.{% else %}Qarzi bor odam yo'q.{% endif %}</p>
+{% endif %}

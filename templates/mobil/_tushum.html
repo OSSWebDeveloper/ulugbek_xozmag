@@ -1,0 +1,13 @@
+{% load xozmag mobil %}
+<section class="m-quti">
+  <h2>{{ sarlavha }}</h2>
+  <p class="m-katta">{{ jami.som|pul }} <small>so'm</small></p>
+  {% if jami.dollar %}<p class="m-katta ikkinchi">{{ jami.dollar|dollar }} <small>$</small></p>{% endif %}
+  <dl class="m-juft">
+    <div><dt>Cheklar soni</dt><dd>{{ jami.soni|pul }}</dd></div>
+    {% if ortacha %}
+    <div><dt>O'rtacha chek</dt><dd>{{ jami.som_ortacha|pul }} so'm</dd></div>
+    {% if jami.dollar_ortacha %}<div><dt>O'rtacha dollarlik chek</dt><dd>{{ jami.dollar_ortacha|dollar }} $</dd></div>{% endif %}
+    {% endif %}
+  </dl>
+</section>

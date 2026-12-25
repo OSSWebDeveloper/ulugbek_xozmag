@@ -26,7 +26,8 @@ from ombor.models import Mahsulot, Valyuta
 from ombor.xizmat import tozala
 from qarz.models import Qarz, QarzQator
 
-from .models import Sotuv, SotuvQator
+from .hisobot import davr_sotuvlari
+from .models import SotuvQator
 
 NOL = Decimal("0")
 # Kelish narxi / sotuv narxi shu oraliqdan chiqsa — narx xato yoki butun qadoqniki
@@ -56,22 +57,25 @@ def birlik_tannarxi(m, narx, kurs):
     return None, False, "kelish narxi sotuv narxiga to'g'ri kelmaydi"
 
 
-def _hujjatlar(boshlanish, tugash):
-    """Davrdagi cheklar va alohida qarz hujjatlari: (qatorlar, {pk: (so'm, dollar)})."""
+def davr_hujjatlari(boshlanish, tugash):
+    """Davrda mol ketgan hujjatlar: (cheklar, chekdan tashqari qarzlar)."""
     dan = timezone.make_aware(datetime.combine(boshlanish, time.min))
     gacha = timezone.make_aware(datetime.combine(tugash + timedelta(days=1), time.min))
+    # Qatorsiz qarz — Excel'dan ko'chirilgan eski balans, savdo emas
+    qarzlar = Qarz.objects.filter(yakunlangan=True, sotuv=None, qatorlar__isnull=False,
+                                  sana__gte=dan, sana__lt=gacha).distinct()
+    return davr_sotuvlari(boshlanish, tugash), qarzlar
 
-    sotuvlar = Sotuv.objects.filter(yakunlangan=True, bekor_qilingan=False,
-                                    sana__gte=dan, sana__lt=gacha)
+
+def _hujjatlar(boshlanish, tugash):
+    """Davrdagi cheklar va alohida qarz hujjatlari: (qatorlar, {pk: (so'm, dollar)})."""
+    sotuvlar, qarzlar = davr_hujjatlari(boshlanish, tugash)
     summalar = {s.pk: [s.sof_jami, s.sof_jami_dollar] for s in sotuvlar}
     for q in Qarz.objects.filter(sotuv__in=sotuvlar, yakunlangan=True):
         summalar[q.sotuv_id][0] += q.sof_jami
         summalar[q.sotuv_id][1] += q.sof_jami_dollar
     yield SotuvQator.objects.filter(sotuv__in=sotuvlar), "sotuv_id", summalar
 
-    # Qatorsiz qarz — Excel'dan ko'chirilgan eski balans, savdo emas
-    qarzlar = Qarz.objects.filter(yakunlangan=True, sotuv=None, qatorlar__isnull=False,
-                                  sana__gte=dan, sana__lt=gacha).distinct()
     yield (QarzQator.objects.filter(qarz__in=qarzlar), "qarz_id",
            {q.pk: [q.sof_jami, q.sof_jami_dollar] for q in qarzlar})
 
@@ -127,6 +131,15 @@ def hisobla(boshlanish, tugash, kurs):
     }
 
 
+def kursni_oqi(matn):
+    """Yozilgan dollar kursi; noto'g'ri bo'lsa None."""
+    kurs = tozala(matn)
+    # Faqat oddiy son: Decimal «NaN» va «1e99» ni ham qabul qiladi
+    if not re.fullmatch(r"\d{1,6}(\.\d{1,4})?", kurs, re.ASCII):
+        return None
+    return Decimal(kurs) or None
+
+
 def natija(request):
     """«Sof foyda» oynasidagi natija bo'lagi (static/js/foyda.js chaqiradi)."""
     try:
@@ -135,12 +148,10 @@ def natija(request):
     except ValueError:
         return render(request, "sotuv/foyda_natija.html",
                       {"xato": "Boshlanish va tugash sanasini tanlang."}, status=400)
-    kurs = tozala(request.GET.get("kurs"))
-    # Faqat oddiy son: Decimal «NaN» va «1e99» ni ham qabul qiladi
-    if not re.fullmatch(r"\d{1,6}(\.\d{1,4})?", kurs, re.ASCII) or not Decimal(kurs):
+    kurs = kursni_oqi(request.GET.get("kurs"))
+    if kurs is None:
         return render(request, "sotuv/foyda_natija.html",
                       {"xato": "Dollar kursini to'g'ri yozing, masalan 12 000."}, status=400)
-    kurs = Decimal(kurs)
     if gacha < dan:
         dan, gacha = gacha, dan
     return render(request, "sotuv/foyda_natija.html",

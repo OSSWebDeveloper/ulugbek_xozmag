@@ -37,5 +37,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("ombor/", include("ombor.urls")),
     path("sotuv/", include("sotuv.urls")),
+    path("mobil/", include("mobil.urls")),
     path("", include("qarz.urls")),
 ]

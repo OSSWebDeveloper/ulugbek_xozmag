@@ -12,6 +12,23 @@ from sotuv.models import Sotuv
 NOL = Decimal("0")
 
 
+# Qarz undiruvi kassa sotuviga qo'shilmaydi. Qaytarilgan pul ayriladi.
+# So'm va dollar hech qachon birlashtirilmaydi.
+TUSHUM = {
+    "som": Sum(F("jami") - F("qaytarilgan_summa")),
+    "dollar": Sum(F("jami_dollar") - F("qaytarilgan_summa_dollar")),
+}
+
+
+def davr_sotuvlari(boshlanish, tugash):
+    """Shu kunlarda (ikkalasi ham kiradi) yakunlangan, bekor qilinmagan cheklar."""
+    return Sotuv.objects.filter(
+        yakunlangan=True, bekor_qilingan=False,
+        sana__gte=timezone.make_aware(datetime.combine(boshlanish, time.min)),
+        sana__lt=timezone.make_aware(datetime.combine(tugash + timedelta(days=1), time.min)),
+    )
+
+
 def _sana(matn, standart):
     try:
         return datetime.strptime(matn, "%Y-%m-%d").date()
@@ -26,30 +43,17 @@ def sahifa(request):
     if tugash < boshlanish:
         boshlanish, tugash = tugash, boshlanish
 
-    boshlanish_vaqti = timezone.make_aware(datetime.combine(boshlanish, time.min))
-    tugash_vaqti = timezone.make_aware(datetime.combine(tugash + timedelta(days=1), time.min))
-    sotuvlar = (Sotuv.objects.filter(
-        yakunlangan=True, bekor_qilingan=False,
-        sana__gte=boshlanish_vaqti, sana__lt=tugash_vaqti,
-    ).select_related("kassir").order_by("-sana", "-pk"))
+    sotuvlar = (davr_sotuvlari(boshlanish, tugash)
+                .select_related("kassir").order_by("-sana", "-pk"))
 
     kassir = request.GET.get("kassir", "").strip()
     if kassir.isdigit():
         sotuvlar = sotuvlar.filter(kassir_id=int(kassir))
 
-    # Qarz undiruvi kassa sotuviga qo'shilmaydi. Qaytarilgan pul ayriladi.
-    # So'm va dollar hech qachon birlashtirilmaydi.
-    hisob = sotuvlar.aggregate(
-        som=Sum(F("jami") - F("qaytarilgan_summa")),
-        dollar=Sum(F("jami_dollar") - F("qaytarilgan_summa_dollar")),
-    )
+    hisob = sotuvlar.aggregate(**TUSHUM)
     kassalar = list(
         sotuvlar.values("kassir_id", "kassir__username")
-        .annotate(
-            soni=Count("pk"),
-            som=Sum(F("jami") - F("qaytarilgan_summa")),
-            dollar=Sum(F("jami_dollar") - F("qaytarilgan_summa_dollar")),
-        )
+        .annotate(soni=Count("pk"), **TUSHUM)
         .order_by("kassir__username")
     )
     from django.contrib.auth import get_user_model

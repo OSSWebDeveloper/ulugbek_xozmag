@@ -1,0 +1,10 @@
+{% load xozmag mobil %}
+{% for o in qatorlar %}
+<li class="m-qarzdor">
+  <div class="m-qarzdor-ism">{{ o.toliq_ism }}<small>{{ o.hudud.nom }}</small></div>
+  <div class="m-qarzdor-qarz">{% if o.som %}<b>{{ o.som|pul }} so'm</b>{% endif %}{% if o.dollar %}<b>{{ o.dollar|dollar }} $</b>{% endif %}</div>
+  {% if o.raqam %}<a href="tel:{{ o.raqam }}">{{ o.telefon }}</a>
+  {% else %}<span class="m-izoh">{{ o.telefon|default:"Telefoni yozilmagan" }}</span>{% endif %}
+</li>
+{% endfor %}
+{% include "mobil/_yana.html" %}

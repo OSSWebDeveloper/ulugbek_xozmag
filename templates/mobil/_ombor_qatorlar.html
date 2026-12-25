@@ -1,0 +1,14 @@
+{% load xozmag mobil %}
+{% for m in qatorlar %}
+<li class="m-tovar toifa-{{ m.toifa }}">
+  <div class="m-tovar-nom">{{ m.nom }}</div>
+  <div class="m-tovar-qoldiq"><b>{{ m.qoldiq|tekis }}</b> {{ m.birlik }}</div>
+  <div class="m-tovar-kod">{{ m.kod }}</div>
+  <div class="m-tovar-toifa">{{ m.toifa_nomi }}</div>
+  <dl>
+    <div><dt>Sotish</dt><dd>{{ m|narxi|default:"—" }}</dd></div>
+    <div><dt>Kelish</dt><dd>{{ m|kelishi|default:"—" }}</dd></div>
+  </dl>
+</li>
+{% endfor %}
+{% include "mobil/_yana.html" %}
