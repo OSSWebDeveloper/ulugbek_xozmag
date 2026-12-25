@@ -32,8 +32,7 @@ urlpatterns = [
     path("qurilmalar/tarozi/royxat/", rongta.royxat, name="tarozi_royxat"),
     path("qurilmalar/tarozi/ip/", rongta.ip_saqla, name="tarozi_ip"),
     path("qurilmalar/tarozi/holat/<uuid:token>/", rongta.progress, name="tarozi_progress"),
-    path("kirish/", auth_views.LoginView.as_view(
-        template_name="kirish.html", redirect_authenticated_user=True), name="kirish"),
+    path("kirish/", akkaunt.Kirish.as_view(), name="kirish"),
     path("chiqish/", auth_views.LogoutView.as_view(), name="chiqish"),
     path("admin/", admin.site.urls),
     path("ombor/", include("ombor.urls")),

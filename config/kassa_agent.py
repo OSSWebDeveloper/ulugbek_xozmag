@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from sotuv.models import KassaTerminal, ChekVazifa
+from .akkaunt import MOBIL_GURUH, mobilmi
 
 
 ESKIRGAN = 'O‘z vaqtida chiqmadi: printer ulanmagan edi. Kerak bo‘lsa qayta chiqaring.'
@@ -27,6 +28,12 @@ ESKIRGAN = 'O‘z vaqtida chiqmadi: printer ulanmagan edi. Kerak bo‘lsa qayta 
 
 def digest(token):
     return hashlib.sha256(token.encode('ascii')).hexdigest()
+
+
+def faol_terminallar():
+    """Kaliti amal qiladigan terminallar. Kalit bazaning to'liq nusxasini ochadi, shuning uchun
+    mobil (faqat kuzatuv) hisobniki hech qayerda qabul qilinmaydi."""
+    return KassaTerminal.objects.filter(kassir__is_active=True).exclude(kassir__groups__name=MOBIL_GURUH)
 
 
 def key_path(user_id):
@@ -170,7 +177,7 @@ def ulash(request):
         return JsonResponse({'xato': 'Noto‘g‘ri urinishlar juda ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.'},
                             status=429)
     user = authenticate(request, username=username, password=password)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or mobilmi(user):
         _sana(login_key)
         _sana(ip_key)
         time.sleep(ULASH_KUTISH)
@@ -202,7 +209,7 @@ def almashish(request):
         value = digest(auth[7:])
     except UnicodeError:
         return JsonResponse({'xato': 'Kalit noto‘g‘ri.'}, status=401)
-    terminal = KassaTerminal.objects.filter(kalit_hash=value, kassir__is_active=True).first()
+    terminal = faol_terminallar().filter(kalit_hash=value).first()
     if not terminal or not hmac.compare_digest(terminal.kalit_hash, value):
         return JsonResponse({'xato': 'Kalit bekor qilingan. Paketni qayta yuklang.'}, status=401)
     if len(request.body) > 262144:
@@ -274,7 +281,7 @@ def yangila(request):
     """Code-only update; existing terminal token and configuration are preserved."""
     auth=request.headers.get('Authorization','')
     try:
-        terminal=KassaTerminal.objects.filter(kalit_hash=digest(auth[7:]),kassir__is_active=True).first() if auth.startswith('Bearer ') and len(auth)==71 else None
+        terminal=faol_terminallar().filter(kalit_hash=digest(auth[7:])).first() if auth.startswith('Bearer ') and len(auth)==71 else None
     except UnicodeError:
         terminal=None
     if not terminal:return JsonResponse({'xato':'Yordamchi kaliti noto‘g‘ri.'},status=401)
