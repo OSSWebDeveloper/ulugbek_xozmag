@@ -70,11 +70,13 @@ INSTALLED_APPS = [
     "qarz",
     "sotuv",
     "mobil",
+    "xabar",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    # Django'niki kabi, faqat qo'ng'iroqning fon so'rovi seansni uzaytirmaydi
+    "xabar.middleware.SeansMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",

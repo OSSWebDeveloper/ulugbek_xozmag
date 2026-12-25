@@ -718,6 +718,12 @@ va **5 soniyadan keyin o'zi o'chadi** (bosilsa darrov). Kassa ekranida joy
 tor — katta xabar qatori butun joylashuvni pastga suradi va ish buziladi.
 Kodi: `static/js/bildirishnoma.js`, uslubi `.xabarlar` / `.xabar`.
 
+Yon menyudagi **«Bildirishnomalar»** boshqa narsa: sayt egasi (`server` hisobi) yozgan xabar kompyuter va
+telefonlarga boradi. Kodi `xabar/` ilovasida, uslubi `static/css/xabar.css` (`bx-` klasslar), `static/js/xabar.js`.
+Kim yubora olishi faqat `xabar/xizmat.py` dagi `xabar_yubora_oladi` da belgilanadi. Qo'ng'iroq 60 soniyada bir
+so'raydi (sahifa ko'rinib turgandagina), bu so'rov seansni uzaytirmaydi. Kassada oynacha chek ro'yxatining
+pastki burchagida chiqadi va fokusni olmaydi — skaner ishlayveradi.
+
 ## Ish tartibi: sotuv
 
 Bosh sahifadagi **Sotuv** — do'kondagi savdo cheki:
@@ -861,6 +867,7 @@ Python fayllari o'zgarsa baribir qayta ishga tushirish kerak.
 - `qarz/` — Hudud, Qarzdor, Qarz, QarzQator, Tolov; `Tolov.qarz` — oldindan
   to'lov qaysi hujjatga tegishli, `Qarz.sotuv` — chekdan qolgan qarz
 - `sotuv/` — Sotuv, SotuvQator (naqd savdo)
+- `xabar/` — Xabar, Oqilgan (sayt egasidan bildirishnomalar)
 - `rang/` — Rang (katalog), Buyurtma (rang cheki); `rang/kassa.py` — chekni
   kassa hujjatiga bog'lash, `rang/shtrix.py` — harfli Code 128,
   `rang/yuklash.py` — ro'yxatni matndan yuklash; uslubi `static/css/rang.css`

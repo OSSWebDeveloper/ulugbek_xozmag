@@ -38,5 +38,6 @@ urlpatterns = [
     path("ombor/", include("ombor.urls")),
     path("sotuv/", include("sotuv.urls")),
     path("mobil/", include("mobil.urls")),
+    path("xabar/", include("xabar.urls")),
     path("", include("qarz.urls")),
 ]

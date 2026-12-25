@@ -1,0 +1,90 @@
+/* Bildirishnomalar: qo'ng'iroq, yangi xabar oynachasi va ro'yxat.
+   Ranglar uslub.css o'zgaruvchilaridan. Klasslar `bx-` bilan boshlanadi:
+   `.xabar` va `.xabarlar` — amal natijasi haqidagi qisqa yozuvlar (js/bildirishnoma.js). */
+
+/* ---------- Qo'ng'iroq ---------- */
+.bx-belgi { position: relative; display: inline-flex; }
+.bx-soni {
+  position: absolute; top: -6px; left: calc(100% - 9px);
+  min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; border: 2px solid var(--panel); box-sizing: content-box;
+  background: var(--xato); color: var(--fon);
+  font-size: 11px; font-weight: 700; line-height: 17px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bx-soni[hidden] { display: none; }
+.bx-tepa {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  color: var(--matn-2); text-decoration: none;
+}
+.bx-tepa:hover { background: var(--panel-2); color: var(--matn-rang); }
+.bx-tepa .ikon { width: 24px; height: 24px; }
+
+/* Past ekranda menyu «Chiqish» gacha sig'sin: qo'ng'iroqning o'zi qoladi */
+@media (max-height: 650px) {
+  .yon-menyu { gap: 2px; }
+  .yon-menyu .bx-yozuv { display: none; }
+}
+
+/* ---------- Yangi xabar oynachasi ----------
+   Modal emas va fokus olmaydi. Kassada chek ro'yxatining pastki chap burchagida turadi
+   (js/xabar.js uni `.chek` ichiga qo'yadi) — summa, «Yakunlash» va o'ng panel ochiq qoladi. */
+.bx-toastlar {
+  position: fixed; right: 14px; bottom: 14px;
+  z-index: 45;              /* tovar tanlash oynasi (50) va ekran klaviaturasi (60) ostida */
+  display: flex; flex-direction: column; gap: 8px;
+  width: min(340px, calc(100% - 28px));
+}
+.chek:has(> .bx-toastlar) { position: relative; }
+.chek > .bx-toastlar { position: absolute; left: 12px; right: auto; bottom: 12px; }
+@media (max-width: 684px) {
+  /* Telefon: pastda tab bar bor, shuning uchun tepada, sarlavha ostida */
+  body > .bx-toastlar { top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: 10px; width: auto; }
+}
+.bx-toast {
+  padding: 11px 13px;
+  border: 1px solid var(--chegara-2); border-left: 4px solid var(--urgu);
+  border-radius: var(--radius-s);
+  background: var(--panel); color: var(--matn-rang); box-shadow: var(--soya-2);
+  font-size: 13px;
+  animation: bx-kirish .2s ease-out;
+}
+.bx-toast.bx-muhim { border-left-color: var(--ogoh); }
+@keyframes bx-kirish { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bx-toast { animation: none; } }
+.bx-toast-bosh { display: flex; align-items: baseline; gap: 8px; }
+.bx-toast-bosh b { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.bx-toast-bosh time { flex: none; font-size: 11px; color: var(--matn-3); }
+.bx-toast .bx-matn {
+  margin-top: 4px; color: var(--matn-2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+.bx-toast-amal { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 9px; }
+
+/* ---------- Ro'yxat va jo'natish ---------- */
+.bx-sahifa { max-width: 760px; margin: 0 auto; }
+.bx-sahifa .sarlavha { align-items: center; }
+.bx-ongga { margin-left: auto; }
+.bx-royxat-nomi { font-size: var(--katta-matn); font-weight: 650; margin-bottom: 10px; }
+.bx-matn { white-space: pre-line; overflow-wrap: anywhere; }
+.bx-matn-maydon { font-size: var(--matn) !important; line-height: 1.45; resize: vertical; }
+.bx-karta {
+  padding: 13px 15px; margin-bottom: 10px;
+  border: 1px solid var(--chegara); border-radius: var(--radius); background: var(--panel);
+}
+.bx-karta.bx-yangi { border-color: var(--urgu-chek); }
+.bx-karta.bx-muhim { border-left: 4px solid var(--ogoh); }
+.bx-karta .tugma.asosiy { margin-top: 11px; }
+.bx-bosh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 5px; }
+.bx-bosh h2 { font-size: calc(var(--matn) + 1px); font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+.bx-bosh time { margin-left: auto; font-size: 12px; color: var(--matn-3); white-space: nowrap; }
+.bx-past {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 10px; font-size: 13px; color: var(--matn-2);
+}
+.bx-past span { min-width: 0; overflow-wrap: anywhere; }
+.bx-sahifalar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 0 14px; color: var(--matn-2); }
+@media (max-width: 684px) { .bx-sahifa .tugma, .bx-toast .tugma { min-height: 44px; } }
+
+@media print { .bx-toastlar { display: none !important; } }

@@ -49,6 +49,7 @@
     </a>
 
     <a class="menyu-tugma {% if bolim == 'akkaunt_sozlamalar' %}faol{% endif %}" href="{% url 'akkaunt_sozlamalar' %}"><svg class="ikon"><use href="#i-odamlar"></use></svg> Login / Parol</a>
+    {% include "xabar/_qongiroq.html" with menyu=1 %}
     <div class="menyu-pastki">
       <button type="button" class="richag" id="mavzu-richag" role="switch" aria-pressed="true"
               title="Kechki (quyuq) va kunduzgi (yorug') ko'rinish o'rtasida almashtirish">

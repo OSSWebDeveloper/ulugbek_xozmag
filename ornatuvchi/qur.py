@@ -83,6 +83,7 @@ def dasturni_yig() -> Path:
         "--collect-submodules", "qarz",
         "--collect-submodules", "sotuv",
         "--collect-submodules", "mobil",
+        "--collect-submodules", "xabar",
         "--collect-submodules", "rang",
         "--hidden-import", "config.kontekst",
         str(ILDIZ / "ishga_tushir.py"),

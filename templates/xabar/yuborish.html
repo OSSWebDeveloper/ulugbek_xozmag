@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block sarlavha %}Xabar yuborish{% endblock %}
+{% block tana %}
+<div class="bx-sahifa">
+  <div class="sarlavha">
+    Xabar yuborish
+    <a class="tugma tinch kichik bx-ongga" href="{% url 'xabar:royxat' %}">Bildirishnomalar</a>
+  </div>
+
+  <form method="post" class="quti" data-bir-marta>
+    {% csrf_token %}
+    {{ form.kalit }}
+    {% if form.kalit.errors %}<div class="xato-yozuv">Forma eskirgan. Sahifani yangilab, qayta yozing.</div>{% endif %}
+    {% for xato in form.non_field_errors %}<div class="xato-yozuv">{{ xato }}</div>{% endfor %}
+    {% for field in form.visible_fields %}
+      <div class="maydon">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="xato-yozuv">{{ field.errors|striptags }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <button class="tugma asosiy" type="submit">Yuborish</button>
+    <p class="maydon-izoh">Xabar sayt ochiq turgan qurilmalarda bir daqiqa ichida chiqadi, yopiq bo'lsa keyingi kirishda.
+      Bitta login bilan bir nechta qurilma ishlasa, bittasida o'qilgani hammasida o'qilgan hisoblanadi.</p>
+  </form>
+
+  <h2 class="bx-royxat-nomi">Yuborilgan xabarlar</h2>
+  {% for x in sahifa %}
+    <article class="bx-karta{% if x.daraja == 'muhim' %} bx-muhim{% endif %}">
+      <div class="bx-bosh">
+        <h2>{{ x.sarlavha }}</h2>
+        {% if x.daraja == 'muhim' %}<span class="nishon ogoh">Muhim</span>{% endif %}
+        <span class="nishon">{{ x.get_kimga_display }}</span>
+        <time>{{ x.vaqt|date:"d.m.Y H:i" }}{% if x.yuboruvchi %}, {{ x.yuboruvchi.username }}{% endif %}</time>
+      </div>
+      <div class="bx-matn">{{ x.matn }}</div>
+      <div class="bx-past">
+        {% with oqiganlar=x.oqilganlar.all %}
+        <span>{% if oqiganlar %}{{ oqiganlar|length }} kishi o'qidi: {% for o in oqiganlar %}{{ o.user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Hali hech kim o'qimadi{% endif %}</span>
+        {% endwith %}
+        <form method="post" action="{% url 'xabar:ochirish' x.pk %}" data-bir-marta
+              data-tasdiq="Xabar o'chirilsinmi? U hech kimga ko'rinmaydigan bo'ladi.">
+          {% csrf_token %}
+          <button type="submit" class="tugma xato kichik">O'chirish</button>
+        </form>
+      </div>
+    </article>
+  {% empty %}
+    <div class="quti bosh-holat"><b>Hali xabar yuborilmagan</b></div>
+  {% endfor %}
+  {% include "xabar/_sahifalar.html" %}
+</div>
+{% endblock %}

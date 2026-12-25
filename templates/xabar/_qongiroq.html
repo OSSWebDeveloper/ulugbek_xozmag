@@ -1,0 +1,26 @@
+{% comment %}
+Qo'ng'iroq: o'qilmagan xabarlar soni va yangi xabar oynachasi (js/xabar.js).
+O'zi mustaqil — ma'lumoti, uslubi va skripti ichida. Bitta sahifada bir marta qo'yiladi.
+Yon menyuda `with menyu=1` bilan (base.html), boshqa joyda (mobil sahifa tepasi) usiz:
+44px li yumaloq tugma chiqadi.
+{% endcomment %}
+{% load statik_versiya xabar_teglari %}
+{% qongiroq_holati as bx_holat %}
+{% if bx_holat %}
+<link rel="stylesheet" href="{% statik 'css/xabar.css' %}">
+<a id="bx-qongiroq" href="{% url 'xabar:royxat' %}" title="Bildirishnomalar" aria-label="Bildirishnomalar"
+   class="bx-qongiroq {% if menyu %}menyu-tugma{% if request.resolver_match.app_name == 'xabar' %} faol{% endif %}{% else %}bx-tepa{% endif %}"
+   data-soni="{% url 'xabar:soni' %}" data-oqildi="{% url 'xabar:oqildi' %}"
+   data-csrf="{{ csrf_token }}" data-user="{{ request.user.pk }}">
+  <span class="bx-belgi">
+    <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5z"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/>
+    </svg>
+    <span class="bx-soni"{% if not bx_holat.soni %} hidden{% endif %}>{% if bx_holat.soni > 99 %}99+{% else %}{{ bx_holat.soni }}{% endif %}</span>
+  </span>
+  {% if menyu %}<span class="bx-yozuv">Bildirish&shy;nomalar</span>{% endif %}
+</a>
+{{ bx_holat|json_script:"bx-holat" }}
+<script defer src="{% statik 'js/xabar.js' %}"></script>
+{% endif %}
