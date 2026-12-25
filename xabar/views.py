@@ -4,6 +4,7 @@ import uuid
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db.models import Prefetch
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import select_template
@@ -12,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .forms import XabarForm
 from .models import Oqilgan, Xabar
-from .xizmat import SEANS_KALITI, holat, korinadigan, mobilmi, oqilmagan, xabar_yubora_oladi
+from .xizmat import MOBIL_GURUH, SEANS_KALITI, holat, korinadigan, mobilmi, oqilmagan, xabar_yubora_oladi
 
 
 @require_GET
@@ -67,7 +68,9 @@ def yuborish(request):
             form.data["kalit"] = str(uuid.uuid4())
     else:
         form = XabarForm(initial={"kalit": uuid.uuid4()})
-    yuborilgan = Xabar.objects.filter(faol=True).select_related("yuboruvchi").prefetch_related("oqilganlar__user")
+    yuborilgan = Xabar.objects.filter(faol=True).select_related("yuboruvchi").prefetch_related(
+        # Mobil hisob o'qigani ko'rsatilmaydi: do'kon hisobi u borligini bilmasin
+        Prefetch("oqilganlar", Oqilgan.objects.exclude(user__groups__name=MOBIL_GURUH).select_related("user")))
     return render(request, "xabar/yuborish.html", {
         "form": form, "sahifa": Paginator(yuborilgan, 20).get_page(request.GET.get("page"))})
 

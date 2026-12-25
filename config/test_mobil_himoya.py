@@ -111,7 +111,20 @@ class RuxsatRoyxatiTests(TestCase):
     def test_boshqa_hisoblar_cheklanmaydi(self):
         self.client.force_login(get_user_model().objects.create_user("xodim", password="x"))
         self.assertEqual(self.client.get(reverse("ombor:royxat")).status_code, 200)
-        self.assertEqual(self.client.get("/mobil/").status_code, 200)
+
+    def test_dokon_hisoblariga_bilinmaydi(self):
+        """Mobil kuzatuv borligi server va kassa hisoblarida hech qayerda ko'rinmaydi."""
+        for user in (self.egasi_yarat(), get_user_model().objects.create_user("kassa")):
+            self.client.force_login(user)
+            for yol in ("/mobil/", "/mobil/ombor/", "/mobil/foyda/"):
+                self.assertEqual(self.client.get(yol).status_code, 404, (user, yol))
+            for yol in ("/", "/akkaunt/", "/xabar/", "/xabar/yuborish/", "/sotuv/hisobot/", "/ombor/"):
+                self.assertNotIn("mobil", self.client.get(yol).content.decode().lower(), (user, yol))
+
+    def egasi_yarat(self):
+        egasi = get_user_model().objects.create_user("server", password="Egasi-Paroli-55")
+        egasi.groups.add(Group.objects.get_or_create(name=SERVER_GURUH)[0])
+        return egasi
 
 
 class TerminalKalitiTests(TestCase):
@@ -209,11 +222,11 @@ class StandartMobilTests(TestCase):
 
 
 class MobilLoginBolimiTests(TestCase):
-    YANGI = {"mobil": "1", "mobil-username": "telefon", "mobil-new_password1": "Kuzatuv-Paroli-88",
+    YANGI = {"mobil-username": "telefon", "mobil-new_password1": "Kuzatuv-Paroli-88",
              "mobil-new_password2": "Kuzatuv-Paroli-88", "mobil-old_password": "Egasi-Paroli-55"}
 
     def setUp(self):
-        self.url = reverse("akkaunt_sozlamalar")
+        self.url = reverse("akkaunt_mobil")
         self.egasi = get_user_model().objects.create_user("egasi", password="Egasi-Paroli-55")
         self.egasi.groups.add(Group.objects.create(name=SERVER_GURUH))
         self.client.force_login(self.egasi)
@@ -241,7 +254,6 @@ class MobilLoginBolimiTests(TestCase):
             javob = self.client.post(self.url, {**self.YANGI, maydon: qiymat})
             self.assertEqual(javob.status_code, 200)
             self.assertTrue(javob.context["mobil_form"].errors)
-            self.assertFalse(javob.context["form"].is_bound)
         mobil.refresh_from_db()
         self.assertTrue(mobil.username == "mobil" and mobil.check_password("mobil"))
 
@@ -254,8 +266,8 @@ class MobilLoginBolimiTests(TestCase):
         mobil = mobil_yarat()
         kassa = get_user_model().objects.create_user("kassa", password="Egasi-Paroli-55")
         self.client.force_login(kassa)
-        self.assertNotContains(self.client.get(self.url), "Mobil login")
-        self.assertEqual(self.client.post(self.url, self.YANGI).status_code, 403)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.post(self.url, self.YANGI).status_code, 404)
         self.client.force_login(mobil)
         self.assertEqual(self.client.post(self.url, self.YANGI).status_code, 403)
         mobil.refresh_from_db()
@@ -263,7 +275,7 @@ class MobilLoginBolimiTests(TestCase):
 
     def test_egasi_oz_parolini_avvalgidek_almashtiradi(self):
         mobil = mobil_yarat()
-        self.client.post(self.url, {"username": "egasi", "old_password": "Egasi-Paroli-55",
+        self.client.post(reverse("akkaunt_sozlamalar"), {"username": "egasi", "old_password": "Egasi-Paroli-55",
                                     "new_password1": "Yangi-Parol-99", "new_password2": "Yangi-Parol-99"})
         self.egasi.refresh_from_db()
         mobil.refresh_from_db()

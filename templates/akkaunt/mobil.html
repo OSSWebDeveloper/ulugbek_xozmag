@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% comment %}Mobil hisobning login va paroli. Do'kon hisoblari mobil kuzatuv borligini ko'rmasin deb
+bu sahifaga saytda havola qo'yilmagan: manzilni egasi qo'lda yozadi (/akkaunt/mobil/).{% endcomment %}
+{% block sarlavha %}Mobil login{% endblock %}
+{% block tana %}
+<div class="sahifa-keng" style="max-width:660px">
+  <div class="sarlavha">Mobil login</div>
+  <form method="post" class="quti" autocomplete="off" data-bir-marta>
+    {% csrf_token %}
+    <p style="margin-bottom:16px">Telefondan kirib faqat kuzatish uchun: ombor, statistika, sof foyda, kelish narxi va qarzlar.
+      Hech narsani o'zgartira olmaydi.{% if not mobil_bor %} Hozir bunday hisob yo'q, shu yerda yaratiladi.{% endif %}</p>
+    {% if mobil_standart %}
+    <div class="xabar warning" style="margin-bottom:16px;cursor:auto">
+      <svg class="ikon"><use href="#i-ogoh"></use></svg>
+      <span>Hozir standart parol turibdi: «mobil». Sayt internetda ochiq, uni bilgan odam foydani va mijozlar telefonini ko'radi.</span>
+    </div>
+    {% endif %}
+    {% for field in mobil_form %}
+      <div class="maydon" style="margin-bottom:16px">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="xato-yozuv">{{ field.errors|striptags }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <button class="tugma yashil" type="submit">Mobil loginni saqlash</button>
+  </form>
+</div>
+{% endblock %}

@@ -62,7 +62,7 @@ Kirgan har bir foydalanuvchiga ochiq (Wi-Fi va ngrok orqali ham). Yon menyudagi 
 - Dastur ochiq tarmoqqa chiqarilsa HTTPS, aniq `ALLOWED_HOSTS`, autentifikatsiya va foydalanuvchi huquqlarini tekshirish zarur.
 
 ## 11. Bildirishnomalar
-`server` hisobi xabar yozib yuboradi: yon menyu → `Bildirishnomalar` → `Xabar yuborish`. Kimga borishi (hammaga, do'kon kompyuterlariga yoki mobil loginga) va darajasi tanlanadi. `kassa` va mobil hisob faqat o'qiydi.
+`server` hisobi xabar yozib yuboradi: yon menyu → `Bildirishnomalar` → `Xabar yuborish`. Darajasi tanlanadi. `kassa` faqat o'qiydi.
 - Xabar sayt ochiq turgan qurilmalarda bir daqiqa ichida kichik oynachada chiqadi, yopiq bo'lsa keyingi kirishda ko'rinadi. `Muhim` xabar `Ko'rdim` bosilguncha turadi.
 - Jo'natish sahifasida xabarni qaysi loginlar o'qigani ko'rinadi, `O'chirish` uni hammadan olib tashlaydi.
 - Bir login bilan bir nechta qurilma ishlasa, bittasida o'qilgani hammasida o'qilgan hisoblanadi.
@@ -85,12 +85,10 @@ Yangi o'rnatilganda `python manage.py standart_akkauntlar` buyrug'i uchta hisobn
 |---|---|---|
 | Server interfeysi | `server` | `server` |
 | Ikkinchi kassa | `kassa` | `kassa` |
-| Telefondan kuzatuv | `mobil` | `mobil` |
 
 **Muhim:** bu parollar birinchi kirish uchun xolos. Ilk kirishda dastur login/parolni almashtirish sahifasiga yo'naltiradi; yangi parol Django xavfsizlik tekshiruvlaridan o'tishi kerak. `server` akkaunti Django superuser emas, dastur interfeysi uchun oddiy foydalanuvchi. Alohida admin panel huquqi kerak bo'lsa, administrator uni xavfsiz boshqarishi kerak.
 
 - Kiritilgan yangi parol yoki login **qayta o'rnatishda tiklanmaydi**. `standart_akkauntlar` mavjud foydalanuvchilarga tegmaydi.
 - Keyinchalik yon menyudagi **Login / Parol** orqali login ham, parol ham almashtiriladi; amaldagi parol talab qilinadi.
 - Ikkinchi kassada printer yordamchisini yuklashdan avval `kassa` bilan tizimga kiring, birinchi parolni almashtiring; yangi login/parol bilan yordamchi paketini yuklab oling.
-- `mobil` hisobi faqat ko'radi: `/mobil/` sahifalaridan boshqa hamma manzil unga yopiq (`config/mobil_middleware.py`, ruxsat ro'yxati), kassa yordamchisi kaliti ham berilmaydi. Uning login-parolini almashtirish majburiy emas; `server` hisobi buni **Login / Parol** sahifasidagi «Mobil login» bo'limida qiladi, shunda telefondagi eski kirishlar tugaydi.
 - Standart parollarni internetga ochiq tarmoqlarda qoldirmang, serverni faqat ishonchli lokal LAN/Wi-Fi ichida ishlating.

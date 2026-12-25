@@ -13,6 +13,7 @@ from . import zaxira
 
 urlpatterns = [
     path("akkaunt/", akkaunt.sozlamalar, name="akkaunt_sozlamalar"),
+    path("akkaunt/mobil/", akkaunt.mobil_login, name="akkaunt_mobil"),     # saytda havolasi yo'q
     path("qurilmalar/kassa-agent/yangila/", kassa_agent.yangila, name="kassa_agent_yangila"),
     path('qurilmalar/printer/sinov/', printer_sinov.chop, name='printer_sinov'),
     path('qurilmalar/printer/sinov/<int:pk>/', printer_sinov.holat, name='printer_sinov_holat'),

@@ -30,7 +30,6 @@
       <div class="bx-bosh">
         <h2>{{ x.sarlavha }}</h2>
         {% if x.daraja == 'muhim' %}<span class="nishon ogoh">Muhim</span>{% endif %}
-        <span class="nishon">{{ x.get_kimga_display }}</span>
         <time>{{ x.vaqt|date:"d.m.Y H:i" }}{% if x.yuboruvchi %}, {{ x.yuboruvchi.username }}{% endif %}</time>
       </div>
       <div class="bx-matn">{{ x.matn }}</div>

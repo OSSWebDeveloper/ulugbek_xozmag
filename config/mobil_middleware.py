@@ -4,7 +4,7 @@ Ruxsat RO'YXATI: shu yerda yozilmagan har bir manzil yopiq. Saytga yangi sahifa 
 u mobil hisobga o'zidan o'zi ochilib qolmaydi.
 """
 from django.conf import settings
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve
 
@@ -43,7 +43,12 @@ class MobilMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if not mobilmi(request.user) or ruxsatmi(request):
+        if not mobilmi(request.user):
+            # Do'kon hisobi mobil kuzatuv borligini bilmasin: manzilni qo'lda yozsa ham sahifa yo'q
+            if request.user.is_authenticated and request.path_info.startswith(MOBIL_BOSH):
+                raise Http404
+            return self.get_response(request)
+        if ruxsatmi(request):
             return self.get_response(request)
         if _json_sorov(request):
             return JsonResponse({"xato": XATO}, status=403)

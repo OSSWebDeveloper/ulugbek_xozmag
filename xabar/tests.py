@@ -43,7 +43,7 @@ class Asos(TestCase):
 
     def yubor(self, **q):
         return self.client.post(reverse("xabar:yuborish"), {
-            "sarlavha": "Diqqat", "matn": "Ertaga dam olamiz", "kimga": "hamma", "daraja": "oddiy",
+            "sarlavha": "Diqqat", "matn": "Ertaga dam olamiz", "daraja": "oddiy",
             "kalit": str(uuid.uuid4()), **q})
 
 
@@ -118,7 +118,7 @@ class YuborishTest(Asos):
 
     def test_notogri_forma(self):
         for q in ({"sarlavha": " "}, {"matn": ""}, {"sarlavha": "a" * 121}, {"matn": "a" * 2001},
-                  {"kimga": "begona"}, {"daraja": "x"}, {"kalit": ""}, {"kalit": "buzuq"}):
+                  {"daraja": "x"}, {"kalit": ""}, {"kalit": "buzuq"}):
             self.assertEqual(self.yubor(**q).status_code, 200, q)
         self.assertEqual(Xabar.objects.count(), 0)
         # 2000 belgi qator uzilishlari bilan ham sig'adi (brauzer \r\n yuboradi)
@@ -132,7 +132,9 @@ class YuborishTest(Asos):
             self.client.post(reverse("xabar:oqildi"), {"id": x.pk})
         self.client.force_login(self.egasi)
         j = self.client.get(reverse("xabar:yuborish"))
-        self.assertContains(j, "2 kishi o'qidi: xodim, mobil", html=False)
+        self.assertContains(j, "1 kishi o'qidi: xodim", html=False)
+        for iz in ("mobil", "telefon"):
+            self.assertNotIn(iz, j.content.decode().lower())
         self.assertRedirects(self.client.post(reverse("xabar:ochirish", args=[x.pk])), reverse("xabar:yuborish"))
         x.refresh_from_db()
         self.assertFalse(x.faol)

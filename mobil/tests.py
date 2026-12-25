@@ -3,10 +3,13 @@ from datetime import timedelta
 from decimal import Decimal as D
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from config.akkaunt import MOBIL_GURUH
 from config.sinov import KirganTest
 from ombor.models import Mahsulot
 from qarz.models import Hudud, Qarz, Qarzdor, QarzQator, Tolov
@@ -23,6 +26,10 @@ NOMLAR = [p.name for p in urlpatterns]
 class Asos(KirganTest):
     def setUp(self):
         super().setUp()
+        User = get_user_model()
+        User.objects.get(username=self.LOGIN).groups.add(Group.objects.get_or_create(name=MOBIL_GURUH)[0])
+        self.dokon = self.client_class()        # asosiy sayt bilan solishtirish uchun
+        self.dokon.force_login(User.objects.create_user("dokon"))
         self.bugun = timezone.localdate()
         self.hudud = Hudud.objects.create(nom="Markaz")
 
@@ -50,7 +57,7 @@ class RuxsatTests(Asos):
     def test_faqat_get(self):
         for nom in NOMLAR:
             for usul in ("post", "put", "patch", "delete"):
-                self.assertEqual(getattr(self.client, usul)(reverse(f"mobil:{nom}")).status_code, 405, (nom, usul))
+                self.assertEqual(getattr(self.client, usul)(reverse(f"mobil:{nom}")).status_code, 403, (nom, usul))
 
     def test_login_kerak(self):
         self.client.logout()
@@ -87,7 +94,7 @@ class TushumTests(Asos):
         self.sotuv(500, yakunlangan=False)
         self.sotuv(600, bekor_qilingan=True)
         self.sotuv(40, kun=1)
-        hisobot = self.client.get(reverse("sotuv:hisobot")).context
+        hisobot = self.dokon.get(reverse("sotuv:hisobot")).context
         jami = self.ol("bosh").context["jami"]
         self.assertEqual((jami["som"], jami["dollar"], jami["soni"]),
                          (hisobot["jami_som"], hisobot["jami_dollar"], hisobot["soni"]))

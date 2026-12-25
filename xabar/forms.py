@@ -17,9 +17,9 @@ class XabarForm(forms.ModelForm):
 
     class Meta:
         model = Xabar
-        fields = ["sarlavha", "matn", "kimga", "daraja"]
+        # «Kimga» yo'q: xabar hammaga boradi, do'kon hisobi mobil login borligini bilmasin
+        fields = ["sarlavha", "matn", "daraja"]
         widgets = {
             "sarlavha": forms.TextInput(attrs={"class": "kirish", "autocomplete": "off"}),
-            "kimga": forms.Select(attrs={"class": "kirish"}),
             "daraja": forms.Select(attrs={"class": "kirish"}),
         }

@@ -6,8 +6,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.views import LoginView
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import redirect, render
 
 # Standart hisoblar guruhi (qarz/management/commands/standart_akkauntlar.py)
@@ -113,29 +114,10 @@ class MobilForm(HisobForm):
             self.user.groups.add(Group.objects.get_or_create(name=MOBIL_GURUH)[0])
 
 
-def _mobil_bolim(request):
-    """«Mobil login» bo'limi: (forma, standart parol turibdimi, hisob bormi)."""
-    User = get_user_model()
-    # Hisob yo'q bo'lishi mumkin: `mobil` nomi oldindan band bo'lgan (standart_akkauntlar) — shu yerda yaratiladi
-    hisob = User.objects.filter(groups__name=MOBIL_GURUH).order_by("pk").first() or User()
-    form = MobilForm(request.POST if "mobil" in request.POST else None, user=hisob, tasdiqlovchi=request.user)
-    return form, hisob.check_password("mobil"), hisob.pk is not None
-
-
 @login_required
 def sozlamalar(request):
     majburiy = boshlangich_parol(request.user)
-    mobil_soralgan = "mobil" in request.POST
-    mobil_form, mobil_standart, mobil_bor = None, False, False
-    if mobil_boshqara_oladi(request.user):
-        mobil_form, mobil_standart, mobil_bor = _mobil_bolim(request)
-    elif mobil_soralgan:
-        raise PermissionDenied
-    if mobil_soralgan and mobil_form.is_valid():
-        mobil_form.save()
-        messages.success(request, "Mobil login va parol o'zgartirildi. Telefonda yangisi bilan qaytadan kiriladi.")
-        return redirect("akkaunt_sozlamalar")
-    form = HisobForm(None if mobil_soralgan else request.POST or None, user=request.user)
+    form = HisobForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
         user = request.user
         user.username = form.cleaned_data["username"]
@@ -144,6 +126,22 @@ def sozlamalar(request):
         update_session_auth_hash(request, user)
         messages.success(request, "Login va parol muvaffaqiyatli o'zgartirildi.")
         return redirect("qarz:boshlash")
-    return render(request, "akkaunt/sozlamalar.html", {
-        "form": form, "majburiy": majburiy, "mobil_form": mobil_form,
-        "mobil_standart": mobil_standart, "mobil_bor": mobil_bor})
+    return render(request, "akkaunt/sozlamalar.html", {"form": form, "majburiy": majburiy})
+
+
+@login_required
+def mobil_login(request):
+    """Mobil login va parolni egasi shu yerda almashtiradi. Saytda havolasi yo'q: do'kon hisoblari
+    mobil kuzatuv borligini bilmasin; huquqi yo'q hisobga sahifa umuman yo'qdek ko'rinadi."""
+    if not mobil_boshqara_oladi(request.user):
+        raise Http404
+    User = get_user_model()
+    # Hisob yo'q bo'lishi mumkin: `mobil` nomi oldindan band bo'lgan (standart_akkauntlar) — shu yerda yaratiladi
+    hisob = User.objects.filter(groups__name=MOBIL_GURUH).order_by("pk").first() or User()
+    form = MobilForm(request.POST or None, user=hisob, tasdiqlovchi=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Mobil login va parol o'zgartirildi. Telefonda yangisi bilan qaytadan kiriladi.")
+        return redirect("akkaunt_mobil")
+    return render(request, "akkaunt/mobil.html", {
+        "mobil_form": form, "mobil_standart": hisob.check_password("mobil"), "mobil_bor": hisob.pk is not None})
