@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- BizaroPOS belgisi: static/img/bizaropos.ico bilan bir xil (ornatuvchi_kassa/ikon_yasa.py) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M28,36 H80 V66 H48 L36,77 V66 H28 Z" />
-    <path android:strokeColor="#FF0068E0" android:strokeWidth="4" android:pathData="M36,46 H72 M36,56 H62" />
+    <group android:translateX="30.24" android:translateY="30.24" android:scaleX="1.98" android:scaleY="1.98">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M3,9.5 L4.5,4 H19.5 L21,9.5 M3,9.5 a3,3 0 0 0 6,0 a3,3 0 0 0 6,0 a3,3 0 0 0 6,0 M5,12 V20 H19 V12 M9.5,20 V15 H14.5 V20" />
+    </group>
 </vector>

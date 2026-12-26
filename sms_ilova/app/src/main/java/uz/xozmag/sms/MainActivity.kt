@@ -85,6 +85,7 @@ private fun Ekran(qaytish: Int) {
     val s = remember { Sozlama(c) }
     var holat by remember { mutableStateOf<SaytHolati?>(null) }
     var xato by remember { mutableStateOf("") }
+    var yangi by remember { mutableStateOf(s.yangiIlova) }
     val belgi = remember { belgi(s.kalit).chunked(4).joinToString("-") }
     val egasi = LocalLifecycleOwner.current
 
@@ -94,7 +95,7 @@ private fun Ekran(qaytish: Int) {
 
     suspend fun saytdanOl() {
         try {
-            holat = withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit) { simlar(c) }.ulash() }
+            holat = withContext(Dispatchers.IO) { saytApi(c, s).ulash() }
             xato = ""
         } catch (e: SaytXatosi) {
             if (e.kod == 403) holat = null
@@ -104,6 +105,7 @@ private fun Ekran(qaytish: Int) {
                 else -> e.message ?: ""
             }
         }
+        yangi = s.yangiIlova
     }
 
     // Ekran ochiq turganda saytda tanlansa — shu zahoti ko'rinadi
@@ -140,9 +142,16 @@ private fun Ekran(qaytish: Int) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Belgicha(R.drawable.ic_dokon)
             Column(Modifier.weight(1f)) {
-                Text("Xozmag SMS", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = rang.matn)
+                Text(BuildConfig.NOMI, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = rang.matn)
                 Izoh("$telefonNomi · v${BuildConfig.VERSIYA}")
             }
+        }
+
+        // Eski versiyada ekranda faqat yangilash turadi; fondagi ish esa to'xtamaydi
+        yangi?.let {
+            YangilashOynasi(it)
+            Izoh("Belgisi: $belgi")
+            return@Column
         }
 
         val h = holat
@@ -267,7 +276,7 @@ private fun SinovSms(s: Sozlama, sim: Int?) {
             yoniq = !band && r.length == 12 && r.startsWith("998")) {
             band = true
             ish.launch {
-                val n = SmsYuboruvchi(c, s.sim).yubor("+$r", "Xozmag SMS: sinov xabari.", sim)
+                val n = SmsYuboruvchi(c, s.sim).yubor("+$r", "${BuildConfig.NOMI}: sinov xabari.", sim)
                 natija = if (n.kod == Natija.JONATILDI) "SMS ketdi" else n.xato
                 band = false
             }

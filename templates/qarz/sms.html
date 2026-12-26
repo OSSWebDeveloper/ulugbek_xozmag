@@ -4,8 +4,19 @@
 <div class="sahifa-keng">
   <div class="sarlavha">
     SMS xabarnoma
-    <span class="kichik">«Xozmag SMS» ilovasi o'rnatilgan telefonlar: {{ telefonlar|length }} ta</span>
+    <span class="kichik">«BizaroPOS Xozmag» ilovasi o'rnatilgan telefonlar: {{ telefonlar|length }} ta</span>
   </div>
+
+  {% if apk %}
+  <div class="quti">
+    <h2>Telefon ilovasi <span class="nishon">{{ apk.versiya }}</span></h2>
+    {% if qolda_yangilanadi %}
+      <div class="xabar warning" style="margin:10px 0"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>Eski ilovali telefon bor. Shu faylni telefonda oching va eskisining ustiga o'rnating. Eskisini o'chirmang: o'chirilsa, telefonni qaytadan tanlashga to'g'ri keladi.</span></div>
+    {% endif %}
+    <p>1.5.0 dan boshlab ilova yangi versiya chiqqanini o'zi biladi va yangilashni so'raydi.</p>
+    <a class="tugma" style="margin-top:10px" href="{% url 'qarz:sms_ilova' %}" download>APK faylni yuklab olish ({{ apk.hajm|filesizeformat }})</a>
+  </div>
+  {% endif %}
 
   <div class="quti">
     {% if tanlangan %}
@@ -90,7 +101,8 @@
               <div><span class="nishon ogoh">Eski nusxa bo'lishi mumkin</span></div>
               <div class="sust">Amaldagisi: <span style="white-space:nowrap">{{ t.amaldagisi.belgi_korinishi }}</span></div>
             {% endif %}</td>
-          <td>{% if t.versiya %}{{ t.versiya }}{% else %}<span class="sust">eski, yangilang</span>{% endif %}</td>
+          <td>{% if t.versiya %}{{ t.versiya }}{% else %}<span class="sust">eski, yangilang</span>{% endif %}
+            {% if t.ilovasi_eski %}<div><span class="nishon ogoh">Yangilash kerak</span></div>{% endif %}</td>
           <td style="white-space:nowrap">{{ t.belgi_korinishi }}</td>
           <td>{{ t.oxirgi_aloqa|date:"d.m.Y H:i" }}</td>
           <td>
@@ -122,7 +134,7 @@
     telefon bo'lsa, chiqarishdan oldin belgisini ilova ekranidan solishtiring.</p>
   {% endif %}
   {% else %}
-  <div class="quti bosh-holat">Hali telefon yo'q. Telefonda «Xozmag SMS» ilovasini oching, o'zi shu yerda chiqadi.</div>
+  <div class="quti bosh-holat">Hali telefon yo'q. Telefonda «BizaroPOS Xozmag» ilovasini oching, o'zi shu yerda chiqadi.</div>
   {% endif %}
 </div>
 {% endblock %}

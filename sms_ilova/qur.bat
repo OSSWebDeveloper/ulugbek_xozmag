@@ -1,6 +1,6 @@
 @echo off
-rem Xozmag SMS - APK qurish. Android Studio kerak emas.
-rem Ishlatish:  qur.bat assembleRelease    yoki    qur.bat assembleDebug
+rem BizaroPOS SMS - APK qurish. Android Studio kerak emas.
+rem Ishlatish:  qur.bat assembleRelease    (ikkala do'kon)    yoki    qur.bat assembleXozmagDebug
 setlocal
 cd /d "%~dp0"
 set "JAVA_HOME=D:\android\jdk"

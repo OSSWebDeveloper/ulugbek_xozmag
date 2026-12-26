@@ -4,6 +4,7 @@ import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -43,10 +44,12 @@ private val AGENT = agent(BuildConfig.VERSIYA, telefonNomi)
 /**
  * Sayt bilan aloqa (`qarz/sms.py`). Tarmoq so'rovlari — faqat fon oqimidan chaqiriladi.
  * [simlar] har so'rovda qayta o'qiladi: SIM almashtirilsa sayt darrov biladi.
+ * [ilova] — sayt aytgan eng yangi versiya (`qarz/sms_ilova.py`), telefon tanlanmagan bo'lsa ham keladi.
  * [bolim] "qoldiq/" — kam qolgan tovarlar haqida egasiga SMS navbati (`qarz/sms_qoldiq.py`).
  */
 class SaytApi(
     private val asos: String, private val kalit: String, private val bolim: String = "",
+    private val ilova: (YangiIlova?) -> Unit = {},
     private val simlar: () -> List<Sim>?,
 ) {
 
@@ -80,6 +83,33 @@ class SaytApi(
 
     companion object {
         const val QOLDIQ = "qoldiq/"
+
+        /** Yangi APK oqimini [ol] ga beradi. */
+        fun apk(asos: String, ol: (InputStream) -> Unit) {
+            var u: HttpURLConnection? = null
+            aloqa({ u?.disconnect() }) {
+                u = (URL("$asos/sms/ilova/").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20_000
+                    readTimeout = 60_000
+                    setRequestProperty("User-Agent", AGENT)
+                    if (responseCode != 200) throw SaytXatosi(responseCode, "Yangi versiya saytda topilmadi ($responseCode)")
+                    inputStream.use(ol)
+                }
+            }
+        }
+
+        /** Tarmoq xatolarini tushunarli matnga o'giradi. */
+        private inline fun <T> aloqa(oxirida: () -> Unit, ish: () -> T): T = try {
+            ish()
+        } catch (e: UnknownHostException) {
+            throw SaytXatosi(0, "Internet yo'q.")
+        } catch (e: SocketTimeoutException) {
+            throw SaytXatosi(0, "Sayt javob bermadi.")
+        } catch (e: IOException) {
+            throw SaytXatosi(0, "Sayt bilan aloqa bo'lmadi.")
+        } finally {
+            oxirida()
+        }
     }
 
     private fun simlarBilan() = JSONObject().put("simlar", simJson(simlar()))
@@ -89,31 +119,25 @@ class SaytApi(
 
     private fun sorov(yol: String, tana: JSONObject): JSONObject {
         var u: HttpURLConnection? = null
-        try {
-            u = URL("$asos/sms/$yol/").openConnection() as HttpURLConnection
-            u.connectTimeout = 20_000
-            u.readTimeout = 60_000  // bepul hostda birinchi javob sekin
-            u.useCaches = false
-            u.setRequestProperty("User-Agent", AGENT)
-            u.setRequestProperty("Authorization", "Bearer $kalit")
-            u.setRequestProperty("Content-Type", "application/json")
-            u.requestMethod = "POST"
-            u.doOutput = true
-            u.outputStream.use { it.write(tana.toString().toByteArray()) }
-            val kod = u.responseCode
-            val matn = (if (kod in 200..299) u.inputStream else u.errorStream)
+        return aloqa({ u?.disconnect() }) {
+            val s = URL("$asos/sms/$yol/").openConnection() as HttpURLConnection
+            u = s
+            s.connectTimeout = 20_000
+            s.readTimeout = 60_000  // bepul hostda birinchi javob sekin
+            s.useCaches = false
+            s.setRequestProperty("User-Agent", AGENT)
+            s.setRequestProperty("Authorization", "Bearer $kalit")
+            s.setRequestProperty("Content-Type", "application/json")
+            s.requestMethod = "POST"
+            s.doOutput = true
+            s.outputStream.use { it.write(tana.toString().toByteArray()) }
+            val kod = s.responseCode
+            val matn = (if (kod in 200..299) s.inputStream else s.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             val j = try { JSONObject(matn) } catch (e: Exception) { null }
+            if (j != null && (kod in 200..299 || kod == 403)) ilova(YangiIlova.oqi(j.optJSONObject("ilova")))
             if (kod !in 200..299) throw SaytXatosi(kod, j?.optString("xato")?.ifBlank { null } ?: "Sayt xatosi ($kod)")
-            return j ?: throw SaytXatosi(kod, "Sayt javobi tushunarsiz.")
-        } catch (e: UnknownHostException) {
-            throw SaytXatosi(0, "Internet yo'q.")
-        } catch (e: SocketTimeoutException) {
-            throw SaytXatosi(0, "Sayt javob bermadi.")
-        } catch (e: IOException) {
-            throw SaytXatosi(0, "Sayt bilan aloqa bo'lmadi.")
-        } finally {
-            u?.disconnect()
+            j ?: throw SaytXatosi(kod, "Sayt javobi tushunarsiz.")
         }
     }
 }
