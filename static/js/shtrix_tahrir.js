@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  document.querySelectorAll('.shtrix-maydon').forEach(cell => {
+  const ula = () => document.querySelectorAll('.shtrix-maydon').forEach(cell => {
     const open = cell.querySelector('.shtrix-och');
     const form = cell.querySelector('form');
     const input = form.elements.shtrix_kod;
@@ -34,4 +34,6 @@
       finally { busy = false; form.querySelectorAll('button,input').forEach(el => el.disabled = false); }
     });
   });
+  ula();
+  document.addEventListener('jonli-yangilandi', ula);   // qidiruvda qatorlar butunlay yangilanadi
 })();

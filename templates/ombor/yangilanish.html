@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load xozmag %}
+{% load statik_versiya xozmag %}
 
 {% block sarlavha %}Yangilanish #{{ y.pk }}{% endblock %}
 
@@ -91,7 +91,7 @@
   </div>
 
   <div class="quti">
-    <form method="get" class="qator">
+    <form method="get" class="qator" data-jonli>
       {% if turi %}<input type="hidden" name="turi" value="{{ turi }}">{% endif %}
       <input type="text" name="q" value="{{ matn }}" class="kirish" style="flex:3"
              placeholder="Kod yoki tovar nomi" autocomplete="off">
@@ -113,7 +113,7 @@
           <th>Tovar</th><th class="son">Qoldiq</th><th class="son">Narxi</th><th class="son">Kelish narxi</th><th style="width:1%"></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody data-jonli-qism="qatorlar">
         {% for q in qatorlar %}
           {% with e=q.eski n=q.yangi %}
           <tr class="{% if q.chiqarilgan %}ombor-chiqarilgan{% endif %}">
@@ -176,6 +176,7 @@
     </table>
   </div>
 
+  <div data-jonli-qism="sahifalar">
   {% if qatorlar.paginator.num_pages > 1 %}
   <nav class="sahifalash">
     {% if qatorlar.has_previous %}<a class="tugma tinch kichik" href="?{{ qidiruv_satri }}&amp;page={{ qatorlar.previous_page_number }}">&lsaquo; Oldingi</a>{% endif %}
@@ -183,6 +184,7 @@
     {% if qatorlar.has_next %}<a class="tugma tinch kichik" href="?{{ qidiruv_satri }}&amp;page={{ qatorlar.next_page_number }}">Keyingi &rsaquo;</a>{% endif %}
   </nav>
   {% endif %}
+  </div>
 
   <a class="tugma tinch" href="{% url 'ombor:yangilanishlar' %}">
     <svg class="ikon"><use href="#i-chap"></use></svg> Yangilanishlar
@@ -191,6 +193,7 @@
 {% endblock %}
 
 {% block skript %}
+<script src="{% statik 'js/jonli_qidiruv.js' %}"></script>
 <script>
 /* Muhim amallardan oldin so'rash */
 document.querySelectorAll("form[data-tasdiq]").forEach(function (f) {

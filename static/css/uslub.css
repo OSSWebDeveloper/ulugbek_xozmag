@@ -1604,6 +1604,8 @@ body.kunduzgi .xato-yozuv { color: var(--xato); }
                border-top: 1px solid var(--chegara); }
 .sahifalash { display: flex; gap: 8px; align-items: center; justify-content: center;
               margin: 0 0 var(--oraliq); }
+/* Jonli qidiruv javobi kechiksa eski natija biroz xiralashadi (js/jonli_qidiruv.js) */
+.jonli-kutmoqda { opacity: .55; transition: opacity .2s .25s; }
 .ozg-katak .eski { display: block; text-decoration: line-through; color: var(--matn-2); font-size: .86em; }
 .ozg-katak .yangi { color: var(--urgu-matn); }
 .ombor-chiqarilgan td { opacity: .45; }

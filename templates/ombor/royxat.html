@@ -9,7 +9,7 @@
   </div>
 
   <div class="quti">
-    <form method="get" class="qator" id="ombor-filtr">
+    <form method="get" class="qator" id="ombor-filtr" data-jonli>
       <input type="text" name="q" value="{{ matn }}" class="kirish" style="flex:3"
              placeholder="Tovar nomi, kodi yoki shtrix kodi" autocomplete="off">
       <select name="valyuta" class="kirish" style="flex:1" title="Qaysi pulda sotiladi">
@@ -30,10 +30,10 @@
              {% if f.kam_birinchi %}checked{% endif %}> Kam qolganlar birinchi</label>
       <label class="ombor-belgi"><input type="checkbox" name="yashirilgan" value="1" form="ombor-filtr"
              {% if f.yashirilgan %}checked{% endif %}> Yashirilganlar ham</label>
-      <span class="sust">{{ topildi|tekis }} ta tovar</span>
+      <span class="sust" data-jonli-qism="soni" role="status">{{ topildi|tekis }} ta tovar</span>
     </div>
     {# Qoldiq toifalari — ranglari jadvaldagi bilan bir xil (ombor/chegara.py) #}
-    <nav class="ombor-toifalar" aria-label="Qoldiq bo'yicha toifalar">
+    <nav class="ombor-toifalar" data-jonli-qism="toifalar" aria-label="Qoldiq bo'yicha toifalar">
       {% if f.toifa %}<input type="hidden" name="toifa" value="{{ f.toifa }}" form="ombor-filtr">{% endif %}
       {% for t in toifalar %}
         <a class="toifa-tugma toifa-{{ t.nom|default:'hammasi' }}{% if t.tanlangan %} tanlangan{% endif %}{% if not t.soni %} bosh{% endif %}"
@@ -41,7 +41,7 @@
       {% endfor %}
     </nav>
     <div class="ombor-excel">
-      <a class="tugma kichik yashil" href="{% url 'ombor:eksport' %}{% if qidiruv_satri %}?{{ qidiruv_satri }}{% endif %}"
+      <a class="tugma kichik yashil" data-jonli-qism="eksport" href="{% url 'ombor:eksport' %}{% if qidiruv_satri %}?{{ qidiruv_satri }}{% endif %}"
          title="Yuqoridagi filtr va tartib bilan">
         <svg class="ikon"><use href="#i-yuklab-ol"></use></svg> Omborni Excel'ga yuklab olish
       </a>
@@ -85,7 +85,7 @@
           <th style="width:1%"></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody data-jonli-qism="qatorlar">
         {% for m in mahsulotlar %}
           <tr class="bosiladi toifa-{{ m.toifa }}"
               data-kirim="{% url 'ombor:kirim' m.pk %}?oyna=1" data-nom="{{ m.nom }}"
@@ -173,6 +173,7 @@
     </table>
   </div>
 
+  <div data-jonli-qism="sahifalar">
   {% if mahsulotlar.paginator.num_pages > 1 %}
   <nav class="sahifalash" aria-label="Sahifalar">
     {% if mahsulotlar.has_previous %}
@@ -186,6 +187,7 @@
     {% endif %}
   </nav>
   {% endif %}
+  </div>
 </div>
 
 {# Kirim alohida sahifa emas — shu yerda ichki oyna bo'lib ochiladi #}
@@ -248,10 +250,5 @@
 <script src="{% statik 'js/shtrix_tahrir.js' %}"></script>
 <script src="{% statik 'js/rongta.js' %}"></script>
 <script src="{% statik 'js/nakladnoy.js' %}"></script>
-<script>
-/* Belgilar va valyuta darhol qo'llanadi */
-document.querySelectorAll("#ombor-filtr select, .ombor-belgi input").forEach(function (el) {
-  el.addEventListener("change", function () { document.getElementById("ombor-filtr").submit(); });
-});
-</script>
+<script src="{% statik 'js/jonli_qidiruv.js' %}"></script>
 {% endblock %}
