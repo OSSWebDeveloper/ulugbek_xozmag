@@ -269,6 +269,15 @@ class OmborPuliTests(Asos):
         self.assertEqual((r.context["kelish"]["som"], r.context["kelish"]["dollar"], r.context["sotish"]["som"]),
                          (40000, 6, 180000))
         self.assertContains(r, "1 ta tovarning kelish narxi")
+        self.assertEqual((r.context["kelish_jami"], r.context["sotish_jami"]), (40000 + 6 * 12000, 180000))
+        self.assertNotContains(r, "Siz yozgan kurs")
+
+    def test_kursni_ozi_yozadi(self):
+        self.tovar("Dollarda olingan", qoldiq=3, kelish_narxi=2, kelish_valyutasi="dollar")
+        r = self.ol("ombor_puli", kurs="12500.5", ozi="1")
+        self.assertEqual(r.context["kelish_jami"], 75003)
+        self.assertContains(r, "Siz yozgan kurs")
+        self.assertContains(self.ol("foyda", dan="2026-12-01", gacha="2026-12-26", kurs="12500", ozi="1"), "siz yozgan kurs")
 
 
 class AiTests(Asos):

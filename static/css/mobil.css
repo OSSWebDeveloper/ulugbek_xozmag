@@ -110,10 +110,14 @@ body.mobil:not(.kunduzgi) #mavzu-richag path { fill: currentColor; }
 .m-chip[aria-current] { background: var(--urgu-fon); border-color: var(--urgu); color: var(--urgu-matn); font-weight: 600; }
 
 /* ---------- Qidiruv va sana ---------- */
+.m-kurs { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--chegara); }
+.m-kurs label, .m-kurs p, .m-kurs .m-qayta { grid-column: 1 / -1; margin: 0; }
+.m-kurs label { font-size: 13px; color: var(--matn-2); }
+.m-kurs [type=submit] { height: 48px; padding: 0 18px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: var(--asosiy-matn); background: var(--urgu-quyuq); }
 .m-qidiruv { position: relative; margin-bottom: 12px; }
 .m-qidiruv .ikon { position: absolute; left: 14px; top: 14px; color: var(--matn-3); pointer-events: none; }
 /* 16px dan kichik shriftda iPhone maydonni o'zi kattalashtirib yuboradi */
-.m-qidiruv input, .m-sanalar input {
+.m-qidiruv input, .m-sanalar input, .m-kurs input {
   width: 100%; min-width: 0; height: 48px; padding: 0 12px; font: inherit; font-size: 16px;
   color: var(--matn-rang); background: var(--panel); border: 1px solid var(--chegara-2); border-radius: 12px;
 }

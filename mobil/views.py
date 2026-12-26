@@ -184,7 +184,8 @@ def foyda(request):
     except ValueError:
         return render(request, "mobil/_foyda.html", {"xato": "Sana noto'g'ri."}, status=400)
     dan, gacha = _tartibla(dan, gacha, timezone.localdate())
-    kurs, manba = kursni_oqi(request.GET.get("kurs")), "Markaziy bank kursi"
+    kurs = kursni_oqi(request.GET.get("kurs"))
+    manba = "siz yozgan kurs" if request.GET.get("ozi") else "Markaziy bank kursi"
     if kurs is None:
         oxirgi = oxirgi_kurs()
         if oxirgi is None:
@@ -197,11 +198,17 @@ def foyda(request):
 @require_GET
 def ombor_puli(request):
     """Ombordagi hamma tovar puli (egasiga boradigan SMSdagi hisob). Hamma tovar o'qiladi, shuning uchun
-    sahifadan keyin alohida so'raladi. Kurs faqat adashgan kelish narxlarini ajratishga kerak."""
+    sahifadan keyin alohida so'raladi. Kursni brauzer beradi: bankniki yoki egasi o'zi yozgani (`ozi`)."""
     from qarz import sms_hisobot        # u shu moduldan foydalanadi
-    oxirgi = oxirgi_kurs()
-    kurs = kursni_oqi(request.GET.get("kurs")) or (oxirgi and oxirgi.qiymat)
-    return render(request, "mobil/_ombor_puli.html", sms_hisobot.ombor_puli(kurs))
+    kurs = kursni_oqi(request.GET.get("kurs"))
+    ozi = bool(kurs and request.GET.get("ozi"))
+    if kurs is None:
+        oxirgi = oxirgi_kurs()
+        kurs = oxirgi and oxirgi.qiymat
+    puli = sms_hisobot.ombor_puli(kurs)
+    if kurs:
+        puli.update({f"{k}_jami": puli[k]["som"] + puli[k]["dollar"] * kurs for k in ("kelish", "sotish")})
+    return render(request, "mobil/_ombor_puli.html", {**puli, "kurs": kurs, "ozi": ozi})
 
 
 # ---------- Yordamchilar ----------

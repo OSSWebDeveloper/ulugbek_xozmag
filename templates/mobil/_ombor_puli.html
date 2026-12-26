@@ -1,10 +1,25 @@
 {% load xozmag mobil %}
-<p class="m-izoh">Kelish narxida</p>
+<p class="m-izoh">Jami kelish narxida</p>
+{% if kurs %}
+<p class="m-katta">{{ kelish_jami|pul }} <small>so'm</small></p>
+<p class="m-izoh">Shundan so'mda olingani <b>{{ kelish.som|pul }} so'm</b>, dollarda olingani <b>{{ kelish.dollar|dollar }} $</b>.</p>
+{% else %}
 <p class="m-katta">{{ kelish.som|pul }} <small>so'm</small></p>
-{% if kelish.dollar %}<p class="m-katta ikkinchi">{{ kelish.dollar|dollar }} <small>$</small></p>{% endif %}
-<p class="m-izoh">Sotish narxida</p>
-<p class="m-katta">{{ sotish.som|pul }} <small>so'm</small></p>
-{% if sotish.dollar %}<p class="m-katta ikkinchi">{{ sotish.dollar|dollar }} <small>$</small></p>{% endif %}
+<p class="m-katta ikkinchi">{{ kelish.dollar|dollar }} <small>$</small></p>
+<p class="m-izoh">Dollar kursi noma'lum. Kursni yozsangiz, jami so'mda chiqadi.</p>
+{% endif %}
+<p class="m-izoh">Jami sotish narxida</p>
+{% if kurs %}<p class="m-katta">{{ sotish_jami|pul }} <small>so'm</small></p>
+{% else %}<p class="m-katta">{{ sotish.som|pul }} <small>so'm</small></p>
+{% if sotish.dollar %}<p class="m-katta ikkinchi">{{ sotish.dollar|dollar }} <small>$</small></p>{% endif %}{% endif %}
+<form class="m-kurs" data-kurs novalidate>
+  <label for="m-kurs">1 $ necha so'm</label>
+  <input id="m-kurs" name="kurs" inputmode="decimal" autocomplete="off" maxlength="9" value="{% if kurs %}{{ kurs|tekis }}{% endif %}">
+  <button type="submit">Hisoblash</button>
+  <p class="m-xato" role="alert" hidden>Kursni 1 000 dan 100 000 gacha yozing.</p>
+  <p class="m-izoh">{% if ozi %}Siz yozgan kurs, sof foyda ham shu kursda.{% elif kurs %}Bugungi kurs. O'zgartirsangiz, faqat shu telefonda saqlanadi.{% endif %}</p>
+  {% if ozi %}<button type="button" class="m-qayta" data-kurs-bank>Bank kursiga qaytarish</button>{% endif %}
+</form>
 {% if kirmagan %}<p class="m-izoh">{{ kirmagan|pul }} ta tovarning kelish narxi yozilmagan yoki xato, kelish puliga kirmagan.</p>{% endif %}
 {% if shubhali %}<p class="m-ogoh">Qoldig'i xatoga o'xshaydi, hisobga kirmadi. Sonini tekshirib, saytda «Tuzatish» ni bosing:
   {% for m in shubhali %}<br><b>{{ m.kod }}</b> {{ m.nom }}: {{ m.qoldiq|tekis }} {{ m.birlik }}{% endfor %}</p>{% endif %}

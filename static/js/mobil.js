@@ -4,6 +4,7 @@
 
   var BANK = "https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/";
   var KURS_KALIT = "ux_mobil_kurs";
+  var OZ_KURS = "ux_mobil_oz_kurs";      // egasi o'zi yozgan kurs, shu telefonda qoladi
 
   function ol(manzil) {
     return fetch(manzil, { credentials: "same-origin" }).then(function (j) {
@@ -38,17 +39,42 @@
       .then(function (q) { clearTimeout(soat); return q; });
   }
 
+  function ozKurs() {
+    try { return localStorage.getItem(OZ_KURS) || ""; } catch (e) { return ""; }
+  }
+
   function foydaOl(joy) {
-    kursOl(joy.dataset.bugun).then(function (kurs) {
-      return ol(joy.dataset.foyda + (kurs ? "&kurs=" + kurs : ""));
+    var n = joy.sorov = (joy.sorov || 0) + 1, ozi = ozKurs();
+    (ozi ? Promise.resolve(ozi) : kursOl(joy.dataset.bugun)).then(function (kurs) {
+      return ol(joy.dataset.foyda + (kurs ? "&kurs=" + encodeURIComponent(kurs) : "") + (ozi ? "&ozi=1" : ""));
     }).then(function (html) {
-      joy.innerHTML = html;
+      if (n === joy.sorov) joy.innerHTML = html;      // orada kurs yana o'zgargan bo'lsa, eskisi kerak emas
     }).catch(function () {
+      if (n !== joy.sorov) return;
       joy.innerHTML = '<p class="m-xato">Hisoblab bo\'lmadi. Internetni tekshiring.</p>'
         + '<button type="button" class="m-qayta">Qayta urinish</button>';
       joy.querySelector("button").addEventListener("click", function () { foydaOl(joy); });
     });
   }
+
+  function kursQoy(kurs) {
+    try {
+      if (kurs) localStorage.setItem(OZ_KURS, kurs); else localStorage.removeItem(OZ_KURS);
+    } catch (e) { /* saqlanmasa bank kursi qoladi */ }
+    document.querySelectorAll("[data-foyda]").forEach(foydaOl);
+  }
+
+  document.addEventListener("submit", function (e) {
+    if (!e.target.matches("[data-kurs]")) return;
+    e.preventDefault();
+    var matn = e.target.elements.kurs.value.replace(/\s/g, "").replace(",", ".");
+    var yaroqli = /^\d{4,6}(\.\d{1,2})?$/.test(matn) && +matn >= 1000 && +matn <= 100000;
+    e.target.querySelector(".m-xato").hidden = yaroqli;
+    if (yaroqli) kursQoy(matn);
+  });
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-kurs-bank]")) kursQoy("");
+  });
 
   // ---------- Ro'yxatlar ----------
   var sorov = 0;
