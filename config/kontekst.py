@@ -10,6 +10,8 @@ ko'rinishi kerak.
 """
 from django.conf import settings
 
+from . import brend
+
 _xotira = {"vaqt": None, "qiymat": None}
 
 
@@ -48,5 +50,5 @@ def versiya(request):
     # olinadi — sahifa yangilansa chek ikkinchi marta chiqmaydi.
     chek = SimpleLazyObject(lambda: request.session.pop("brauzer_chek", None)
                             if hasattr(request, "session") else None)
-    return {"versiya": _oqi(), "server_kompyuteri": mahalliymi(request), "brauzer_chek": chek,
+    return {"versiya": _oqi(), "brend": brend, "lokal": settings.LOKAL, "server_kompyuteri": mahalliymi(request), "brauzer_chek": chek,
             "ombor_ogohlar": SimpleLazyObject(lambda: _ombor_ogohlar(request))}

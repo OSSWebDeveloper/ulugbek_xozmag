@@ -10,7 +10,7 @@ import time
 import zipfile
 
 from django.conf import settings
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.decorators import login_not_required
 from django.core.cache import cache
 from django.db import transaction
@@ -21,7 +21,8 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from sotuv.models import KassaTerminal, ChekVazifa
-from .akkaunt import MOBIL_GURUH, mobilmi
+from . import brend
+from .akkaunt import MOBIL_GURUH, ORNATUVCHI_GURUH, SERVER_GURUH, mobilmi
 
 
 ESKIRGAN = 'O‘z vaqtida chiqmadi: printer ulanmagan edi. Kerak bo‘lsa qayta chiqaring.'
@@ -43,7 +44,7 @@ def key_path(user_id):
 
 # Yordamchi bilan birga yuboriladigan (kassa_yordamchi/ dan tashqari) fayllar.
 QOSHIMCHA_FAYLLAR = [('chek_print.ps1', 'sotuv/chek_print.ps1'), ('etiketka_print.ps1', 'config/etiketka_print.ps1'),
-                     ('bizaropos.ico', 'static/img/bizaropos.ico'), ('versiya.txt', 'versiya.txt'),
+                     (brend.IKON, 'static/img/' + brend.IKON), ('versiya.txt', 'versiya.txt'),
                      # Eski yangilovchi ildizda faqat ma'lum fayllarni oladi — tarozi skripti tray_deps/ da
                      ('tray_deps/rongta_bridge.ps1', 'config/rongta_bridge.ps1')]
 # v3.11 gacha bo'lgan yangilovchi faqat shu modullarni qabul qiladi; qolganlari
@@ -130,7 +131,7 @@ def paket(request):
     return response
 
 
-# O'rnatuvchi (Xozmag Kassa/Server exe) login-parol bilan kalit oladi.
+# O'rnatuvchi exe login-parol bilan kalit oladi.
 ULASH_KUTISH = 1.0          # noto'g'ri urinishdan keyin kechikish (soniya)
 ULASH_LOGIN_CHEGARA = 5     # bitta login uchun noto'g'ri urinishlar
 ULASH_IP_CHEGARA = 20       # bitta manzildan noto'g'ri urinishlar
@@ -152,11 +153,23 @@ def _sana(key):
             cache.set(key, 1, ULASH_OYNA)
 
 
+def ornatuvchimi(username, password):
+    """O'rnatuvchi logini (bor bo'lsa) — nofaol hisob: authenticate() uni rad etadi, parol shu yerda tekshiriladi."""
+    if not ORNATUVCHI_GURUH:
+        return False
+    user = get_user_model().objects.filter(groups__name=ORNATUVCHI_GURUH, username__iexact=username).first()
+    return user is not None and user.check_password(password)
+
+
 @csrf_exempt
 @login_not_required
 @require_POST
 def ulash(request):
-    """POST username+password (JSON yoki forma) → {url, token, kassir}."""
+    """POST username+password (JSON yoki forma) → {url, token, kassir}.
+
+    O'rnatuvchi logini bilan kalit saytning `server` akkauntiga beriladi: saytda shu
+    akkaunt bilan ishlagan kassirning cheki shu kompyuter printeridan chiqadi.
+    """
     if len(request.body) > 4096:
         return JsonResponse({'xato': 'So‘rov juda katta.'}, status=400)
     if request.content_type == 'application/json':
@@ -177,8 +190,13 @@ def ulash(request):
     if cache.get(login_key, 0) >= ULASH_LOGIN_CHEGARA or cache.get(ip_key, 0) >= ULASH_IP_CHEGARA:
         return JsonResponse({'xato': 'Noto‘g‘ri urinishlar juda ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.'},
                             status=429)
-    user = authenticate(request, username=username, password=password)
-    if user is None or not user.is_active or mobilmi(user):
+    if ornatuvchimi(username, password):
+        user = get_user_model().objects.filter(groups__name=SERVER_GURUH, is_active=True).order_by('pk').first()
+        if user is None:
+            return JsonResponse({'xato': 'Saytda faol «server» akkaunti topilmadi.'}, status=409)
+    else:
+        user = authenticate(request, username=username, password=password)
+    if user is None or not user.is_active or mobilmi(user):     # mobil: javob noto'g'ri paroldagidek
         _sana(login_key)
         _sana(ip_key)
         time.sleep(ULASH_KUTISH)
@@ -256,7 +274,7 @@ def almashish(request):
         terminal.cheklar.filter(holat='kutilmoqda', yaratilgan__lt=chegara).update(
             holat='xato', xato=ESKIRGAN)
         result = {'ok': True, 'vazifa': None}
-        if isinstance(data.get('tarozi'), dict):
+        if brend.TAROZI and isinstance(data.get('tarozi'), dict):
             # Sayt hostda bo'lsa Rongta tarozisi bilan shu yordamchi ishlaydi (config/rongta.py)
             from . import rongta
             try:

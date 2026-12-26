@@ -1,5 +1,5 @@
 {% extends "mobil/asos.html" %}
-{% block sarlavha %}Ombor — Ulug'bek Xozmag{% endblock %}
+{% block sarlavha %}Ombor — {{ brend.NOM }}{% endblock %}
 {% block tana %}
 <h1>Ombor</h1>
 <form class="m-qidiruv" action="{% url 'mobil:ombor' %}" data-qidiruv="natija" role="search">

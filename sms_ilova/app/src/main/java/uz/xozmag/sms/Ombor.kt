@@ -129,6 +129,11 @@ class Sozlama(context: Context) {
         get() = p.getLong("oxirgi_eslatma", 0)
         set(q) = p.edit().putLong("oxirgi_eslatma", q).apply()
 
+    /** Saytdagi «Yangilash» so'rovlaridan oxirgi bildirishnoma chiqqani ([YangiIlova.soralgan]). */
+    var korilganSorov: Long
+        get() = p.getLong("korilgan_sorov", 0)
+        set(q) = p.edit().putLong("korilgan_sorov", q).apply()
+
     val daftar = daftar("daftar")
 
     /** Alohida daftar: saytda bu xabarlarning raqamlari qarzdorlarnikidan alohida yuradi. */

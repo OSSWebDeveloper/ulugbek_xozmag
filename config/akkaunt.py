@@ -11,11 +11,10 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 
-# Standart hisoblar guruhi (qarz/management/commands/standart_akkauntlar.py)
-SERVER_GURUH = "BizaroPOS-boshlangich-server"
-KASSA_GURUH = "BizaroPOS-boshlangich-kassa"
-# Shu guruhdagi hisob telefondan faqat kuzatadi (config/mobil_middleware.py)
-MOBIL_GURUH = "Xozmag-mobil"
+# Standart hisoblar guruhi (qarz/management/commands/standart_akkauntlar.py); nomlari do'konniki.
+# MOBIL_GURUH dagi hisob telefondan faqat kuzatadi (config/mobil_middleware.py)
+from .brend import KASSA_GURUH, MOBIL_GURUH, ORNATUVCHI_GURUH, ORNATUVCHI_LOGIN, SERVER_GURUH  # noqa: F401
+
 MOBIL_BOSH = "/mobil/"
 MOBIL_SEANS = 30 * 24 * 60 * 60     # telefonda har kuni parol terilmasin
 

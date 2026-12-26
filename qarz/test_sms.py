@@ -12,6 +12,7 @@ from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from config import brend
 from ombor.models import Valyuta
 
 from . import sms
@@ -107,6 +108,7 @@ class SmsAsos(TestCase):
         return q
 
     def ulan(self, harf, agent):
+        agent = agent.replace("XozmagSms", brend.SMS_ILOVA)     # boshqa do'konda ilovaning nomi boshqa
         return Client().post(reverse("qarz:sms_ulash"), "{}", content_type="application/json",
                              HTTP_AUTHORIZATION="Bearer " + harf * 64, HTTP_USER_AGENT=agent)
 
@@ -166,7 +168,7 @@ class SmsTest(SmsAsos):
         for i in range(sms.TELEFON_CHEGARA + 5):  # tanlangani («a») hech qachon siqib chiqarilmaydi
             self.soat += timedelta(minutes=1)
             Client().post(reverse("qarz:sms_ulash"), "{}", content_type="application/json",
-                          HTTP_AUTHORIZATION=f"Bearer {i:064x}", HTTP_USER_AGENT="XozmagSms/1.2.0 (N)")
+                          HTTP_AUTHORIZATION=f"Bearer {i:064x}", HTTP_USER_AGENT=f"{brend.SMS_ILOVA}/1.2.0 (N)")
         self.assertEqual(SmsTelefon.objects.count(), sms.TELEFON_CHEGARA + 1)
         self.assertTrue(SmsTelefon.objects.filter(nom="TECNO LH6n").exists())
         self.soat += timedelta(days=31)

@@ -18,11 +18,13 @@ import threading
 import time
 from pathlib import Path
 
+from . import brend
+
 ZAXIRA_SOATI = datetime.time(20, 0)
 DRIVE_PAPKA_YOLI = ''            # bo'sh — Google Drive diski o'zi topiladi
-DRIVE_ICHKI_PAPKA = 'Xozmag zaxira'
+DRIVE_ICHKI_PAPKA = brend.QISQA + ' zaxira'
 MENING_DISKIM = ('Мой диск', 'My Drive', 'Mening diskim')
-FAYL_NOMI = 'Xozmag ombor {sana}.xlsx'
+FAYL_NOMI = brend.QISQA + ' ombor {sana}.xlsx'
 MAHALLIY_SAQLANADI = 30          # kompyuterda qoladigan oxirgi nusxalar
 QAYTA_URINISH = 600              # soniya
 

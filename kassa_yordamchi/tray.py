@@ -1,4 +1,5 @@
 """BizaroPOS cashier tray menu; runs on the Windows main thread."""
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
+DASTUR = 'BizaroPOS Xozmag'      # config/brend.py: NOM (yordamchi saytsiz ishlaydi, shuning uchun takror)
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 PS = str(Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe')
 def joriy_manzil(url):
@@ -84,6 +86,15 @@ def run_tray(root, config, stop, state):
                 self._update_menu()
             return super()._on_notify(wparam,lparam)
 
+        def _assert_icon_handle(self):
+            # Trayga ikonkaning o'z kichik o'lchami (16/20/24 px) olinadi: 256 px dan
+            # kichraytirilgani xira chiqadi.
+            if self._icon_handle:
+                return
+            user32=ctypes.windll.user32
+            self._icon_handle=win32.LoadImage(None,str(root/'bizaropos.ico'),win32.IMAGE_ICON,
+                user32.GetSystemMetrics(49),user32.GetSystemMetrics(50),win32.LR_LOADFROMFILE)  # SM_CXSMICON, SM_CYSMICON
+
     def close(icon,item):
         stop.set();icon.stop()
 
@@ -97,10 +108,10 @@ def run_tray(root, config, stop, state):
         def work():
             try:
                 from updater import stage_update
-                icon.notify('Serverdan yangilanish olinmoqda…','BizaroPOS Kassa')
+                icon.notify('Serverdan yangilanish olinmoqda…',DASTUR)
                 stage=stage_update(root,config)
                 if stage is None:
-                    icon.notify('Dastur yangilangan. Yangi o‘zgarish yo‘q.','BizaroPOS Kassa')
+                    icon.notify('Dastur yangilangan. Yangi o‘zgarish yo‘q.',DASTUR)
                 else:
                     restart[0]=str(stage)
                     close(icon,item)
@@ -114,7 +125,7 @@ def run_tray(root, config, stop, state):
             config['printer']=name
             saqla(root,config)
             state['refresh']=True
-            icon.notify('Chek printeri: '+(name or 'Avtomatik'),'BizaroPOS Kassa')
+            icon.notify('Chek printeri: '+(name or 'Avtomatik'),DASTUR)
         return choose
 
     def printer_items():
@@ -128,7 +139,7 @@ def run_tray(root, config, stop, state):
         return 'Server: '+joriy_manzil(config['url'])+' — '+holat
 
     version=(root/'versiya.txt').read_text(encoding='utf-8').strip()
-    nom='Xozmag Server' if config.get('rol')=='server' else 'Xozmag Kassa'
+    nom=DASTUR+(' Server' if config.get('rol')=='server' else ' Kassa')
     icon=LeftMenuIcon('XozmagServer' if config.get('rol')=='server' else 'BizaroPOSKassa',Image.open(root/'bizaropos.ico'),
         (nom+' — '+config.get('kassir',''))[:120],pystray.Menu(
         pystray.MenuItem('Kassani ochish',lambda icon,item:webbrowser.open(config['url'])),

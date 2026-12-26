@@ -24,6 +24,8 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
+from config.brend import DOKON_TURI
+
 from .models import AiSorov, Mahsulot
 from .nakladnoy import kalit
 
@@ -41,7 +43,7 @@ KUTISH = 8.0            # soniya: kassir undan ortiq kutmasin
 ENG_UZUN = 100          # qidiruv matni
 SOZ_SONI = 8
 
-YORIQNOMA = """Sen O'zbekistondagi qurilish mollari do'koni qidiruviga yordam berasan. \
+YORIQNOMA = "Sen O'zbekistondagi " + DOKON_TURI + """ qidiruviga yordam berasan. \
 Sotuvchi yozgan so'rov odatdagi qidiruvda topilmadi. Tovar nomlari o'zbekcha va ruscha so'zlar \
 aralash, lotin harfida, ko'pincha xato yozilgan (rozetka — «rezetka»).
 

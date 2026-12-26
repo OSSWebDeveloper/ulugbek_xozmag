@@ -111,7 +111,7 @@
         <div class="maydon keng">
           <label for="{{ form.chegara.id_for_label }}">Chiziq — eng kam qoldiq (<span class="sotuv-birlik-nomi">dona</span>) <span class="mahsulot-ixtiyoriy">ixtiyoriy</span></label>
           {{ form.chegara }}
-          <div class="maydon-izoh">Qoldiq shu songa yetganda do'kon egasiga SMS boradi. Bo'sh — chiziq yo'q.</div>
+          <div class="maydon-izoh">{% if lokal %}Qoldiq shu songa yetsa, ro'yxatda rangidan ko'rinadi.{% else %}Qoldiq shu songa yetganda do'kon egasiga SMS boradi.{% endif %} Bo'sh — chiziq yo'q.</div>
           {% if form.chegara.errors %}<div class="xato-yozuv">{{ form.chegara.errors|striptags }}</div>{% endif %}
         </div>
 

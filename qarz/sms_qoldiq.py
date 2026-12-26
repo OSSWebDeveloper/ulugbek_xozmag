@@ -29,6 +29,7 @@ from django.shortcuts import redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from config import brend
 from ombor.models import Mahsulot, OmborHarakati, tekis_matn
 
 from . import sms_hisobot
@@ -88,7 +89,7 @@ def tushganlar():
 
 
 def xabar_matni(tovarlar):
-    bosh, oxir = "Xozmag, kam qolgan tovarlar: ", "."
+    bosh, oxir = f"{brend.QISQA}, kam qolgan tovarlar: ", "."
     qismlar = []
     for m in tovarlar:
         nom = sms_harf(m.nom)[:NOM_UZUNLIK].strip() or m.kod

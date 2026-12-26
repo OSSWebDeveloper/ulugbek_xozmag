@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.urls import reverse
 
 from config import rongta
-from config.sinov import KirganTest
+from config.sinov import KirganTest, tarozili
 from ombor import excel
 from ombor.kod import ichki_shtrix, topish
 from ombor.models import Mahsulot, keyingi_kod
@@ -42,6 +42,7 @@ class BeshXonaliKodTest(KirganTest):
         Mahsulot.objects.create(nom="Besh")
         self.assertIsNone(topish(ichki_shtrix("10000", Decimal("1.5"))).mahsulot)
 
+    @tarozili
     def test_taroziga_5_xonali_ham_boradi(self):
         Mahsulot.objects.create(nom="Mix", kod="0005", birlik="kg", narx=100, tarozi_kodi="009999")
         Mahsulot.objects.create(nom="Dona")                                   # 10000

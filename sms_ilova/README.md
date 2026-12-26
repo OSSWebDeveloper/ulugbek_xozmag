@@ -31,7 +31,8 @@ tanlanadi. Sayt SIM ning o'rnini va operatorini biladi, raqamini emas. Tanlangan
 **O'zini yangilash (1.5.0 dan):** sayt har javobida eng yangi versiyani aytadi (`qarz/sms_ilova.py`). Ilova eskirgan
 bo'lsa ekranida faqat «Yangilash» turadi: APK saytdan yuklanadi, sha256, paketi va versiyasi tekshiriladi, tizimning
 o'rnatish oynasi ochiladi. Ilova ochilmasa, kuniga bir marta (09:00–21:00) bildirishnoma chiqadi. **Fondagi SMS jo'natish
-eski versiyada ham to'xtamaydi.** 1.4.0 va undan eskisi buni bilmaydi: unga 1.5.0 bir marta qo'lda o'rnatiladi.
+eski versiyada ham to'xtamaydi.** Saytdagi «SMS xabarnoma» → telefon qatoridagi «Yangilash» bildirishnomani darrov
+chiqaradi (telefon saytga keyingi ulanganda, odatda 15 daqiqa ichida). O'rnatishni telefonda odam tasdiqlaydi. 1.4.0 va undan eskisi buni bilmaydi: unga 1.5.0 bir marta qo'lda o'rnatiladi.
 
 ## O'rnatish
 

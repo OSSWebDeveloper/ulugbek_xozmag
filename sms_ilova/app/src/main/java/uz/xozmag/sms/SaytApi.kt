@@ -37,7 +37,7 @@ val telefonNomi: String = run {
 
 /** Saytdagi «SMS xabarnoma» ro'yxati telefon nomi va versiyani shundan oladi. Sarlavhaga faqat ASCII sig'adi. */
 fun agent(versiya: String, nom: String): String =
-    "XozmagSms/$versiya (${nom.filter { it in ' '..'~' }.trim().take(60).ifEmpty { "Android" }})"
+    "${BuildConfig.AGENT}/$versiya (${nom.filter { it in ' '..'~' }.trim().take(60).ifEmpty { "Android" }})"
 
 private val AGENT = agent(BuildConfig.VERSIYA, telefonNomi)
 

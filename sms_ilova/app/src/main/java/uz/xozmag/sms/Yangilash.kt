@@ -41,15 +41,16 @@ import java.time.ZonedDateTime
  * telefoniga oylab hech kim qaramasligi mumkin. Motor va Reja bu yerdagi hech narsaga qaramaydi.
  */
 
-/** Saytda turgan eng yangi ilova. */
-data class YangiIlova(val versiya: String, val sha256: String, val hajm: Long) {
+/** Saytda turgan eng yangi ilova. [soralgan] — saytda shu telefon uchun «Yangilash» bosilgan vaqt, 0 — bosilmagan. */
+data class YangiIlova(val versiya: String, val sha256: String, val hajm: Long, val soralgan: Long = 0) {
 
-    fun json(): String = JSONObject().put("versiya", versiya).put("sha256", sha256).put("hajm", hajm).toString()
+    fun json(): String = JSONObject().put("versiya", versiya).put("sha256", sha256).put("hajm", hajm)
+        .put("soralgan", soralgan).toString()
 
     companion object {
         /** Kelmagan yoki buzuq ma'lumot — null: ilova odatdagidek ishlayveradi. */
         fun oqi(j: JSONObject?): YangiIlova? = try {
-            j?.let { YangiIlova(it.getString("versiya"), it.getString("sha256"), it.getLong("hajm")) }
+            j?.let { YangiIlova(it.getString("versiya"), it.getString("sha256"), it.getLong("hajm"), it.optLong("soralgan")) }
                 ?.takeIf { versiyaKodi(it.versiya) != null && it.sha256.matches(Regex("[0-9a-f]{64}")) &&
                     it.hajm in 1..ENG_KATTA }
         } catch (e: Exception) {
@@ -70,9 +71,11 @@ fun eskirganmi(hozirgi: String, saytdagi: YangiIlova?): Boolean {
     return yangi > (versiyaKodi(hozirgi) ?: return false)
 }
 
-/** Bildirishnoma: kunduzi va kuniga ko'pi bilan bir marta. */
-fun eslatishKerak(hozir: ZonedDateTime, oxirgi: Long) =
-    hozir.hour in 9 until 21 && hozir.toInstant().toEpochMilli() - oxirgi !in 0 until 20 * 3_600_000L
+/** Bildirishnoma: kunduzi va kuniga ko'pi bilan bir marta. Saytda «Yangilash» bosilsa ([korilgan] dan boshqa
+ *  so'rov) darrov, lekin har so'rovga bittadan. */
+fun eslatishKerak(y: YangiIlova, hozir: ZonedDateTime, oxirgi: Long, korilgan: Long) =
+    y.soralgan != 0L && y.soralgan != korilgan ||
+        hozir.hour in 9 until 21 && hozir.toInstant().toEpochMilli() - oxirgi !in 0 until 20 * 3_600_000L
 
 private fun xesh(fayl: File): String {
     val h = MessageDigest.getInstance("SHA-256")
@@ -149,10 +152,10 @@ fun YangilashOynasi(y: YangiIlova) {
     val ish = rememberCoroutineScope()
     val egasi = LocalLifecycleOwner.current
     val korinish = LocalView.current
-    var band by remember(y) { mutableStateOf(false) }
-    var yuklandi by remember(y) { mutableLongStateOf(0L) }
-    var tayyor by remember(y) { mutableStateOf(false) }
-    var xato by remember(y) { mutableStateOf("") }
+    var band by remember(y.sha256) { mutableStateOf(false) }
+    var yuklandi by remember(y.sha256) { mutableLongStateOf(0L) }
+    var tayyor by remember(y.sha256) { mutableStateOf(false) }
+    var xato by remember(y.sha256) { mutableStateOf("") }
 
     // Internet sekin bo'lsa yuklash bir necha daqiqa oladi: ekran o'chib, ish uzilmasin
     DisposableEffect(band) {

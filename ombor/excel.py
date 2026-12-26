@@ -27,6 +27,8 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from config.brend import TAROZI
+
 from . import chegara
 from .models import (HOLAT_MAYDONLARI, KOD_MAX, Birlik, HarakatTuri, Mahsulot, OmborHarakati,
                      OmborYangilanish, Valyuta, YangilanishQatori, holatni_qoy, kod_yasa,
@@ -46,7 +48,7 @@ class ExcelXatosi(Exception):
 # ---------- Ustunlar ----------
 
 USTUNLAR = ["kod", "nom", "birlik", "qoldiq", "narx", "valyuta", "kelish_narxi",
-            "kelish_valyutasi", "shtrix_kod", "tarozi_kodi", "olish_birligi",
+            "kelish_valyutasi", "shtrix_kod", *(["tarozi_kodi"] if TAROZI else []), "olish_birligi",
             "olish_miqdori", "faol"]
 USTUN_NOMI = {"kod": "Kod", "nom": "Tovar nomi", "birlik": "Birlik", "qoldiq": "Qoldiq",
               "narx": "Narxi", "valyuta": "Valyuta", "kelish_narxi": "Kelish narxi",
@@ -58,7 +60,7 @@ USTUN_ENI = {"kod": 9, "nom": 60, "birlik": 10, "qoldiq": 12, "narx": 14, "valyu
              "tarozi_kodi": 12, "olish_birligi": 14, "olish_miqdori": 11, "faol": 11}
 # Matn sifatida yoziladigan ustunlar: boshidagi nollar yo'qolmasin, 13 raqamli
 # shtrix Excel'da 1,23E+12 bo'lib ketmasin
-MATN_USTUNLARI = ("kod", "shtrix_kod", "tarozi_kodi")
+MATN_USTUNLARI = tuple(u for u in ("kod", "shtrix_kod", "tarozi_kodi") if u in USTUNLAR)
 # Faqat shu ustunlar (+ kod/nom) bor fayl — «xarid narxlari fayli»: yashirilgan
 # tovarni ochmaydi, chunki u ombordagi tovarlar ro'yxati emas.
 KELISH_USTUNLARI = {"kelish_narxi", "kelish_valyutasi"}
@@ -88,7 +90,8 @@ SARLAVHALAR = {
     "olish_miqdori": ["bittasida", "olish miqdori", "olish birligida"],
     "faol": ["korinadi", "faol", "korinishi"],
 }
-_SARLAVHA = {_norm(s): m for m, ss in SARLAVHALAR.items() for s in ss}
+# Tarozisiz do'konda faylda qolgan «Tarozi kodi» ustuni notanish ustundek o'tkaziladi
+_SARLAVHA = {_norm(s): m for m, ss in SARLAVHALAR.items() if m in USTUNLAR for s in ss}
 
 VALYUTA_SOZLARI = {
     Valyuta.SOM: {"uzs", "som", "sum", "сум", "сўм", "so‘m"},
@@ -176,8 +179,8 @@ def _shtrix(qiymat):
         return ""
     if not s.isascii() or not s.isdigit() or len(s) not in (8, 12, 13, 14):
         raise ValueError(f"«{s}» — shtrix kod 8, 12, 13 yoki 14 ta raqam bo'lsin")
-    if (len(s) == 13 and s.startswith("2")) or (len(s) == 12 and s.startswith(("77", "88"))):
-        raise ValueError(f"«{s}» — bu prefiks tarozi yoki chek kodlari uchun ajratilgan")
+    if (TAROZI and len(s) == 13 and s.startswith("2")) or (len(s) == 12 and s.startswith(("77", "88"))):
+        raise ValueError(f"«{s}» — bu prefiks {'tarozi yoki ' if TAROZI else ''}chek kodlari uchun ajratilgan")
     return s
 
 
@@ -363,7 +366,7 @@ def fayldan_oqi(fayl):
 def _bosh_holat():
     return {"kod": "", "nom": "", "birlik": Birlik.DONA, "qoldiq": "0", "narx": "0",
             "valyuta": Valyuta.SOM, "faol": True, "kelish_narxi": "", "kelish_valyutasi": "",
-            "shtrix_kod": "", "tarozi_kodi": "", "olish_birligi": "", "olish_miqdori": "1"}
+            "shtrix_kod": "", **({"tarozi_kodi": ""} if TAROZI else {}), "olish_birligi": "", "olish_miqdori": "1"}
 
 
 class _KodBeruvchi:
@@ -586,7 +589,7 @@ def _yakuniy_toqnashuvlar(qatorlar):
                    if q.amal in (Qator.OZGARDI, Qator.YASHIRILDI) and q.mahsulot_id}
     sabablar = []
     for maydon, nomi in (("kod", "kod"), ("nom", "nom"), ("shtrix_kod", "shtrix kod"),
-                         ("tarozi_kodi", "tarozi kodi")):
+                         *([("tarozi_kodi", "tarozi kodi")] if TAROZI else [])):
         band = {}
         for pk, qiymat in Mahsulot.objects.values_list("pk", maydon):
             qiymat = ozgaradigan.get(pk, {}).get(maydon, qiymat)
@@ -804,9 +807,10 @@ def _harf(i):
     return chr(ord("A") + i)
 
 
-def excel_yoz(mahsulotlar, qarzdorlar=(), sotuvlar=False):
+def excel_yoz(mahsulotlar, qarzdorlar=(), sotuvlar=False, cheklar=0):
     """Tovarlardan (yoki bo'sh ro'yxatdan — shablon) .xlsx baytlari; 2-varoq — qarzdorlar,
-    `sotuvlar` bo'lsa 3-varoq — oxirgi 30 kunlik sotuv tarixi (faqat ma'lumot, yuklanmaydi)."""
+    `sotuvlar` bo'lsa 3-varoq — oxirgi 30 kunlik sotuv tarixi (faqat ma'lumot, yuklanmaydi);
+    `cheklar=N` bo'lsa o'sha varoqda 30 kun o'rniga oxirgi N ta chek."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Ombor"
@@ -825,7 +829,7 @@ def excel_yoz(mahsulotlar, qarzdorlar=(), sotuvlar=False):
         ws.append([m.kod, m.nom, m.birlik, m.qoldiq, m.narx, valyuta_yozuvi(m.valyuta),
                    m.kelish_narxi,
                    valyuta_yozuvi(m.kelish_valyutasi) if m.kelish_narxi is not None else None,
-                   m.shtrix_kod or None, m.tarozi_kodi or None,
+                   m.shtrix_kod or None, *([m.tarozi_kodi or None] if TAROZI else []),
                    m.olish_birligi if ikki else None, m.olish_miqdori if ikki else None,
                    "Ha" if m.faol else "Yo'q"])
         n += 1
@@ -850,16 +854,16 @@ def excel_yoz(mahsulotlar, qarzdorlar=(), sotuvlar=False):
         dv.add(f"{h}2:{h}{oxiri}")
     from .excel_qarzdor import varaq_yoz
     varaq_yoz(wb, qarzdorlar)
-    if sotuvlar:
+    if sotuvlar or cheklar:
         from .excel_sotuv import varaq_yoz as sotuv_varaq
-        sotuv_varaq(wb)
-    _yoriqnoma(wb)
+        sotuv_varaq(wb, soni=cheklar)
+    _yoriqnoma(wb, cheklar)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
-def _yoriqnoma(wb):
+def _yoriqnoma(wb, cheklar=0):
     ws = wb.create_sheet("Yo'riqnoma")
     ws.column_dimensions["A"].width = 18
     ws.column_dimensions["B"].width = 95
@@ -878,8 +882,8 @@ def _yoriqnoma(wb):
                          "katak — kelish narxi noma'lum."),
         ("Kelish valyutasi", "UZS yoki USD. Bo'sh bo'lsa tovarning valyutasi olinadi."),
         ("Shtrix kod", "Zavod shtrixi (8, 12, 13 yoki 14 raqam). Bo'sh — shtrixi yo'q."),
-        ("Tarozi kodi", "Tarozi etiketkalaridagi doimiy raqam (000001 …). Eski etiketkalar "
-                        "o'qilishi uchun o'zgartirmang; bo'sh bo'lsa tarozi o'zi beradi."),
+        *([("Tarozi kodi", "Tarozi etiketkalaridagi doimiy raqam (000001 …). Eski etiketkalar "
+                           "o'qilishi uchun o'zgartirmang; bo'sh bo'lsa tarozi o'zi beradi.")] if TAROZI else []),
         ("Olish birligi", "Tovar boshqa birlikda olinsa (rulon, pachka). Bo'sh — sotuv "
                           "birligining o'zi."),
         ("Bittasida", "1 olish birligida nechta sotuv birligi bor: 1 rulon = 100 metr."),
@@ -900,7 +904,8 @@ def _yoriqnoma(wb):
                                "Qarzdor familiya + ism + telefon bo'yicha topiladi, bo'lmasa yangisi "
                                "qo'shiladi; qolgan qarz fayldagidek bo'ladi (farq «Boshlang'ich qarz» "
                                "yoki to'lov bo'lib yoziladi). Faylda yo'q qarzdorlarga tegilmaydi."),
-        ("Sotuvlar varag'i", "Oxirgi 30 kunlik sotuv tarixi: har qator — chekdagi bitta tovar. Chekning "
+        ("Sotuvlar varag'i", (f"Oxirgi {cheklar} ta chek" if cheklar else "Oxirgi 30 kunlik sotuv tarixi") +
+                             ": har qator — chekdagi bitta tovar. Chekning "
                              "puli (to'landi / qarzga) chekning birinchi qatorida. Faqat ma'lumot uchun — "
                              "fayl qayta yuklanganda bu varaq o'qilmaydi."),
     ]:

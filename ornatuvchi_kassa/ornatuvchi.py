@@ -8,7 +8,7 @@ kerak emas — hammasi joriy foydalanuvchiga o'rnatiladi:
     (POST /qurilmalar/kassa-agent/ulash/; parol hech qayerda saqlanmaydi);
   * yordamchi %LOCALAPPDATA%\\BizaroPOS-Kassa (kassa) yoki %LOCALAPPDATA%\\Xozmag-Server
     (server) ga yoziladi — bir kompyuterda ikkalasi ham alohida o'rnatilishi mumkin;
-  * Desktopda «Xozmag Kassa» / «Xozmag Server» yorlig'i — saytni ochadi va
+  * Desktopda «BizaroPOS Xozmag Kassa» / «… Server» yorlig'i — saytni ochadi va
     yordamchi ishlayotganini ta'minlaydi;
   * Windows'ga kirishda avtomatik ishga tushadi (HKCU\\...\\Run);
   * har 5 daqiqada nazorat (Task Scheduler) — yordamchi yopilib qolsa qayta ochadi.
@@ -42,8 +42,9 @@ RUN_KALITI = r'Software\Microsoft\Windows\CurrentVersion\Run'
 PAPKALAR = {'kassa': 'BizaroPOS-Kassa', 'server': 'Xozmag-Server'}
 RUN_NOMLARI = {'kassa': 'XozmagKassa', 'server': 'XozmagServer'}
 VAZIFALAR = {'kassa': 'XozmagKassaNazorat', 'server': 'XozmagServerNazorat'}
-YORLIQLAR = {'kassa': ('Xozmag Kassa (by network).lnk', 'Xozmag Kassa.lnk', 'BizaroPOS Kassa.lnk'),
-             'server': ('Xozmag Server (by network).lnk', 'Xozmag Server.lnk')}
+YORLIQLAR = {'kassa': ('BizaroPOS Xozmag Kassa.lnk', 'Xozmag Kassa (by network).lnk', 'Xozmag Kassa.lnk',
+                       'BizaroPOS Kassa.lnk'),
+             'server': ('BizaroPOS Xozmag Server.lnk', 'Xozmag Server (by network).lnk', 'Xozmag Server.lnk')}
 NO_WINDOW = 0x08000000
 PS = str(Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe')
 
@@ -57,8 +58,8 @@ def manba():
 
 
 VARIANTLAR = {
-    'kassa': {'rol': 'kassa', 'nom': 'Xozmag Kassa (by network)', 'login': 'kassa', 'tavsif': 'Kassa kompyuteri'},
-    'server': {'rol': 'server', 'nom': 'Xozmag Server (by network)', 'login': 'server', 'tavsif': 'Asosiy (server) kompyuter'},
+    'kassa': {'rol': 'kassa', 'nom': 'BizaroPOS Xozmag Kassa', 'login': 'kassa', 'tavsif': 'Kassa kompyuteri'},
+    'server': {'rol': 'server', 'nom': 'BizaroPOS Xozmag Server', 'login': 'server', 'tavsif': 'Asosiy (server) kompyuter'},
 }
 
 
@@ -258,7 +259,7 @@ def vazifa_xml(target):
     boshlanish = time.strftime('%Y-%m-%dT%H:%M:00')
     return f'''<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Xozmag kassa yordamchisi ishlab turganini har 5 daqiqada tekshiradi.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>BizaroPOS Xozmag kassa yordamchisi ishlab turganini har 5 daqiqada tekshiradi.</Description></RegistrationInfo>
   <Triggers>
     <TimeTrigger>
       <Repetition><Interval>PT5M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
@@ -401,7 +402,7 @@ def oyna(args, rol):
     rol = dict(rol or VARIANTLAR['kassa'])
     nom = rol['nom']
     root = tk.Tk()
-    root.title('Xozmag — o‘rnatuvchi' if tanlash else f'{nom} — o‘rnatuvchi')
+    root.title('BizaroPOS Xozmag — o‘rnatuvchi' if tanlash else f'{nom} — o‘rnatuvchi')
     root.resizable(False, False)
     try:
         root.iconbitmap(str(manba() / 'bizaropos.ico'))
@@ -410,7 +411,7 @@ def oyna(args, rol):
     f = ttk.Frame(root, padding=18)
     f.grid(sticky='nsew')
     f.columnconfigure(1, weight=1)
-    sarlavha = ttk.Label(f, text='Xozmag' if tanlash else nom, font=('Segoe UI', 14, 'bold'))
+    sarlavha = ttk.Label(f, text='BizaroPOS Xozmag' if tanlash else nom, font=('Segoe UI', 14, 'bold'))
     sarlavha.grid(row=0, column=0, columnspan=2, sticky='w')
     v = versiya()
     ttk.Label(f, text=f'Sayt: {urllib.parse.urlsplit(args.url).netloc}' + (f'   ·   v{v}' if v else ''),
@@ -519,7 +520,7 @@ def oyna(args, rol):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description='Xozmag o‘rnatuvchisi (Kassa yoki Server)')
+    ap = argparse.ArgumentParser(description='BizaroPOS Xozmag o‘rnatuvchisi (Kassa yoki Server)')
     ap.add_argument('--rol', choices=sorted(VARIANTLAR), default='',
                     help='kassa yoki server; berilmasa oynada tanlanadi (--jim da: kassa)')
     ap.add_argument('--url', default=SAYT)

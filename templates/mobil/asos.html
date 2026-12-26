@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <meta name="format-detection" content="telephone=no">
-  <title>{% block sarlavha %}Ulug'bek Xozmag{% endblock %}</title>
+  <title>{% block sarlavha %}{{ brend.NOM }}{% endblock %}</title>
+  <link rel="icon" href="{% statik 'img/bizaropos.ico' %}">
   <link rel="stylesheet" href="{% statik 'css/uslub.css' %}">
   <link rel="stylesheet" href="{% statik 'css/mobil.css' %}">
   {% block uslub %}{% endblock %}
@@ -17,7 +18,7 @@
 {% with bolim=request.resolver_match.view_name %}
   <header class="m-tepa">
     <span class="m-belgi"><svg class="ikon"><use href="#i-dokon"></use></svg></span>
-    <span class="m-nom">Ulug'bek Xozmag</span>
+    <span class="m-nom">{{ brend.NOM }}</span>
     {% include "xabar/_qongiroq.html" %}
     <button type="button" class="m-tugma" id="mavzu-richag" aria-pressed="true" aria-label="Kechki ko'rinish">
       <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>

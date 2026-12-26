@@ -1,18 +1,15 @@
 {% extends "base.html" %}
-{% block sarlavha %}SMS xabarnoma — Ulug'bek Xozmag{% endblock %}
+{% block sarlavha %}SMS xabarnoma — {{ brend.NOM }}{% endblock %}
 {% block tana %}
 <div class="sahifa-keng">
   <div class="sarlavha">
     SMS xabarnoma
-    <span class="kichik">«BizaroPOS Xozmag» ilovasi o'rnatilgan telefonlar: {{ telefonlar|length }} ta</span>
+    <span class="kichik">«{{ brend.NOM }}» ilovasi o'rnatilgan telefonlar: {{ telefonlar|length }} ta</span>
   </div>
 
   {% if apk %}
   <div class="quti">
     <h2>Telefon ilovasi <span class="nishon">{{ apk.versiya }}</span></h2>
-    {% if qolda_yangilanadi %}
-      <div class="xabar warning" style="margin:10px 0"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>Eski ilovali telefon bor. Shu faylni telefonda oching va eskisining ustiga o'rnating. Eskisini o'chirmang: o'chirilsa, telefonni qaytadan tanlashga to'g'ri keladi.</span></div>
-    {% endif %}
     <p>1.5.0 dan boshlab ilova yangi versiya chiqqanini o'zi biladi va yangilashni so'raydi.</p>
     <a class="tugma" style="margin-top:10px" href="{% url 'qarz:sms_ilova' %}" download>APK faylni yuklab olish ({{ apk.hajm|filesizeformat }})</a>
   </div>
@@ -102,7 +99,23 @@
               <div class="sust">Amaldagisi: <span style="white-space:nowrap">{{ t.amaldagisi.belgi_korinishi }}</span></div>
             {% endif %}</td>
           <td>{% if t.versiya %}{{ t.versiya }}{% else %}<span class="sust">eski, yangilang</span>{% endif %}
-            {% if t.ilovasi_eski %}<div><span class="nishon ogoh">Yangilash kerak</span></div>{% endif %}</td>
+            {% if t.soralgan %}
+              <div><span class="nishon">So'rov yuborildi</span></div>
+              <div class="sust">{{ t.yangilash_vaqti|date:"d.m.Y H:i" }}. Telefonda tasdiqlang.</div>
+            {% elif t.ilovasi_eski and t.ozi_yangilanadi %}
+              <form method="post" action="{% url 'qarz:sms_yangilash' %}" style="margin-top:6px" data-bir-marta>
+                {% csrf_token %}<input type="hidden" name="belgi" value="{{ t.belgi }}">
+                <button class="tugma kichik asosiy" type="submit">Yangilash</button>
+              </form>
+            {% elif t.ilovasi_eski %}
+              {# 1.5.0 dan eski ilova so'rovni tushunmaydi: fayl telefonda qo'lda o'rnatiladi #}
+              <details class="qolda-yangilash">
+                <summary class="tugma kichik asosiy">Yangilash</summary>
+                <div class="sust">Bu versiya saytdan yangilanmaydi. Shu telefonning brauzerida mana bu sahifani ochib,
+                  <a href="{% url 'qarz:sms_ilova' %}" download>APK faylni yuklab oling</a> va eskisining ustiga o'rnating.
+                  Eskisini o'chirmang: o'chirilsa, telefonni qaytadan tanlash kerak bo'ladi.</div>
+              </details>
+            {% endif %}</td>
           <td style="white-space:nowrap">{{ t.belgi_korinishi }}</td>
           <td>{{ t.oxirgi_aloqa|date:"d.m.Y H:i" }}</td>
           <td>
@@ -134,7 +147,7 @@
     telefon bo'lsa, chiqarishdan oldin belgisini ilova ekranidan solishtiring.</p>
   {% endif %}
   {% else %}
-  <div class="quti bosh-holat">Hali telefon yo'q. Telefonda «BizaroPOS Xozmag» ilovasini oching, o'zi shu yerda chiqadi.</div>
+  <div class="quti bosh-holat">Hali telefon yo'q. Telefonda «{{ brend.NOM }}» ilovasini oching, o'zi shu yerda chiqadi.</div>
   {% endif %}
 </div>
 {% endblock %}

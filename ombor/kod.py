@@ -28,6 +28,7 @@ Tarozi shtrixining tuzilishi (13 raqam, EAN-13):
 
 Prefiks `2` — GS1 da do'kon o'zi bosadigan kodlar uchun ajratilgan
 (20–29), shuning uchun hech qanday zavod kodi bilan to'qnashmaydi.
+Tarozisiz do'konda (config/brend.py: TAROZI) bu shtrix oddiy kod hisoblanadi.
 
 3. **Rang (kolerovka) cheki** — rang mashinasi yonida chop etiladi
    (`rang/`), mijoz uni kassaga olib keladi. Skanerlansa chekdagi baza
@@ -41,6 +42,8 @@ Prefiks `2` — GS1 da do'kon o'zi bosadigan kodlar uchun ajratilgan
 """
 from collections import namedtuple
 from decimal import Decimal
+
+from config.brend import TAROZI
 
 from .models import KOD_MAX, KOD_UZUNLIK, Mahsulot, kod_yasa
 
@@ -164,7 +167,7 @@ def topish(kiritilgan):
         return Natija(factory, None, 'shtrix', None)
 
     # 1. Tarozi etiketkasi (og'irlik bilan)
-    plu, miqdor = shtrixni_ochish(matn)
+    plu, miqdor = shtrixni_ochish(matn) if TAROZI else (None, None)
     if plu:
         # Visible PLU order can change; printed weight labels keep their stable
         # barcode identity. Never resolve an old barcode to a newly reused code.

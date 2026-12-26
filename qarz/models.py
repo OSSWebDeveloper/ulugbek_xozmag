@@ -259,6 +259,9 @@ class SmsTelefon(models.Model):
     # `id` — Android'ning subscriptionId si: SIM almashtirilsa boshqa bo'ladi, o'rni esa o'zgarmaydi
     sim = models.IntegerField("Tanlangan SIM", null=True, blank=True)
     sim_nomi = models.CharField("Tanlangan SIM nomi", max_length=50, blank=True)
+    # «Yangilash» bosilgan: qaysi versiyaga va qachon. Yangirog'i chiqsa so'rov eskiradi, tugma qaytadi
+    yangilash_versiya = models.CharField("So'ralgan yangilanish", max_length=12, blank=True)
+    yangilash_vaqti = models.DateTimeField("Yangilash so'ralgan vaqt", null=True, blank=True)
 
     class Meta:
         verbose_name = "SMS telefoni"

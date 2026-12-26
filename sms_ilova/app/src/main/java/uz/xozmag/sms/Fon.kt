@@ -52,7 +52,8 @@ fun saytApi(c: Context, s: Sozlama, bolim: String = "") =
 /** Ilova eskirgan bo'lsa eslatadi. SMS jo'natishga ta'sir qilmaydi. */
 private fun yangilashniEslat(c: Context, s: Sozlama) {
     val y = s.yangiIlova ?: return
-    if (!eslatishKerak(Vaqt.hozir(), s.oxirgiEslatma)) return
+    if (!eslatishKerak(y, Vaqt.hozir(), s.oxirgiEslatma, s.korilganSorov)) return
+    s.korilganSorov = y.soralgan
     s.oxirgiEslatma = System.currentTimeMillis()
     xabarBer(c, "Ilovani yangilash kerak", "Yangi versiya chiqdi: ${y.versiya}. Ilovani oching va «Yangilash» ni bosing",
         YANGILASH_RAQAMI)

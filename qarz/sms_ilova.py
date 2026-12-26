@@ -16,6 +16,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.http import FileResponse, Http404
 from django.views.decorators.http import require_safe
 
+OZI_YANGILANADI = (1, 5)        # undan eski ilova yangilashni bilmaydi, unga APK qo'lda o'rnatiladi
 VERSIYA = re.compile(r"\d{1,3}\.\d{1,2}\.\d{1,2}")
 
 

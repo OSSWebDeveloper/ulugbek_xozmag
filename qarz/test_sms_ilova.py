@@ -10,7 +10,10 @@ from django.conf import settings
 from django.test import Client, SimpleTestCase
 from django.urls import reverse
 
+from config import brend
+
 from . import sms_ilova
+from .models import SmsTelefon
 from .test_sms import SmsAsos
 
 APK = b"PK soxta apk"
@@ -42,7 +45,7 @@ class MalumotTest(IlovaAsos):
         self.qoy()
         self.qarzdor()
         j = Client().post(reverse("qarz:sms_navbat"), "{}", content_type="application/json",
-                          HTTP_AUTHORIZATION="Bearer " + self.kalit, HTTP_USER_AGENT="XozmagSms/1.3.1 (TECNO LH6n)")
+                          HTTP_AUTHORIZATION="Bearer " + self.kalit, HTTP_USER_AGENT=f"{brend.SMS_ILOVA}/1.3.1 (TECNO LH6n)")
         self.assertTrue(j.json()["ochiq"])
         self.assertEqual(len(j.json()["xabarlar"]), 1)
 
@@ -72,26 +75,80 @@ class MalumotTest(IlovaAsos):
 
 
 class SahifaTest(IlovaAsos):
-    def test_eski_telefon_korinadi(self):
-        self.kir()
-        self.ulan("b", "XozmagSms/1.4.0 (TECNO LH6n)")
-        j = self.client.get(reverse("qarz:sms"))
-        self.assertNotContains(j, reverse("qarz:sms_ilova"))
-        self.assertNotContains(j, "Yangilash kerak")
-        self.qoy()
-        j = self.client.get(reverse("qarz:sms"))
-        self.assertContains(j, f'href="{reverse("qarz:sms_ilova")}"')
-        self.assertContains(j, "Yangilash kerak", count=1)
-        self.assertContains(j, "Eskisini o'chirmang")
+    """Jadvaldagi «Yangilash»: faqat ilovasi eskirgan telefonda."""
 
-    def test_ozi_yangilanadigan_va_yangi_telefon(self):
+    def setUp(self):
+        super().setUp()
         self.kir()
+
+    def telefon(self, harf, versiya):
+        self.ulan(harf, f"XozmagSms/{versiya} (TECNO LH6n)")
+        return SmsTelefon.objects.get(versiya=versiya)
+
+    def sahifa(self):
+        return self.client.get(reverse("qarz:sms"))
+
+    def bos(self, telefon):
+        return self.client.post(reverse("qarz:sms_yangilash"), {"belgi": telefon.belgi}, follow=True)
+
+    def test_yangi_versiyada_tugma_yoq(self):
+        t = self.telefon("b", "1.6.0")
+        self.assertNotContains(self.sahifa(), reverse("qarz:sms_ilova"))      # saytda APK yo'q
         self.qoy()
-        self.ulan("b", "XozmagSms/1.5.0 (HONOR ALI-NX1)")
-        self.ulan("c", "XozmagSms/1.6.0 (TECNO LH6n)")
-        j = self.client.get(reverse("qarz:sms"))
-        self.assertContains(j, "Yangilash kerak", count=1)
-        self.assertNotContains(j, "Eskisini o'chirmang")    # 1.5.0 o'zi yangilanadi
+        j = self.sahifa()
+        self.assertContains(j, f'href="{reverse("qarz:sms_ilova")}"', count=1)
+        self.assertNotContains(j, "Yangilash</")
+        self.assertContains(self.bos(t), "eng yangi versiyada")
+        t.refresh_from_db()
+        self.assertIsNone(t.yangilash_vaqti)
+
+    def test_1_5_dan_eskisiga_qolda_ornatish(self):
+        self.qoy()
+        t = self.telefon("b", "1.4.0")
+        j = self.sahifa()
+        self.assertContains(j, "Yangilash</summary>", count=1)
+        self.assertContains(j, "Eskisini o'chirmang")
+        self.assertNotContains(j, reverse("qarz:sms_yangilash"))
+        self.assertNotContains(self.bos(t), "So'rov yuborildi")
+        t.refresh_from_db()
+        self.assertIsNone(t.yangilash_vaqti)
+
+    def test_sorov_telefonga_yetadi_va_yangilangach_yoqoladi(self):
+        m = self.qoy()
+        t = self.telefon("b", "1.5.0")
+        j = self.sahifa()
+        self.assertContains(j, "Yangilash</button>", count=1)
+        self.assertNotContains(j, "Eskisini o'chirmang")
+        self.assertContains(self.bos(t), "So'rov yuborildi")
+        t.refresh_from_db()
+        j = self.sahifa()
+        self.assertContains(j, "So'rov yuborildi", count=1)
+        self.assertNotContains(j, "Yangilash</button>")
+        # Tanlanmagan telefon ham so'rovni oladi, boshqa telefonga u bormaydi
+        self.assertEqual(self.post("ulash", kalit="b" * 64).json()["ilova"],
+                         m | {"soralgan": int(t.yangilash_vaqti.timestamp())})
+        self.assertEqual(self.post("ulash").json()["ilova"], m)
+        self.telefon("b", "1.6.0")
+        j = self.sahifa()
+        self.assertNotContains(j, "So'rov yuborildi")
+        self.assertNotContains(j, "Yangilash</button>")
+
+    def test_yangiroq_versiya_chiqsa_tugma_qaytadi(self):
+        self.qoy()
+        t = self.telefon("b", "1.5.0")
+        self.bos(t)
+        SmsTelefon.objects.filter(pk=t.pk).update(yangilash_versiya="1.5.1")    # o'sha paytda yangisi 1.5.1 edi
+        self.assertContains(self.sahifa(), "Yangilash</button>", count=1)
+        self.assertNotIn("soralgan", self.post("ulash", kalit="b" * 64).json()["ilova"])
+
+    def test_begona_soray_olmaydi(self):
+        self.qoy()
+        t = self.telefon("b", "1.5.0")
+        self.assertEqual(self.client.get(reverse("qarz:sms_yangilash")).status_code, 405)
+        self.assertEqual(self.client.post(reverse("qarz:sms_yangilash"), {"belgi": "yoq"}).status_code, 404)
+        Client().post(reverse("qarz:sms_yangilash"), {"belgi": t.belgi})
+        t.refresh_from_db()
+        self.assertIsNone(t.yangilash_vaqti)
 
 
 class ChiqarTest(SimpleTestCase):

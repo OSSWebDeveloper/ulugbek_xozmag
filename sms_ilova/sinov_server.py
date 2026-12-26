@@ -16,10 +16,12 @@ import threading
 from datetime import timedelta
 from pathlib import Path
 
-papka = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-os.environ["XOZMAG_MALUMOT"] = papka.name  # bo'sh baza, do'kon bazasi emas
-os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from config import brend  # noqa: E402
+
+papka = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+os.environ[brend.MUHIT + "MALUMOT"] = papka.name  # bo'sh baza, do'kon bazasi emas
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 
 import django  # noqa: E402
 
@@ -32,6 +34,7 @@ from django.core.management import call_command  # noqa: E402
 from django.core.wsgi import get_wsgi_application  # noqa: E402
 from django.http import HttpResponse  # noqa: E402
 from django.urls import path  # noqa: E402
+from django.utils import timezone  # noqa: E402
 from socketserver import ThreadingMixIn  # noqa: E402
 from wsgiref.simple_server import WSGIServer, make_server  # noqa: E402
 
@@ -104,10 +107,19 @@ def ilova(request, versiya):
     return HttpResponse("ok")
 
 
+@login_not_required
+def yangila(request, belgi):
+    """Saytda «Yangilash» bosildi."""
+    SmsTelefon.objects.filter(belgi=belgi).update(yangilash_versiya=sms_ilova.malumot()["versiya"],
+                                                  yangilash_vaqti=timezone.now())
+    return HttpResponse("ok")
+
+
 urls.urlpatterns[:0] = [path("sinov/boshla/", boshla), path("sinov/tanla/<str:belgi>/", tanla),
                        path("sinov/sim/<str:belgi>/<int:pk>/", sim), path("sinov/ikki_soat/", ikki_soat),
                        path("sinov/qoldiq/<int:son>/", qoldiq),
-                       path("sinov/ilova/<str:versiya>/", ilova)]
+                       path("sinov/ilova/<str:versiya>/", ilova),
+                       path("sinov/yangila/<str:belgi>/", yangila)]
 boshla(None)
 
 

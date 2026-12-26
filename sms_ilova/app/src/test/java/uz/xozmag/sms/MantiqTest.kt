@@ -82,9 +82,9 @@ class DaftarTest {
 
 class AgentTest {
     @Test fun sarlavhaga_sigadi() {
-        assertEquals("XozmagSms/1.2.0 (TECNO LH6n)", agent("1.2.0", "TECNO LH6n"))
-        assertEquals("XozmagSms/1.2.0 (Android)", agent("1.2.0", "Телефон"))
-        assertEquals("XozmagSms/1.2.0 (${"x".repeat(60)})", agent("1.2.0", "x\n".repeat(70)))
+        assertEquals("${BuildConfig.AGENT}/1.2.0 (TECNO LH6n)", agent("1.2.0", "TECNO LH6n"))
+        assertEquals("${BuildConfig.AGENT}/1.2.0 (Android)", agent("1.2.0", "Телефон"))
+        assertEquals("${BuildConfig.AGENT}/1.2.0 (${"x".repeat(60)})", agent("1.2.0", "x\n".repeat(70)))
     }
 }
 
@@ -135,12 +135,17 @@ class YangilashTest {
     @Test fun kuniga_bir_marta_kunduzi_eslatadi() {
         val v = ZonedDateTime.of(2027, 1, 6, 12, 0, 0, 0, Vaqt.ZONA)
         fun ms(t: ZonedDateTime) = t.toInstant().toEpochMilli()
-        assertTrue(eslatishKerak(v, 0))
-        assertFalse(eslatishKerak(v, ms(v.minusHours(3))))
-        assertTrue(eslatishKerak(v, ms(v.minusHours(21))))
-        assertTrue(eslatishKerak(v, ms(v.plusDays(3))))      // telefon soati orqaga surilgan
-        assertFalse(eslatishKerak(v.withHour(8), 0))
-        assertFalse(eslatishKerak(v.withHour(21), 0))
+        assertTrue(eslatishKerak(y, v, 0, 0))
+        assertFalse(eslatishKerak(y, v, ms(v.minusHours(3)), 0))
+        assertTrue(eslatishKerak(y, v, ms(v.minusHours(21)), 0))
+        assertTrue(eslatishKerak(y, v, ms(v.plusDays(3)), 0))      // telefon soati orqaga surilgan
+        assertFalse(eslatishKerak(y, v.withHour(8), 0, 0))
+        assertFalse(eslatishKerak(y, v.withHour(21), 0, 0))
+        // Saytda «Yangilash» bosildi: vaqtga qaramay darrov, lekin har bosilganga bittadan
+        val s = y.copy(soralgan = 500)
+        assertTrue(eslatishKerak(s, v.withHour(23), ms(v.withHour(22)), 0))
+        assertFalse(eslatishKerak(s, v.withHour(23), ms(v.withHour(22)), 500))
+        assertTrue(eslatishKerak(s.copy(soralgan = 600), v, ms(v), 500))
     }
 
     @Test fun yuklangan_fayl_tekshiriladi() {
@@ -279,7 +284,10 @@ class SaytBilanTest {
         assertTrue(butunmi(fayl, yangi!!))
         fayl.delete()
         sinov("tanla/${belgi(kalit)}")
+        assertEquals(0L, yangi!!.soralgan)
+        sinov("yangila/${belgi(kalit)}")
         assertEquals(12, motor(api).ishla().jonatildi)
+        assertTrue(yangi!!.soralgan > 0)
     }
 
     /** SIM saytda tanlanadi; u telefondan olinsa SMS to'xtaydi, qaytarilsa o'zi davom etadi. */

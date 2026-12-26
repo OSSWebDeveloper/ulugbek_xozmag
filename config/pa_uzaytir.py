@@ -3,9 +3,10 @@
 Bepul akkauntda sayt har oy qo'lda uzaytirilmasa o'chadi. Bu modul egasining PA login/paroli bilan
 www.pythonanywhere.com ga kirib, Web sahifasidagi sariq tugma yuboradigan so'rovni yuboradi.
 
-Login/parol repozitoriyda EMAS: serverda `XOZMAG_MALUMOT/.pa_kirish` faylida (JSON: login, parol)
-turadi — uni joylash skripti egasining kompyuteridagi `%USERPROFILE%\\.xozmag_pa_kirish` dan yuklaydi.
-Kuniga bir marta, 20:00 dagi zaxira so'rovi bilan birga fon oqimida ishga tushadi (`kunlik_uzaytir`).
+Login/parol repozitoriyda EMAS: serverda `…_MALUMOT/.pa_kirish` faylida (JSON: login, parol)
+turadi — uni joylash skripti egasining kompyuteridagi `%USERPROFILE%\\.<nom>_pa_kirish` dan yuklaydi.
+Kuniga bir marta, kassa yordamchisining 20:00 dagi zaxira so'roviga javobdan keyin ishga tushadi
+(`config/zaxira.py` -> `kunlik_uzaytir`): do'kon kompyuteri bir oy yoqilmasa sayt uzaytirilmaydi.
 """
 import html
 import http.cookiejar
@@ -46,10 +47,10 @@ def _ochiq_sana(matn):
 
 def uzaytir(login, parol, domen=None, timeout=60):
     """PA ga kirib web-ilovani 1 oyga uzaytiradi. Natija: (oldingi_sana, yangi_sana)."""
-    domen = domen or f'{login}.pythonanywhere.com'
+    domen = (domen or f'{login}.pythonanywhere.com').lower()
     jar = http.cookiejar.CookieJar()
     ochuvchi = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    ochuvchi.addheaders = [('User-Agent', 'xozmag-uzaytiruvchi/1.0')]
+    ochuvchi.addheaders = [('User-Agent', 'bizaropos-uzaytiruvchi/1.0')]
 
     def sorov(yol, malumot=None):
         url = PA + yol
@@ -66,14 +67,17 @@ def uzaytir(login, parol, domen=None, timeout=60):
     if 'name="auth-password"' in matn or '/login/' in manzil:
         raise UzaytirishXatosi('PythonAnywhere ga kirib bo‘lmadi (login yoki parol noto‘g‘ri, yoki 2 bosqichli tasdiq yoqilgan)')
 
-    _, sahifa = sorov(f'/user/{login}/webapps/')
+    # PA /user/<nom>/ da harflarni farqlaydi: aniq nom kirgandan keyingi manzildan olinadi.
+    m = re.search(r'/user/([^/?#]+)/', manzil)
+    veb = f'/user/{m.group(1) if m else login}/webapps/'
+    _, sahifa = sorov(veb)
     oldin = _ochiq_sana(sahifa)
     amallar = [html.unescape(a) for a in re.findall(r'action="([^"]*/extend/?)"', sahifa)]
-    amal = next((a for a in amallar if domen in a), amallar[0] if amallar else None)
+    amal = next((a for a in amallar if domen in a.lower()), amallar[0] if amallar else None)
     if not amal:
         raise UzaytirishXatosi('Web sahifasida uzaytirish tugmasi (extend) topilmadi')
     sorov(amal, {'csrfmiddlewaretoken': _csrf(jar)})
-    _, sahifa = sorov(f'/user/{login}/webapps/')
+    _, sahifa = sorov(veb)
     keyin = _ochiq_sana(sahifa)
     if not keyin:
         raise UzaytirishXatosi('Uzaytirishdan keyin o‘chish sanasi o‘qilmadi')
@@ -113,7 +117,7 @@ def _ishla(bugun):
 
 
 def kunlik_uzaytir(fon=True):
-    """Hostda (`XOZMAG_HOST`) va login fayli bo'lsa, kuniga bir marta muvaffaqiyatli uzaytiradi.
+    """Hostda (`…_HOST`) va login fayli bo'lsa, kuniga bir marta muvaffaqiyatli uzaytiradi.
 
     Bugun allaqachon muvaffaqiyatli bo'lgan bo'lsa yoki boshqa oqim ishlayotgan bo'lsa hech narsa qilmaydi.
     """

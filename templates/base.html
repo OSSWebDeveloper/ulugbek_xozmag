@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>{% block sarlavha %}Ulug'bek Xozmag{% endblock %}</title>
+  <title>{% block sarlavha %}{{ brend.NOM }}{% endblock %}</title>
+  <link rel="icon" href="{% statik 'img/bizaropos.ico' %}">
   <link rel="stylesheet" href="{% statik 'css/uslub.css' %}">
   {% block uslub %}{% endblock %}
 </head>
@@ -13,7 +14,7 @@
 {% with bolim=request.resolver_match.url_name ilova=request.resolver_match.app_name %}
 
   <aside class="yon-menyu">
-    <span class="logo" title="Ulug'bek Xozmag">
+    <span class="logo" title="{{ brend.NOM }}">
       <svg class="ikon"><use href="#i-dokon"></use></svg>
     </span>
 
@@ -43,10 +44,12 @@
       <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/></svg> Qurilmalar
     </a>
 
+    {% if not lokal %}
     <a class="menyu-tugma {% if ilova == 'qarz' and bolim == 'sms' %}faol{% endif %}"
        href="{% url 'qarz:sms' %}">
       <svg class="ikon"><use href="#i-sms"></use></svg> SMS xabarnoma
     </a>
+    {% endif %}
 
     <a class="menyu-tugma {% if bolim == 'akkaunt_sozlamalar' %}faol{% endif %}" href="{% url 'akkaunt_sozlamalar' %}"><svg class="ikon"><use href="#i-odamlar"></use></svg> Login / Parol</a>
     {% include "xabar/_qongiroq.html" with menyu=1 %}

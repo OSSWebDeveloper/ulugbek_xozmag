@@ -8,10 +8,16 @@ Sinovlar **tarmoqqa chiqmaydi**: kassa sahifasi Markaziy bankdan dollar
 kursini so'raydi, sinovda u o'chirib qo'yiladi. Kursni sinaydigan testlar
 `bankdan_sora()` ni o'zi almashtiradi.
 """
+from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+
+from config import brend
+
+# Tarozi o'chiq do'konda (config/brend.py) tarozi testlari o'tkazib yuboriladi
+tarozili = skipUnless(brend.TAROZI, "bu do'konda tarozi o'chiq")
 
 
 class KirganTest(TestCase):

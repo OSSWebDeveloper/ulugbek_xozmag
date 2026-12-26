@@ -1,4 +1,4 @@
-Xozmag kassa yordamchisi (Windows 10/11, 64-bit)
+BizaroPOS Xozmag kassa yordamchisi (Windows 10/11, 64-bit)
 
 Sayt internetda: https://xozmag.pythonanywhere.com
 Yordamchi har bir kompyuterning USB chek/etiketka printeriga xizmat qiladi:
@@ -14,7 +14,7 @@ O'RNATISH (asosiy usul — o'rnatuvchi exe)
    kerak emas. Parol hech qayerda saqlanmaydi.
 3. O'rnatuvchi:
    - yordamchini %LOCALAPPDATA%\BizaroPOS-Kassa ga yozadi (eskisini to'xtatib);
-   - Desktopda «Xozmag Kassa (by network)» yoki «Xozmag Server (by network)» yorlig'ini yaratadi —
+   - Desktopda «BizaroPOS Xozmag Kassa» yoki «BizaroPOS Xozmag Server» yorlig'ini yaratadi —
      u saytni brauzerda ochadi va yordamchi ishlayotganini ta'minlaydi;
    - Windows'ga kirganda yordamchini o'zi ishga tushiradi;
    - har 5 daqiqada tekshiradi: yordamchi yopilib qolgan bo'lsa qayta ochadi.

@@ -5,11 +5,12 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from config.sinov import KirganTest
+from config.sinov import KirganTest, tarozili
 from config import rongta
 from ombor.models import Mahsulot
 
 
+@tarozili
 class RongtaTests(KirganTest):
     def test_only_kg_sale_unit_and_sale_price_are_sent(self):
         Mahsulot.objects.create(nom='Dona', birlik='dona', narx=100)
@@ -108,6 +109,7 @@ class RongtaTests(KirganTest):
         self.assertContains(self.client.get('/qurilmalar/'), 'id="rongta-tayyor"')
 
 
+@tarozili
 class RongtaAgentTests(KirganTest):
     """Sayt hostda: tarozi bilan do'kondagi kassa yordamchisi ishlaydi."""
     KALIT = 'd' * 64

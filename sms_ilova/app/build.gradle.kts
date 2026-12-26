@@ -31,15 +31,16 @@ android {
     // Bitta manbadan ikki do'kon ilovasi. applicationId o'zgarmasin: o'zgarsa telefondagisi yangilanmaydi
     flavorDimensions += "dokon"
     productFlavors {
-        fun dokon(nom: String, paket: String, sayt: String, yozuv: String) = create(nom) {
+        fun dokon(nom: String, paket: String, sayt: String, yozuv: String, agent: String) = create(nom) {
             dimension = "dokon"
             applicationId = paket
             resValue("string", "nomi", yozuv)
             buildConfigField("String", "NOMI", "\"$yozuv\"")
+            buildConfigField("String", "AGENT", "\"$agent\"")     // saytdagi config/brend.py: SMS_ILOVA
             buildConfigField("String", "SAYT", "\"$sayt\"")
         }
-        dokon("xozmag", "uz.xozmag.sms", "https://xozmag.pythonanywhere.com", "BizaroPOS Xozmag")
-        dokon("aeq", "uz.aeq.sms", "https://mrclaydsmasterpiece.pythonanywhere.com", "BizaroPOS AEQ")
+        dokon("xozmag", "uz.xozmag.sms", "https://xozmag.pythonanywhere.com", "BizaroPOS Xozmag", "XozmagSms")
+        dokon("aeq", "uz.aeq.sms", "https://mrclaydsmasterpiece.pythonanywhere.com", "BizaroPOS AEQ", "AEQSms")
     }
     signingConfigs {
         if (kalitFayl.exists()) create("chiqarish") {
