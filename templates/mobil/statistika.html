@@ -10,6 +10,13 @@
 {% include "mobil/_grafik.html" with sarlavha="Tushum" %}
 
 <section class="m-quti">
+  <h2>Butun ombor puli <small>hozirgi qoldiq bo'yicha</small></h2>
+  <div data-foyda="{% url 'mobil:ombor_puli' %}?" data-bugun="{{ bugun|date:'Y-m-d' }}" aria-live="polite">
+    <p class="m-izoh">Hisoblanmoqda…</p>
+  </div>
+</section>
+
+<section class="m-quti">
   <h2>Eng ko'p sotilgan 10 tovar</h2>
   {% if top %}
   <ol class="m-top">

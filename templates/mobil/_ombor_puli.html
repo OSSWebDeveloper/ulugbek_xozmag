@@ -1,0 +1,8 @@
+{% load xozmag mobil %}
+<p class="m-izoh">Kelish narxida</p>
+<p class="m-katta">{{ kelish.som|pul }} <small>so'm</small></p>
+{% if kelish.dollar %}<p class="m-katta ikkinchi">{{ kelish.dollar|dollar }} <small>$</small></p>{% endif %}
+<p class="m-izoh">Sotish narxida</p>
+<p class="m-katta">{{ sotish.som|pul }} <small>so'm</small></p>
+{% if sotish.dollar %}<p class="m-katta ikkinchi">{{ sotish.dollar|dollar }} <small>$</small></p>{% endif %}
+{% if kirmagan %}<p class="m-izoh">{{ kirmagan|pul }} ta tovarning kelish narxi yozilmagan yoki xato, kelish puliga kirmagan.</p>{% endif %}

@@ -258,6 +258,19 @@ class QarzlarTests(Asos):
         self.assertEqual(r.context["keyingi"], "")
 
 
+class OmborPuliTests(Asos):
+    def test_valyutalar_aralashmaydi(self):
+        self.tovar("Bir", qoldiq=2)                                                     # 20000 dan olinib, 30000 dan sotiladi
+        self.tovar("Dollarda olingan", qoldiq=3, kelish_narxi=2, kelish_valyutasi="dollar")
+        self.tovar("Kelishi yo'q", qoldiq=1, kelish_narxi=None)
+        self.tovar("Tugagan", qoldiq=0)
+        self.assertContains(self.ol("statistika"), reverse("mobil:ombor_puli"))
+        r = self.ol("ombor_puli", kurs="12000")
+        self.assertEqual((r.context["kelish"]["som"], r.context["kelish"]["dollar"], r.context["sotish"]["som"]),
+                         (40000, 6, 180000))
+        self.assertContains(r, "1 ta tovarning kelish narxi")
+
+
 class AiTests(Asos):
     def setUp(self):
         super().setUp()

@@ -11,5 +11,6 @@ urlpatterns = [
     path("statistika/", views.statistika, name="statistika"),
     path("qarzlar/", views.qarzlar, name="qarzlar"),
     path("foyda/", views.foyda, name="foyda"),
+    path("ombor-puli/", views.ombor_puli, name="ombor_puli"),
     path("ai/", ai.sahifa, name="ai"),
 ]

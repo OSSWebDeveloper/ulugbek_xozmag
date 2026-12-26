@@ -194,6 +194,16 @@ def foyda(request):
                   {"kurs": kurs, "manba": manba, **hisobla(dan, gacha, kurs)})
 
 
+@require_GET
+def ombor_puli(request):
+    """Ombordagi hamma tovar puli (egasiga boradigan SMSdagi hisob). Hamma tovar o'qiladi, shuning uchun
+    sahifadan keyin alohida so'raladi. Kurs faqat adashgan kelish narxlarini ajratishga kerak."""
+    from qarz import sms_hisobot        # u shu moduldan foydalanadi
+    oxirgi = oxirgi_kurs()
+    kurs = kursni_oqi(request.GET.get("kurs")) or (oxirgi and oxirgi.qiymat)
+    return render(request, "mobil/_ombor_puli.html", sms_hisobot.ombor_puli(kurs))
+
+
 # ---------- Yordamchilar ----------
 
 def davr_oqi(request, standart):
