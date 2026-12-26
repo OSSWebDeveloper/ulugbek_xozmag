@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.37.0 — 2026-12-26
+
+Statistika: jami kelish puli va dollar kursini o'zgartirish
+
 ## 3.36.1 — 2026-12-26
 
 Ombor puli: qoldig'i xato yozilgan tovarlar hisobga kirmaydi
