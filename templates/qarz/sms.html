@@ -20,9 +20,10 @@
   </div>
 
   <div class="quti">
-    <h2>Kam qolgan tovarlar: do'kon egasiga SMS
+    <h2>Do'kon egasiga SMS
       {% if egasi %}<span class="nishon yashil">yoqilgan</span>{% else %}<span class="nishon">o'chiq</span>{% endif %}</h2>
-    <p>Tovar qoldig'i o'z chizig'iga yetsa shu raqamga SMS boradi (07:00–22:00, odatda 15 daqiqa ichida).
+    <p>Har kuni soat {{ hisobot_soati }}:00 dan keyin bitta hisobot SMSi boradi.</p>
+    <p>Tovar qoldig'i o'z chizig'iga yetsa ham SMS boradi (07:00–22:00, odatda 15 daqiqa ichida).
       Bir vaqtda tushganlari bitta SMSga yig'iladi. Chizig'i bor tovarlar: {{ chiziqli }} ta.</p>
     <form method="post" action="{% url 'qarz:sms_egasi' %}" class="qator" style="margin-top:var(--oraliq)" data-bir-marta>
       {% csrf_token %}
@@ -41,13 +42,14 @@
   {% if qoldiq_smslar %}
   <div class="jadval-quti">
     <table class="jadval">
-      <thead><tr><th>Vaqti</th><th>Kam qolgan tovarlar haqida SMS</th><th class="son">Tovarlar</th><th>Holati</th></tr></thead>
+      <thead><tr><th>Vaqti</th><th>Egasiga ketgan SMS</th><th class="son">Tovarlar</th><th>Holati</th></tr></thead>
       <tbody>
         {% for x in qoldiq_smslar %}
         <tr>
           <td style="white-space:nowrap">{{ x.yaratilgan|date:"d.m.Y H:i" }}</td>
-          <td>{{ x.matn }}</td>
-          <td class="son">{{ x.soni }}</td>
+          {# Hisobotda savdo va ombor puli bor, bu sahifa esa kassaga ham ochiq #}
+          <td>{% if x.tur == 'hisobot' %}Kunlik hisobot{% else %}{{ x.matn }}{% endif %}</td>
+          <td class="son">{% if x.tur != 'hisobot' %}{{ x.soni }}{% endif %}</td>
           <td><span class="nishon {% if x.holat == 'jonatildi' %}yashil{% elif x.holat == 'xato' %}ogoh{% endif %}">{{ x.get_holat_display }}</span>
             {% if x.xato %}<div class="sust">{{ x.xato }}</div>{% endif %}</td>
         </tr>

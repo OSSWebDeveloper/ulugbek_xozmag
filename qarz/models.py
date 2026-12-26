@@ -303,26 +303,31 @@ class SmsXabar(models.Model):
 
 
 class QoldiqSms(models.Model):
-    """Chiziqqa yetgan tovarlar haqida do'kon egasiga bitta SMS (qarz/sms_qoldiq.py).
-    Raqam bu yerda saqlanmaydi."""
+    """Do'kon egasiga bitta SMS: chiziqqa yetgan tovarlar (qarz/sms_qoldiq.py) yoki kunlik
+    hisobot (qarz/sms_hisobot.py). Raqam bu yerda saqlanmaydi."""
+
+    class Tur(models.TextChoices):
+        QOLDIQ = "qoldiq", "Kam qolgan tovarlar"
+        HISOBOT = "hisobot", "Kunlik hisobot"
 
     class Holat(models.TextChoices):
         BERILDI = "berildi", "Telefonga berildi"
         JONATILDI = "jonatildi", "Jo'natildi"
         XATO = "xato", "Xato"
 
+    tur = models.CharField("Turi", max_length=10, choices=Tur, default=Tur.QOLDIQ)
     # Xabardagi tovarlarning `chegara_xabari` ham aynan shu vaqt
     yaratilgan = models.DateTimeField("Tuzilgan")
-    matn = models.CharField("Matn", max_length=400)
-    soni = models.PositiveIntegerField("Tovarlar soni")
+    matn = models.CharField("Matn", max_length=800)
+    soni = models.PositiveIntegerField("Tovarlar soni", default=0)
     holat = models.CharField("Holat", max_length=12, choices=Holat, default=Holat.BERILDI)
     xato = models.CharField("Xato", max_length=200, blank=True)
     vaqt = models.DateTimeField("Oxirgi o'zgarish")
     qurilma = models.CharField("Jo'natgan telefon belgisi", max_length=16)
 
     class Meta:
-        verbose_name = "Kam qolgan tovar SMS i"
-        verbose_name_plural = "Kam qolgan tovar SMS lari"
+        verbose_name = "Egasiga SMS"
+        verbose_name_plural = "Egasiga SMSlar"
         ordering = ["-pk"]
 
     def __str__(self):

@@ -12,6 +12,8 @@ yoziladi va qoldiq chiziqdan ko'tarilgunicha turadi. Orada tushganlarning hammas
 Aniq xato bo'lsa (SIM da pul yo'q) belgilar bo'shatiladi va keyinroq yangi qoldiqlar bilan yangi xabar
 tuziladi; natijasi noma'lum qolgan xabar qayta jo'natilmaydi.
 
+Kunlik hisobot (`sms_hisobot.py`) ham shu navbatdan ketadi: kuniga bitta, kechqurun.
+
 Egasining raqami `MALUMOT_DIR/.sms_egasi` faylida (baza ochiq omborga tushishi mumkin). Bo'sh — o'chiq.
 """
 import os
@@ -29,6 +31,7 @@ from django.views.decorators.http import require_POST
 
 from ombor.models import Mahsulot, OmborHarakati, tekis_matn
 
+from . import sms_hisobot
 from .models import QoldiqSms
 from .sms import QAYTA_BERISH, XATODAN_KEYIN, natijalarni_oqi, sms_harf, telefon_kerak, telefon_raqami
 
@@ -66,8 +69,8 @@ def egasi(request):
     vaqtincha = _fayl().with_name(".sms_egasi.tmp")
     vaqtincha.write_text(raqam, encoding="utf-8")
     os.replace(vaqtincha, _fayl())
-    messages.success(request, f"Kam qolgan tovarlar haqida SMS endi {raqam} raqamiga boradi." if raqam
-                     else "Kam qolgan tovarlar haqida SMS o'chirildi.")
+    messages.success(request, f"Kunlik hisobot va kam qolgan tovarlar SMSi endi {raqam} raqamiga boradi." if raqam
+                     else "Egasiga boradigan SMSlar o'chirildi.")
     return redirect("qarz:sms")
 
 
@@ -108,7 +111,12 @@ def oyna_ochiq(hozir):
     return SOAT_BOSH <= hozir.hour < SOAT_OXIR
 
 
-def _navbatdagi(qurilma, hozir):
+def hisobot_kerakmi(hozir):
+    return (hozir.hour >= sms_hisobot.BOSH_SOAT
+            and not QoldiqSms.objects.filter(tur=QoldiqSms.Tur.HISOBOT, yaratilgan__date=hozir.date()).exists())
+
+
+def _navbatdagi(qurilma, hozir, kurs):
     """Shu telefonga hozir beriladigan xabar yoki None."""
     # Chiziqdan ko'tarilgan (yoki chizig'i olib tashlangan) tovar keyingi safar yana xabar qilinadi
     Mahsulot.objects.filter(Q(chegara__isnull=True) | Q(qoldiq__gt=F("chegara")),
@@ -127,6 +135,9 @@ def _navbatdagi(qurilma, hozir):
     oxirgi = QoldiqSms.objects.first()
     if oxirgi and hozir - oxirgi.vaqt < (XATODAN_KEYIN if oxirgi.holat == H.XATO else ORALIQ):
         return None
+    if hisobot_kerakmi(hozir):
+        return QoldiqSms.objects.create(tur=QoldiqSms.Tur.HISOBOT, yaratilgan=hozir, vaqt=hozir, qurilma=qurilma,
+                                        matn=sms_hisobot.hisobot_matni(hozir.date(), kurs))
     tovarlar = list(tushganlar())
     if not tovarlar:
         return None
@@ -141,8 +152,9 @@ def navbat(request):
     hozir, raqam = timezone.localtime(), egasi_raqami()
     if not raqam or not oyna_ochiq(hozir):
         return JsonResponse({"ochiq": False, "xabarlar": [], "qolgan": 0})
+    kurs = sms_hisobot.kursni_ol() if hisobot_kerakmi(hozir) else None      # tarmoq tranzaksiyadan tashqarida
     with transaction.atomic():
-        x = _navbatdagi(request.sms_belgi, hozir)
+        x = _navbatdagi(request.sms_belgi, hozir, kurs)
     return JsonResponse({"ochiq": True, "qolgan": 0, "xabarlar": [
         {"id": x.pk, "urinish": 1, "telefon": raqam, "matn": x.matn}] if x else []})
 
@@ -176,5 +188,6 @@ def holat(tanlangan):
     """`tanlangan` — SMS ketadigan SmsTelefon yoki None."""
     versiya = tuple(int(q) for q in tanlangan.versiya.split(".") if q) if tanlangan else ()
     return {"egasi": egasi_raqami(), "ilova_eski": bool(tanlangan) and versiya < ILOVA,
+            "hisobot_soati": sms_hisobot.BOSH_SOAT,
             "chiziqli": Mahsulot.objects.filter(faol=True, chegara__isnull=False).count(),
             "qoldiq_smslar": QoldiqSms.objects.all()[:10]}
