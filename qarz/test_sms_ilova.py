@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from unittest import skipUnless
 from unittest.mock import patch
 
 from django.conf import settings
@@ -82,7 +83,7 @@ class SahifaTest(IlovaAsos):
         self.kir()
 
     def telefon(self, harf, versiya):
-        self.ulan(harf, f"XozmagSms/{versiya} (TECNO LH6n)")
+        self.ulan(harf, f"{brend.SMS_ILOVA}/{versiya} (TECNO LH6n)")
         return SmsTelefon.objects.get(versiya=versiya)
 
     def sahifa(self):
@@ -151,6 +152,7 @@ class SahifaTest(IlovaAsos):
         self.assertIsNone(t.yangilash_vaqti)
 
 
+@skipUnless((settings.BASE_DIR / "sms_ilova").exists(), "ilova manbasi Xozmag omborida")
 class ChiqarTest(SimpleTestCase):
     """sms_ilova/chiqar.py: noto'g'ri APK saytga chiqib ketmasin."""
 

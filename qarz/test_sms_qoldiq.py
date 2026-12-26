@@ -63,7 +63,7 @@ class QoldiqSmsTest(test_sms.SmsAsos):
             return Client().post(reverse("qarz:sms_qoldiq_navbat"),
                                  json.dumps({"simlar": [{"id": i, "orin": 1, "nom": ""} for i in simlar]}),
                                  content_type="application/json", HTTP_AUTHORIZATION="Bearer " + self.kalit,
-                                 HTTP_USER_AGENT="XozmagSms/1.4.0 (TECNO X)").json()
+                                 HTTP_USER_AGENT=f"{brend.SMS_ILOVA}/1.4.0 (TECNO X)").json()
         self.assertEqual(sora(3, 7)["xabarlar"], [])
         SmsTelefon.objects.update(sim=7, sim_nomi="SIM 1")
         self.tovar(qoldiq=1)
@@ -186,9 +186,9 @@ class QoldiqSmsTest(test_sms.SmsAsos):
         self.assertContains(saqla("12345"), "Raqam noto&#x27;g&#x27;ri")
         self.assertEqual(sq.egasi_raqami(), RAQAM)
         self.tovar(qoldiq=1)
-        self.ulan("a", "XozmagSms/1.2.0 (TECNO LH6n)")
+        self.ulan("a", f"{brend.SMS_ILOVA}/1.2.0 (TECNO LH6n)")
         self.assertContains(self.client.get(reverse("qarz:sms")), "ilova eski (1.2.0)")
-        self.ulan("a", "XozmagSms/1.3.0 (TECNO LH6n)")
+        self.ulan("a", f"{brend.SMS_ILOVA}/1.3.0 (TECNO LH6n)")
         self.ayt(self.sora()[0])
         j = self.client.get(reverse("qarz:sms"))
         self.assertNotContains(j, "ilova eski")

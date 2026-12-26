@@ -108,7 +108,7 @@ class SmsAsos(TestCase):
         return q
 
     def ulan(self, harf, agent):
-        agent = agent.replace("XozmagSms", brend.SMS_ILOVA)     # boshqa do'konda ilovaning nomi boshqa
+        agent = agent.replace(brend.SMS_ILOVA, brend.SMS_ILOVA)     # boshqa do'konda ilovaning nomi boshqa
         return Client().post(reverse("qarz:sms_ulash"), "{}", content_type="application/json",
                              HTTP_AUTHORIZATION="Bearer " + harf * 64, HTTP_USER_AGENT=agent)
 
@@ -136,8 +136,8 @@ class SmsTest(SmsAsos):
         self.assertEqual(self.client.get(reverse("qarz:sms")).status_code, 302)  # login kerak
         self.kir()
         self.assertContains(self.client.get(reverse("qarz:sms")), "Hali telefon yo'q")
-        self.assertEqual(self.ulan("a", "XozmagSms/1.2.0 (TECNO LH6n)").status_code, 403)
-        self.ulan("b", "XozmagSms")
+        self.assertEqual(self.ulan("a", f"{brend.SMS_ILOVA}/1.2.0 (TECNO LH6n)").status_code, 403)
+        self.ulan("b", brend.SMS_ILOVA)
         j = self.client.get(reverse("qarz:sms"))
         for matn in ("telefonlar: 2 ta", "TECNO LH6n", "1.2.0", "eski, yangilang", "hech qaysi telefondan ketmaydi"):
             self.assertContains(j, matn)
@@ -146,8 +146,8 @@ class SmsTest(SmsAsos):
         self.assertContains(j, "SMS ketadigan telefon: TECNO LH6n")
         self.assertContains(j, "Shu telefondan ketadi", count=1)
         self.assertEqual(self.fayl.read_text(), t.belgi)
-        self.assertEqual(self.ulan("a", "XozmagSms/1.2.0 (TECNO LH6n)").status_code, 200)
-        self.assertEqual(self.ulan("b", "XozmagSms").status_code, 403)
+        self.assertEqual(self.ulan("a", f"{brend.SMS_ILOVA}/1.2.0 (TECNO LH6n)").status_code, 200)
+        self.assertEqual(self.ulan("b", brend.SMS_ILOVA).status_code, 403)
 
     def test_royxatda_yoq_belgi_tanlanmaydi(self):
         oldin = self.fayl.read_text()
@@ -159,10 +159,10 @@ class SmsTest(SmsAsos):
         self.assertEqual(self.fayl.read_text(), oldin)
 
     def test_royxat_yangilanadi_va_osmaydi(self):
-        self.ulan("a", "XozmagSms")
-        self.ulan("a", "XozmagSms/1.2.0 (TECNO LH6n)")
+        self.ulan("a", brend.SMS_ILOVA)
+        self.ulan("a", f"{brend.SMS_ILOVA}/1.2.0 (TECNO LH6n)")
         self.assertEqual(SmsTelefon.objects.get().versiya, "1.2.0")
-        for agent in ("Mozilla/5.0", "XozmagSms/1.2.0 (" + "x" * 61 + ")", "XozmagSms/1.2.0 (\u0451)", ""):
+        for agent in ("Mozilla/5.0", brend.SMS_ILOVA + "/1.2.0 (" + "x" * 61 + ")", f"{brend.SMS_ILOVA}/1.2.0 (\u0451)", ""):
             self.ulan("b", agent)
         self.assertEqual(SmsTelefon.objects.count(), 1)
         for i in range(sms.TELEFON_CHEGARA + 5):  # tanlangani («a») hech qachon siqib chiqarilmaydi
@@ -176,7 +176,7 @@ class SmsTest(SmsAsos):
         self.assertContains(self.client.get(reverse("qarz:sms")), "telefonlar: 1 ta")
 
     def test_sahifada_nom_kodga_aylanmaydi(self):
-        self.ulan("a", "XozmagSms/1.2.0 (<script>x</script>)")
+        self.ulan("a", f"{brend.SMS_ILOVA}/1.2.0 (<script>x</script>)")
         self.kir()
         self.assertNotContains(self.client.get(reverse("qarz:sms")), "<script>x")
 
@@ -187,7 +187,7 @@ class SmsTest(SmsAsos):
     def test_eski_nusxa_aniqlanadi(self):
         self.kir()
         a, b, c, d = (hashlib.sha256((h * 64).encode()).hexdigest()[:16] for h in "abcd")
-        tecno, boshqa = "XozmagSms/1.3.1 (TECNO X)", "XozmagSms/1.3.1 (Samsung Y)"
+        tecno, boshqa = f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)", f"{brend.SMS_ILOVA}/1.3.1 (Samsung Y)"
         self.ulan("a", tecno)
         self.ulan("d", boshqa)              # nomi boshqa: jim bo'lsa ham dublikat emas
         self.soat += timedelta(hours=1)
@@ -209,37 +209,37 @@ class SmsTest(SmsAsos):
 
     def test_tanlangani_eski_nusxa_bolsa_aytiladi(self):
         self.kir()
-        self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")         # tanlangani, keyin ilova qayta o'rnatildi
+        self.ulan("a", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")         # tanlangani, keyin ilova qayta o'rnatildi
         self.soat += timedelta(days=2)
-        self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+        self.ulan("b", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")
         self.royxat()
         self.assertContains(self.client.get(reverse("qarz:sms")), "SMS ketishi uchun amaldagisini tanlang", count=1)
 
     def test_ikkita_bir_xil_telefon_dublikat_emas(self):
         self.kir()
         for _ in range(4):                  # ikkalasi ham ulanib turibdi
-            self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")
+            self.ulan("a", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")
             self.soat += timedelta(hours=11)
-            self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+            self.ulan("b", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")
             self.soat += timedelta(hours=11)
             self.assertEqual(set(self.royxat().values()), {None})
         for _ in range(3):                  # keyin tushgani jim bo'lsa, u eski nusxa bo'la olmaydi
             self.soat += timedelta(days=1)
-            self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")
+            self.ulan("a", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")
         self.assertEqual(set(self.royxat().values()), {None})
 
     def test_nomsiz_telefonlar_solishtirilmaydi(self):
         self.kir()
-        self.ulan("a", "XozmagSms")
+        self.ulan("a", brend.SMS_ILOVA)
         self.soat += timedelta(days=3)
-        self.ulan("b", "XozmagSms")
+        self.ulan("b", brend.SMS_ILOVA)
         self.assertEqual(list(self.royxat().values()), [None, None])
 
     def test_royxatdan_chiqarish_va_qayta_aloqa(self):
         self.qarzdor("Maxfiy")
         self.kir()
-        self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")         # tanlangani
-        self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+        self.ulan("a", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")         # tanlangani
+        self.ulan("b", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")
         b = SmsTelefon.objects.last()
         self.assertContains(self.client.get(reverse("qarz:sms")), reverse("qarz:sms_chiqarish"), count=1)
         j = self.client.post(reverse("qarz:sms_chiqarish"), {"belgi": b.belgi}, follow=True)
@@ -247,21 +247,21 @@ class SmsTest(SmsAsos):
         self.assertContains(j, "telefonlar: 1 ta")
         self.assertNotContains(j, reverse("qarz:sms_chiqarish"))
         # Ilova ishlab turibdi: yana ko'rinadi, lekin ma'lumot ham, SMS ham berilmaydi
-        self.assertEqual(self.ulan("b", "XozmagSms/1.3.1 (TECNO X)").status_code, 403)
+        self.assertEqual(self.ulan("b", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)").status_code, 403)
         self.assertEqual(self.post("navbat", kalit="b" * 64).status_code, 403)
         self.assertContains(self.client.get(reverse("qarz:sms")), "telefonlar: 2 ta")
         self.assertEqual(len(self.navbat()["xabarlar"]), 1)
 
     def test_sms_ketayotgan_telefon_chiqarilmaydi(self):
         self.kir()
-        self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")
+        self.ulan("a", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")
         oldin = self.fayl.read_text()
         j = self.client.post(reverse("qarz:sms_chiqarish"), {"belgi": SmsTelefon.objects.get().belgi}, follow=True)
         self.assertContains(j, "Avval boshqa telefonni tanlang")
         self.assertEqual((SmsTelefon.objects.count(), self.fayl.read_text()), (1, oldin))
 
     def test_chiqarish_ruxsati(self):
-        self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+        self.ulan("b", f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)")
         yol, tana = reverse("qarz:sms_chiqarish"), {"belgi": SmsTelefon.objects.get().belgi}
         self.assertIn("/kirish/", self.client.post(yol, tana).url)      # login kerak
         self.assertIn("/kirish/", Client().post(yol, tana, HTTP_AUTHORIZATION="Bearer " + self.kalit).url)
@@ -277,7 +277,7 @@ class SmsTest(SmsAsos):
 
     SIMLAR = [{"id": 3, "orin": 1, "nom": "Uzmobile"}, {"id": 7, "orin": 2, "nom": "Beeline"}]
 
-    def yangi_ilova(self, nom="navbat", harf="a", agent="XozmagSms/1.4.0 (TECNO X)", **tana):
+    def yangi_ilova(self, nom="navbat", harf="a", agent=f"{brend.SMS_ILOVA}/1.4.0 (TECNO X)", **tana):
         return Client().post(reverse("qarz:sms_" + nom), json.dumps(tana), content_type="application/json",
                              HTTP_AUTHORIZATION="Bearer " + harf * 64, HTTP_USER_AGENT=agent)
 
@@ -321,7 +321,7 @@ class SmsTest(SmsAsos):
     def test_eski_ilova_avvalgidek(self):
         self.qarzdor()
         self.kir()
-        j = self.yangi_ilova(agent="XozmagSms/1.3.1 (TECNO X)").json()
+        j = self.yangi_ilova(agent=f"{brend.SMS_ILOVA}/1.3.1 (TECNO X)").json()
         self.assertEqual((j["ochiq"], len(j["xabarlar"]), j["qolgan"]), (True, 1, 0))
         j = self.client.get(reverse("qarz:sms"))
         self.assertContains(j, "ilovani 1.4.0 ga yangilang")
@@ -344,7 +344,7 @@ class SmsTest(SmsAsos):
             self.assertEqual(self.yangi_ilova("ulash", simlar=buzuq).status_code, 200, buzuq)
         for tana in ("", "%%", "[]", "[" * 100000):
             Client().post(reverse("qarz:sms_ulash"), tana, content_type="application/json",
-                          HTTP_AUTHORIZATION="Bearer " + "a" * 64, HTTP_USER_AGENT="XozmagSms/1.4.0 (TECNO X)")
+                          HTTP_AUTHORIZATION="Bearer " + "a" * 64, HTTP_USER_AGENT=f"{brend.SMS_ILOVA}/1.4.0 (TECNO X)")
         self.assertEqual(SmsTelefon.objects.get().simlar, toza)
 
     def test_sim_ruxsati(self):
