@@ -51,7 +51,7 @@
     });
   }
 
-  /* AI qidiruv (ombor/ai_qidiruv.py) — server yoqilgan desagina ishlaydi, hozir o'chiq.
+  /* AI qidiruv (ombor/ai_qidiruv.py) — server yoqilgan desagina ishlaydi.
      Har bir so'rov pullik: kassir yozishdan to'xtaganidan keyin bir marta so'raladi. */
   var AI_KECHIKISH = 1200;
   function aidanSora(manzil, soz, raqam, chiz) {

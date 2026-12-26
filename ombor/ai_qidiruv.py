@@ -1,13 +1,12 @@
-"""AI qidiruv — TAYYOR, LEKIN O'CHIQ. Sozlama fayli yo'q ekan, hech qayerga so'rov ketmaydi.
+"""AI qidiruv: kassa, qarz va ombor. Sozlama fayli yo'q ekan, hech qayerga so'rov ketmaydi.
 
 Oddiy qidiruv hech narsa topmaganda ishlaydi: «suv o'tkazmaydigan kley» kabi so'rovni AI
 ombordagi so'zlarga («germetik», «silikon» …) aylantiradi, tovarni esa baza topadi. Shuning
 uchun AI yo'q tovarni o'ylab topa olmaydi. Unga faqat qidiruv matni va tovar nomlaridagi
 so'zlar ketadi: narx, qoldiq, mijoz va qarzlar YUBORILMAYDI.
 
-Yoqish:
-  1. joylash_pythonanywhere.py dagi TALABLAR ga `anthropic==2.25.0` qo'shib joylash;
-  2. MALUMOT_DIR/ai_qidiruv.json (git'ga tushmaydi, kalit faqat shu yerda):
+Yoqish: `python ai_ulash.py` (kalitni sinaydi va serverga qo'yadi). Qo'lda:
+  MALUMOT_DIR/ai_qidiruv.json (git'ga tushmaydi, kalit faqat shu yerda):
        {"yoqilgan": true, "provayder": "claude", "kalit": "..."}
      provayder: "claude" yoki "deepseek" (u ham Anthropic formatini qabul qiladi);
      ixtiyoriy: "model", "kunlik_chegara" (standart 200 — xarajat oshib ketmasin).
@@ -69,6 +68,12 @@ def sozlama():
     return None
 
 
+def mumkin(matn):
+    """Shu so'rovni AI dan so'rasa bo'ladimi: yoqilgan va kod emas, ma'noli matn."""
+    matn = (matn or "").strip()
+    return len(matn) >= 3 and not matn.isdigit() and sozlama() is not None
+
+
 def _sozlar(nom):
     return {s for s in kalit(nom).split() if len(s) > 2 and not s[0].isdigit()}
 
@@ -103,17 +108,21 @@ def _chegaradan_oshdimi(chegara):
     return False
 
 
-def _sora(s, lugat, matn):
-    """AI javobidagi lug'atda bor so'zlar, muhimi birinchi."""
+def javob_ol(s, lugat, matn):
     import anthropic            # faqat yoqilganda kerak
     manzil, model = PROVAYDERLAR[s.get("provayder", "claude")]
     mijoz = anthropic.Anthropic(api_key=s["kalit"], base_url=manzil, timeout=KUTISH, max_retries=0)
-    javob = mijoz.messages.create(
+    return mijoz.messages.create(
         model=s.get("model") or model, max_tokens=200,
         thinking={"type": "disabled"},      # tez va arzon; ikkala provayder qabul qiladi
         output_config={"effort": "low"},
         system=YORIQNOMA + " ".join(lugat),
         messages=[{"role": "user", "content": f"<sorov>{matn}</sorov>"}])
+
+
+def _sora(s, lugat, matn):
+    """AI javobidagi lug'atda bor so'zlar, muhimi birinchi."""
+    javob = javob_ol(s, lugat, matn)
     if javob.stop_reason != "end_turn":
         return []
     bor, natija = set(lugat), []
@@ -139,7 +148,7 @@ def qidir(matn, soni=30):
             sozlar = _sora(s, _lugat(katalog), matn)
             cache.set(eslab, sozlar, 86400)
     except Exception as e:      # AI ishlamasa qidiruv buzilmasin; kalit logga tushmasin
-        log.warning("AI qidiruv ishlamadi: %s", type(e).__name__)
+        log.warning("AI qidiruv ishlamadi: %s %s", type(e).__name__, getattr(e, "status_code", ""))
         return []
     vazn = {soz: SOZ_SONI - i for i, soz in enumerate(sozlar)}
     ozi = _sozlar(matn)         # sotuvchining o'z so'zlari ham hisobga olinadi

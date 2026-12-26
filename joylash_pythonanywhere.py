@@ -33,7 +33,7 @@ from pathlib import Path
 ILDIZ = Path(__file__).resolve().parent
 API = 'https://www.pythonanywhere.com/api/v0/user/%s/'
 PYTHON = 'python313'
-TALABLAR = 'Django==6.1.1\nopenpyxl==3.1.5\npdfminer.six==20260107\n'
+TALABLAR = 'Django==6.1.1\nopenpyxl==3.1.5\npdfminer.six==20260107\nanthropic==2.25.0\n'
 # Hostda kerak bo'lmaydigan narsalar (o'rnatuvchi, server kompyuteri skriptlari)
 KERAKSIZ = ('db.sqlite3', '.claude/', '.github/', 'ornatuvchi/', 'soruda_kompyuter/', 'sms_ilova/')
 
@@ -164,13 +164,30 @@ def _kod():
     _belgi('kod', h)
 
 
+def _band_mb():
+    jami = 0
+    for papka, _, fayllar in os.walk(UY):
+        for f in fayllar:
+            try:
+                jami += os.lstat(os.path.join(papka, f)).st_size
+            except OSError:
+                pass
+    return jami // 2 ** 20
+
+
 def _paketlar():
     talab = YUKLAMA + '/talablar.txt'
     h = _xesh(talab)
     if _belgi('pip') == h:
         return
+    band = _band_mb()
     with open(LOG, 'a') as log:
-        k = subprocess.call(['python3.13', '-m', 'pip', 'install', '--user', '--no-warn-script-location',
+        log.write('BAND_MB %%s\n' %% band)
+        # Bepul akkauntda 512 MB: joy tugasa baza yozilmay qoladi, shuning uchun paketdan voz kechiladi
+        if band > 380:
+            log.write('JOY_YETMAYDI, paketlar yangilanmadi\n')
+            return
+        k = subprocess.call(['python3.13', '-m', 'pip', 'install', '--user', '--no-cache-dir', '--no-warn-script-location',
                              '-r', talab], stdout=log, stderr=subprocess.STDOUT, timeout=900)
         log.write('\nPIP_TUGADI %%s\n' %% k)
     if k == 0:

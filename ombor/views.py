@@ -29,9 +29,17 @@ def royxat(request):
     f = filtrlar(request)
     mahsulotlar = excel.tovarlar(**f)
     sahifa = Paginator(mahsulotlar, 50).get_page(request.GET.get("page"))
+    # Oddiy qidiruv topmasa JS biroz kutib `ai=1` bilan qayta so'raydi (jonli_qidiruv.js)
+    ai_mumkin = (not sahifa.paginator.count and not f["toifa"] and not f["valyuta"]
+                 and ai_qidiruv.mumkin(f["q"]))
+    ai_taklif = False
+    if ai_mumkin and request.GET.get("ai") == "1":
+        ai_mumkin = False
+        sahifa = Paginator(ai_qidiruv.qidir(f["q"], 50), 50).get_page(1)
+        ai_taklif = bool(sahifa.paginator.count)
     for m in sahifa:
         m.toifa_nomi = chegara.NOMLAR[m.toifa]
-    soralgan = {k: v for k, v in request.GET.items() if k not in ("page", "toifa", "tugagan") and v}
+    soralgan = {k: v for k, v in request.GET.items() if k not in ("page", "toifa", "tugagan", "ai") and v}
     # Toifa tugmalari: boshqa filtrlar (qidiruv, valyuta, tartib) saqlanadi, sahifa 1 dan boshlanadi
     sonlar = chegara.sonlar(excel.tovarlar(**{**f, "toifa": ""}))
     toifalar = [{"nom": nom, "matn": matn, "soni": sonlar[nom or "hammasi"],
@@ -45,6 +53,7 @@ def royxat(request):
         "matn": f["q"],
         "f": f,
         "topildi": sahifa.paginator.count,
+        "ai_mumkin": ai_mumkin, "ai_taklif": ai_taklif,
         "qidiruv_satri": urlencode(soralgan),
         "toifalar": toifalar,
         "qoralamalar": OmborYangilanish.objects.filter(holat=OmborYangilanish.QORALAMA).count(),

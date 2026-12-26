@@ -61,3 +61,24 @@ class AiQidiruvTest(KirganTest):
                 self.assertEqual(ai.qidir(q), [])
         self.assertEqual(sora.call_count, 2)
         self.assertNotIn("sinov", "".join(l.output))
+
+    def test_ombor_royxati(self):
+        url = reverse("ombor:royxat")
+        with patch.object(ai, "_sora", return_value=["germetik"]) as sora:
+            self.assertNotContains(self.client.get(url, {"q": "suv otkazmaydigan"}), "data-ai")     # o'chiq
+            self.yoq()
+            self.assertContains(self.client.get(url, {"q": "suv otkazmaydigan"}), "data-ai")
+            for f in ({"q": "kley"}, {"q": "99999"}, {"q": "zz"}, {"q": "suv otkazmaydigan", "valyuta": "USD"}):
+                self.assertNotContains(self.client.get(url, f), "data-ai")
+            sora.assert_not_called()                # oddiy qidiruvning o'zi pul sarflamaydi
+            j = self.client.get(url, {"q": "suv otkazmaydigan", "ai": "1"})
+            self.assertContains(j, "AI taklifi: 2 ta tovar")
+            self.assertNotContains(j, "data-ai")    # JS qayta-qayta so'ramasin
+            sora.assert_called_once()
+
+    def test_ombor_ai_ham_topmasa(self):
+        self.yoq()
+        with patch.object(ai, "_sora", return_value=[]):
+            j = self.client.get(reverse("ombor:royxat"), {"q": "suv otkazmaydigan", "ai": "1"})
+        self.assertNotContains(j, "AI taklifi")
+        self.assertNotContains(j, "data-ai")

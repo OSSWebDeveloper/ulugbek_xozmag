@@ -30,7 +30,7 @@
              {% if f.kam_birinchi %}checked{% endif %}> Kam qolganlar birinchi</label>
       <label class="ombor-belgi"><input type="checkbox" name="yashirilgan" value="1" form="ombor-filtr"
              {% if f.yashirilgan %}checked{% endif %}> Yashirilganlar ham</label>
-      <span class="sust" data-jonli-qism="soni" role="status">{{ topildi|tekis }} ta tovar</span>
+      <span class="sust" data-jonli-qism="soni" role="status"{% if ai_mumkin %} data-ai{% endif %}>{% if ai_taklif %}Aynan topilmadi. AI taklifi: {% endif %}{{ topildi|tekis }} ta tovar</span>
     </div>
     {# Qoldiq toifalari — ranglari jadvaldagi bilan bir xil (ombor/chegara.py) #}
     <nav class="ombor-toifalar" data-jonli-qism="toifalar" aria-label="Qoldiq bo'yicha toifalar">
