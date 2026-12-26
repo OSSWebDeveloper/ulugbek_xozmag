@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load statik_versiya xozmag %}
+
+{% block sarlavha %}Shtrixlar — {{ n.nomi }}{% endblock %}
+{% block uslub %}<link rel="stylesheet" href="{% statik 'css/etiketka_printer.css' %}">{% endblock %}
+
+{% block tana %}
+<div class="sahifa-keng etiketka-sahifa">
+  <div class="sarlavha etiketka-boshqaruv">
+    Shtrixlar
+    <span class="kichik">{{ n.nomi }} &middot; {{ jami|tekis }} ta</span>
+  </div>
+
+  <div class="quti etiketka-boshqaruv">
+    <div class="etiketka-sozlama">
+      <div class="maydon">
+        <label for="shtrix-olcham">Etiketka o'lchami</label>
+        <select id="shtrix-olcham" class="kirish">{% include "ombor/_yorliq_olchamlari.html" %}</select>
+      </div>
+      <button type="button" class="tugma yashil" id="shtrix-bosma-tugma" {% if not ishlar %}disabled{% endif %}>
+        <svg class="ikon"><use href="#i-printer"></use></svg> Chop etish
+      </button>
+      <a class="tugma tinch" href="{% url 'ombor:nakladnoy' n.pk %}">
+        <svg class="ikon"><use href="#i-chap"></use></svg> Orqaga
+      </a>
+    </div>
+  </div>
+
+  {% for y, modullar in ishlar %}
+    <template data-soni="{{ y.soni }}">{% include "ombor/_yorliq.html" with mahsulot=y.mahsulot %}</template>
+  {% endfor %}
+  <div class="etiketka-korinish">
+    <div class="etiketkalar" id="shtrix-bosma" data-olcham="40x30"></div>
+  </div>
+</div>
+<style>@page { margin: 0; }</style>
+{% endblock %}
+
+{% block skript %}<script src="{% statik 'js/etiketka.js' %}"></script>
+<script src="{% statik 'js/nakladnoy_etiketka.js' %}"></script>{% endblock %}

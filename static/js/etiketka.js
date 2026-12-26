@@ -31,6 +31,9 @@
     return CHEK_PRINTER.test(nom) ? 0 : 1;
   }
 
+  // Shu kompyuterda tanlangan printer va o'lcham PDF kirimda ham ishlatiladi (nakladnoy_etiketka.js)
+  window.Etiketka = { KALIT: KALIT, PRINTER_KALIT: PRINTER_KALIT, OLCHAMLAR: OLCHAMLAR, printerOchko: printerOchko, yoz: yoz };
+
   function olchamQoy(nomi) {
     if (!OLCHAMLAR[nomi]) nomi = "40x30";
     olchamEl.value = nomi;

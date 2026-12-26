@@ -1,0 +1,7 @@
+{% load xozmag %}{# Bitta yorliq: `mahsulot` va shtrix eni `modullar` (js/etiketka.js, js/nakladnoy_etiketka.js nusxalaydi) #}
+    <div class="etiketka">
+      <div class="e-nom">{{ mahsulot.nom }}</div>
+      <div class="e-narx">{% if mahsulot.narx > 0 %}<b>{{ mahsulot|narxi }}</b><span> / {{ mahsulot.birlik }}</span>{% else %}<span>Narx belgilanmagan</span>{% endif %}</div>
+      <div class="e-shtrix" style="--modullar: {{ modullar }}">{{ mahsulot.etiketka_svg|safe }}</div>
+      <div class="e-kod"><span>KOD</span><b>{{ mahsulot.kod }}</b></div>
+    </div>

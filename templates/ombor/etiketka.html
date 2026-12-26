@@ -31,13 +31,7 @@ alohida sahifa, qog'oz o'lchami — printerning o'ziniki (sababi js/etiketka.js 
       </div>
       <div class="maydon">
         <label for="etiketka-olcham">Etiketka o'lchami</label>
-        <select id="etiketka-olcham" class="kirish">
-          <option value="40x30">40 × 30 mm</option>
-          <option value="58x40">58 × 40 mm</option>
-          <option value="56x40">56 × 40 mm · tarozi</option>
-          <option value="50x30">50 × 30 mm</option>
-          <option value="30x20">30 × 20 mm</option>
-        </select>
+        <select id="etiketka-olcham" class="kirish">{% include "ombor/_yorliq_olchamlari.html" %}</select>
       </div>
       <button type="button" class="tugma yashil" id="chop-et">
         <svg class="ikon"><use href="#i-printer"></use></svg> Chop etish
@@ -53,12 +47,7 @@ alohida sahifa, qog'oz o'lchami — printerning o'ziniki (sababi js/etiketka.js 
 
   {# Bitta etiketka namunasi — nechta kerak bo'lsa shuncha nusxasi chiziladi #}
   <template id="etiketka-namuna">
-    <div class="etiketka">
-      <div class="e-nom">{{ mahsulot.nom }}</div>
-      <div class="e-narx">{% if mahsulot.narx > 0 %}<b>{{ mahsulot|narxi }}</b><span> / {{ mahsulot.birlik }}</span>{% else %}<span>Narx belgilanmagan</span>{% endif %}</div>
-      <div class="e-shtrix" style="--modullar: {{ modullar }}">{{ mahsulot.etiketka_svg|safe }}</div>
-      <div class="e-kod"><span>KOD</span><b>{{ mahsulot.kod }}</b></div>
-    </div>
+    {% include "ombor/_yorliq.html" %}
   </template>
 
   <div class="etiketka-korinish">

@@ -79,6 +79,10 @@ class Birlik(models.TextChoices):
     BLOK = "blok", "blok"
 
 
+# O'lchab sotiladi: har biriga alohida etiketka yopishtirilmaydi
+OLCHANADIGAN = (Birlik.KG, Birlik.METR, Birlik.LITR, Birlik.TONNA)
+
+
 class Mahsulot(models.Model):
     """Skladdagi tovar.
 
@@ -179,10 +183,13 @@ class Mahsulot(models.Model):
         """
         miqdor = self.qoldiq if miqdor is None else Decimal(str(miqdor))
         birlik = birlik or self.birlik
-        sanaladi = birlik not in (Birlik.KG, Birlik.METR, Birlik.LITR, Birlik.TONNA)
-        if sanaladi and miqdor == miqdor.to_integral_value() and 0 < miqdor <= ETIKETKA_KOPI:
+        if birlik not in OLCHANADIGAN and miqdor == miqdor.to_integral_value() and 0 < miqdor <= ETIKETKA_KOPI:
             return int(miqdor)
         return 1
+
+    def etiketka_kopmi(self, miqdor, birlik=None):
+        """Sanaladigan, lekin juda ko'p (5000 g'isht): `etiketka_soni` 1 ta beradi — aytib qo'yiladi."""
+        return miqdor > ETIKETKA_KOPI and (birlik or self.birlik) not in OLCHANADIGAN
 
     # ---------- Valyuta ----------
 
@@ -609,6 +616,30 @@ class NakladnoyQator(models.Model):
     @property
     def tayyor(self):
         return self.chiqarilgan or self.tasdiqlangan
+
+
+class NakladnoyEtiketka(models.Model):
+    """PDF kirimdagi hamma tovar shtrixlarini bir yo'la chiqarish (`ombor/nakladnoy_etiketka.py`).
+
+    `kalit` takrorlanmaydi: saqlangandan keyingi avtomatik chiqarishniki hujjatdan yasaladi,
+    shuning uchun sahifa yangilansa yoki ikki tab ochiq bo'lsa ham bir marta chiqadi.
+    """
+
+    NAVBAT, WINDOWS, BRAUZER = "navbat", "windows", "brauzer"
+    USULLAR = [(NAVBAT, "Kassa yordamchisi"), (WINDOWS, "Shu kompyuter printeri"), (BRAUZER, "Brauzer")]
+
+    nakladnoy = models.ForeignKey(Nakladnoy, on_delete=models.CASCADE, related_name="etiketkalar")
+    kalit = models.UUIDField("Kalit", unique=True)
+    usul = models.CharField("Usul", max_length=10, choices=USULLAR)
+    jami = models.PositiveIntegerField("Yorliqlar soni")
+    # [{"t": chop vazifasi kaliti, "m": mahsulot_id, "nom": ..., "soni": ...}]
+    vazifalar = models.JSONField("Vazifalar", default=list, blank=True)
+    vaqt = models.DateTimeField("Vaqti", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "PDF kirim shtrixlari"
+        verbose_name_plural = "PDF kirim shtrixlari"
+        ordering = ["id"]
 
 
 class OmborJurnal(models.Model):
