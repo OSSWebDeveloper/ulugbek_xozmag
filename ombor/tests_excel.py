@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from openpyxl import Workbook, load_workbook
 
-from config.sinov import KirganTest
+from config.sinov import KirganTest, tarozili
 
 from . import excel
 from .models import (HarakatTuri, Mahsulot, OmborHarakati, OmborYangilanish, Valyuta,
@@ -276,6 +276,7 @@ class ExcelTest(KirganTest):
         y = excel.fayldan_qoralama(SimpleUploadedFile("ombor.xlsx", baytlar))
         self.assertEqual((y.sanoq()["ozgardi"], y.ozgarmagan), (0, 3))
 
+    @tarozili
     def test_shtrix_va_tarozi_kodi_xatolari(self):
         sar = SHABLON + ["Shtrix kod", "Tarozi kodi", "Ko'rinadi"]
         y = self.yukla([sar, ["0001", "A", "dona", 1, 2, "UZS", "123", None, "Ha"],

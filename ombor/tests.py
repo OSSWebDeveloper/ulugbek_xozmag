@@ -7,7 +7,7 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.utils import timezone
 
-from config.sinov import KirganTest
+from config.sinov import KirganTest, tarozili
 from django.urls import reverse
 
 from .kod import ichki_shtrix, nazorat_raqami, topish
@@ -504,6 +504,7 @@ class KodQidirishTest(KirganTest):
         self.assertEqual(qolda.mahsulot, self.gisht)
         self.assertIsNone(skaner.miqdor)   # miqdorni kassir yozadi (skanerda — 1)
 
+    @tarozili
     def test_tarozi_shtrixi_ogirliksiz(self):
         kod = ichki_shtrix(self.gisht.kod)
         self.assertEqual(len(kod), 13)
@@ -514,6 +515,7 @@ class KodQidirishTest(KirganTest):
         self.assertEqual(natija.qanday, "tarozi")
         self.assertIsNone(natija.miqdor)
 
+    @tarozili
     def test_tarozi_etiketkasi_ogirlikni_beradi(self):
         kod = ichki_shtrix(self.gisht.kod, Decimal("1.25"))
         natija = topish(kod)
@@ -665,6 +667,7 @@ class KodManziliTest(KirganTest):
         self.assertEqual(javob["miqdor"], "")       # miqdorni kassir yozadi
         self.assertIn("kirim", javob)
 
+    @tarozili
     def test_tarozi_kodida_miqdor_ham_qaytadi(self):
         javob = self.javob(ichki_shtrix(self.gisht.kod, Decimal("2.5")))
         self.assertTrue(javob["topildi"])
