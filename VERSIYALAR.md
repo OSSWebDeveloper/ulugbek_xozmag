@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.32.0 — 2026-12-26
+
+Omborda har harfda jonli qidiruv; PDF kirimdan keyin hamma tovar shtrixlari bir yo'la o'zi chiqadi; do'kon egasiga kunlik hisobot SMSi
+
 ## 3.31.1 — 2026-12-26
 
 Mobil kuzatuv do'kon hisoblarida ko'rinmaydi; xabar hammaga boradi
