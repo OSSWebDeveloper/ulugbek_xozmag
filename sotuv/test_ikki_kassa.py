@@ -6,7 +6,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
 from django.urls import reverse
-from config.sinov import KirganTest
+from config.sinov import KirganTest, tarozili
 from config.kassa_agent import digest
 from ombor.models import Mahsulot, OmborHarakati
 from .models import Sotuv, SotuvQator, KassaTerminal, ChekVazifa
@@ -117,6 +117,7 @@ class IkkiKassaTests(KirganTest):
         self.assertEqual(row.qaytarilgan, 0)
         self.assertFalse(OmborHarakati.objects.exists())
 
+    @tarozili
     def test_both_cashiers_read_same_scale_label(self):
         self.product.kod = '0098'; self.product.birlik = 'kg'; self.product.save()
         for client in (self.client, self.other):

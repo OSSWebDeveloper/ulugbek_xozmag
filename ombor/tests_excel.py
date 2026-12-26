@@ -6,6 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from openpyxl import Workbook, load_workbook
 
+from config import brend
 from config.sinov import KirganTest, tarozili
 
 from . import excel
@@ -104,9 +105,9 @@ class ExcelTest(KirganTest):
         ws = load_workbook(io.BytesIO(baytlar)).active
         self.assertEqual(list(next(ws.iter_rows(min_row=1, max_row=1, values_only=True))),
                          SHABLON + ["Kelish narxi", "Kelish valyutasi", "Shtrix kod",
-                                    "Tarozi kodi", "Olish birligi", "Bittasida", "Ko'rinadi"])
+                                    *["Tarozi kodi"] * brend.TAROZI, "Olish birligi", "Bittasida", "Ko'rinadi"])
         self.assertEqual(list(next(ws.iter_rows(min_row=2, max_row=2, values_only=True)))[6:],
-                         [8.5, "UZS", None, None, None, None, "Ha"])
+                         [8.5, "UZS", None, *[None] * brend.TAROZI, None, None, "Ha"])
         y = excel.fayldan_qoralama(SimpleUploadedFile("q.xlsx", baytlar))
         self.assertEqual(y.ozgarmagan, 1)
         # Bo'sh katak — kelish narxi o'chadi

@@ -14,7 +14,7 @@ class DriveZaxiraTests(TestCase):
     def setUp(self):
         self.temp = TemporaryDirectory()
         t = Path(self.temp.name)
-        self.drive = t / 'drive' / 'Xozmag zaxira'
+        self.drive = t / 'drive' / dz.DRIVE_ICHKI_PAPKA
         self.patches = [patch.object(dz, 'PAPKA', t / 'z'), patch.object(dz, 'NAVBAT', t / 'z' / 'navbat'),
                         patch.object(dz, 'OXIRGI', t / 'z' / 'oxirgi_sana.txt')]
         for p in self.patches:
@@ -37,7 +37,7 @@ class DriveZaxiraTests(TestCase):
         with patch.object(dz, 'drive_papka', return_value=None):
             with self.assertRaises(RuntimeError):
                 dz.bir_qadam(datetime.datetime(2026, 11, 26, 20, 0))
-        nom = 'Xozmag ombor 2026-11-26.xlsx'
+        nom = dz.FAYL_NOMI.format(sana='2026-11-26')
         self.assertTrue((dz.NAVBAT / nom).exists())
         with patch.object(dz, 'drive_papka', return_value=self.drive):
             dz.bir_qadam(datetime.datetime(2026, 11, 26, 20, 10))
@@ -52,4 +52,4 @@ class DriveZaxiraTests(TestCase):
     def test_finds_real_drive_folder(self):
         # Shu kompyuterda Drive o'rnatilmagan bo'lsa None — xato bermasligi kerak
         papka = dz.drive_papka()
-        self.assertTrue(papka is None or papka.name == 'Xozmag zaxira')
+        self.assertTrue(papka is None or papka.name == dz.DRIVE_ICHKI_PAPKA)

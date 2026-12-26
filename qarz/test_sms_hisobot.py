@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.urls import reverse
 from django.utils import timezone
 
+from config import brend
 from ombor.models import HarakatTuri, Mahsulot, OmborHarakati
 from sotuv.models import Sotuv
 
@@ -111,7 +112,7 @@ class HisobotTest(test_sms.SmsAsos):
         self.soat = vaqt(2026, 12, 25, 20)
         x, = self.sora()
         self.assertEqual(x["telefon"], RAQAM)
-        self.assertTrue(x["matn"].startswith("Xozmag hisobot 25.12.2026\n"))
+        self.assertTrue(x["matn"].startswith(f"{brend.QISQA} hisobot 25.12.2026\n"))
         self.ayt(x)
         self.soat += timedelta(minutes=45)
         self.assertEqual(self.sora(), [])

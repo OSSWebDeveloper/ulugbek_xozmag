@@ -6,6 +6,7 @@ from decimal import Decimal as D
 from django.test import Client
 from django.urls import reverse
 
+from config import brend
 from ombor.models import HarakatTuri, Mahsulot, OmborHarakati
 
 from . import sms_qoldiq as sq
@@ -49,7 +50,7 @@ class QoldiqSmsTest(test_sms.SmsAsos):
         self.assertEqual(self.sora(), [])
         self.qoy(m, 5)
         x, = self.sora()
-        self.assertEqual((x["telefon"], x["matn"]), (RAQAM, "Xozmag, kam qolgan tovarlar: Best 100 - 5 dona."))
+        self.assertEqual((x["telefon"], x["matn"]), (RAQAM, f"{brend.QISQA}, kam qolgan tovarlar: Best 100 - 5 dona."))
         self.ayt(x)
         self.qoy(m, 2)                      # pastga tushishda davom etdi — yangi SMS yo'q
         self.assertEqual(self.sora(), [])
@@ -90,7 +91,7 @@ class QoldiqSmsTest(test_sms.SmsAsos):
         x, = self.sora()
         self.assertLessEqual(len(x["matn"]), sq.UZUNLIK)
         self.assertLessEqual(set(x["matn"]), GSM7 | set(":;"))
-        self.assertTrue(x["matn"].startswith("Xozmag, kam qolgan tovarlar: Tugagan - tugadi; "))
+        self.assertTrue(x["matn"].startswith(f"{brend.QISQA}, kam qolgan tovarlar: Tugagan - tugadi; "))
         nechta = x["matn"].count(" - ")
         self.assertTrue(x["matn"].endswith(f" va yana {301 - nechta} ta."), x["matn"])
         self.assertEqual(QoldiqSms.objects.get().soni, 301)

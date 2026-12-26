@@ -12,6 +12,7 @@ from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from config import brend
 from ombor.models import Valyuta
 
 from . import sms
@@ -49,7 +50,7 @@ class MatnTest(SimpleTestCase):
         q = Qarzdor(ism="Vali", familiya="Aliyev")
         self.assertEqual(
             sms.xabar_matni(q, Decimal("550000"), Decimal("20.50")),
-            "Hurmatli Aliyev Vali, Ulug'bek Xozmagdan qarzingiz 550 000 so'm va 20.50 $. "
+            f"Hurmatli Aliyev Vali, {brend.SMS_DOKON}dan qarzingiz 550 000 so'm va 20.50 $. "
             "Iltimos, qarzingizni to'lang.")
         self.assertNotIn("$", sms.xabar_matni(q, Decimal("550000"), Decimal("0")))
 

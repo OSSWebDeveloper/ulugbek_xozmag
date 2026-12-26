@@ -25,9 +25,10 @@ class ShtrixTests(TestCase):
             self.assertIsNone(form.save().shtrix_kod)
 
     def test_receipt_and_scale_prefixes_cannot_be_factory_codes(self):
-        for code in ['880000000248','770000000123','2000098004452','abcd','1234']:
+        for code in ['880000000248','770000000123','abcd','1234'] + ['2000098004452'] * brend.TAROZI:
             self.assertFalse(self.form(code).is_valid(), code)
 
+from config import brend
 from config.sinov import KirganTest
 from django.urls import reverse
 from django.test import Client
@@ -54,7 +55,7 @@ class InlineShtrixTests(KirganTest):
 
     def test_invalid_or_duplicate_code_is_not_saved(self):
         Mahsulot.objects.create(nom='Boshqa',shtrix_kod='4780012345678')
-        for code in ['123','4780012345678','2000098004452']:
+        for code in ['123','4780012345678'] + ['2000098004452'] * brend.TAROZI:
             self.assertEqual(self.client.post(self.url, {'shtrix_kod':code}).status_code,400)
         self.product.refresh_from_db()
         self.assertIsNone(self.product.shtrix_kod)

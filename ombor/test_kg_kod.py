@@ -7,8 +7,10 @@ from django.test import TestCase
 from ombor.models import Mahsulot
 from ombor.kod import topish, ichki_shtrix
 from config.rongta import prepare
+from config.sinov import tarozili
 
 
+@tarozili
 class KgKodTests(TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
