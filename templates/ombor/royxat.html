@@ -245,14 +245,14 @@
     </div>
   </div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block skript %}
 <script src="{% statik 'js/skaner.js' %}"></script>
 <script src="{% statik 'js/ombor.js' %}"></script>
 <script src="{% statik 'js/shtrix_tahrir.js' %}"></script>
-<script src="{% statik 'js/rongta.js' %}"></script>
-{% endif %}
+{% if brend.TAROZI %}<script src="{% statik 'js/rongta.js' %}"></script>{% endif %}
 <script src="{% statik 'js/nakladnoy.js' %}"></script>
 <script src="{% statik 'js/jonli_qidiruv.js' %}"></script>
 {% endblock %}
