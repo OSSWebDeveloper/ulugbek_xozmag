@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.35.0 — 2026-12-26
+
+SMS xabarnoma: eski nusxa telefonlar ko'rsatiladi, ro'yxatdan chiqarish tugmasi, SMS qaysi SIM kartadan ketishini tanlash
+
 ## 3.34.0 — 2026-12-26
 
 AI sarfi hisobi: token, pul, o'rtacha va prognoz
