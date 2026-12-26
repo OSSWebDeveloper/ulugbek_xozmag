@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.36.0 — 2026-12-26
+
+Statistikada butun ombor puli
+
 ## 3.35.0 — 2026-12-26
 
 SMS xabarnoma: eski nusxa telefonlar ko'rsatiladi, ro'yxatdan chiqarish tugmasi, SMS qaysi SIM kartadan ketishini tanlash
