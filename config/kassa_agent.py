@@ -14,6 +14,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.decorators import login_not_required
 from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -244,6 +245,10 @@ def almashish(request):
                 job.holat = 'tayyor' if ack.get('ok') is True else 'xato'
                 job.xato = str(ack.get('xato', ''))[:300]
                 job.save(update_fields=['holat', 'xato'])
+                # PDF kirimning yuzlab yorlig'i birma-bir chiqadi: navbat yurib turgan ekan, kutayotganlari
+                # eskirmasin (muddat navbatga qo'yilgandan emas, oxirgi chiqqanidan sanaladi).
+                terminal.cheklar.filter(holat='kutilmoqda', malumot__partiya__isnull=False).update(
+                    yaratilgan=timezone.now())
         # Printer yo'q paytda yig'ilib qolgan vazifalar printer ulanishi bilan
         # ketma-ket chiqib ketmasin: eskirgani o'zi chop etilmaydi.
         from datetime import timedelta
@@ -261,12 +266,13 @@ def almashish(request):
                 logging.getLogger(__name__).exception('Tarozi almashuvi')
         if data.get('tayyor') is True and (terminal.printer or terminal.etiketka_tayyor):
             jobs = terminal.cheklar.filter(holat='kutilmoqda')
+            cheklar = jobs.filter(Q(malumot__kind__isnull=True) | ~Q(malumot__kind='etiketka'))
             if data.get('etiketka') is not True:
-                from django.db.models import Q
-                jobs = jobs.filter(Q(malumot__kind__isnull=True) | ~Q(malumot__kind='etiketka'))
+                jobs = cheklar
             if not terminal.printer:
                 jobs = jobs.filter(malumot__kind='etiketka')
-            job = jobs.order_by('pk').first()
+            # Chek birinchi: ko'p yorliq navbatda tursa ham xaridor kutib qolmasin
+            job = (cheklar.order_by('pk').first() if terminal.printer else None) or jobs.order_by('pk').first()
             if job:
                 job.holat = 'yuborildi'
                 job.claim = secrets.token_hex(16)

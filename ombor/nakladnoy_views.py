@@ -7,11 +7,13 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from . import nakladnoy as nk
 from .forms import VergulliDecimal
-from .models import Mahsulot, Nakladnoy, NakladnoyQator as Qator, OmborJurnal
+from .models import ETIKETKA_KOPI, Mahsulot, Nakladnoy, NakladnoyQator as Qator, OmborJurnal
+from .nakladnoy_etiketka import yorliqlar
 
 
 class PdfForm(forms.Form):
@@ -79,7 +81,11 @@ def korish(request, pk):
     tashlangan = sum(bool(q.tashlandi) for q in ishlaydigan)
     if n.holat == n.QORALAMA and kutmoqda:
         savol.append(f"{kutmoqda} ta tovar hal qilinmagan — ular tashlab ketiladi, qolgani kiradi.")
+    shtrixlar = yorliqlar(n)
     return render(request, "ombor/nakladnoy.html", {
+        "shtrix_soni": sum(y.soni for y in shtrixlar), "shtrix_kop": [y for y in shtrixlar if y.kop],
+        "shtrix_oxirgi": n.etiketkalar.last(), "shtrix_avto": request.GET.get("shtrix") == "1",
+        "shtrix_chegara": ETIKETKA_KOPI,
         "n": n, "qatorlar": qatorlar, "kutmoqda": kutmoqda,
         "tayyor": len(ishlaydigan) - (kutmoqda if n.holat == n.QORALAMA else tashlangan),
         "tashlangan": tashlangan, "chiqarilgan": len(qatorlar) - len(ishlaydigan),
@@ -120,6 +126,10 @@ def amal(request, pk):
             # Tashlab ketilganlari haqida xabar alohida chiqadi (base.html, ombor_ogohlar)
             kirgan, _ = nk.qollash(n, takrorga_rozi=request.POST.get("takror") == "1", kim=kim)
             messages.success(request, f"{n.nomi}: {kirgan} ta tovar omborga qo'shildi.")
+            n.refresh_from_db()
+            if request.POST.get("shtrix") == "1" and yorliqlar(n):
+                # Shtrixlarni shu sahifaning o'zi chiqaradi (static/js/nakladnoy_etiketka.js)
+                return redirect(reverse("ombor:nakladnoy", args=[pk]) + "?shtrix=1")
             return redirect("ombor:royxat")
         elif a == "bekor":
             nk.bekor_qil(n, kim=kim)

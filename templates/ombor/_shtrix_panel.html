@@ -1,0 +1,39 @@
+{% load xozmag %}
+{# PDF kirimdagi hamma tovar shtrixlarini bir yo'la chiqarish (js/nakladnoy_etiketka.js) #}
+<div class="shtrix-panel" id="shtrix-panel" data-jami="{{ shtrix_soni }}" data-chegara="{{ shtrix_chegara }}"
+     data-chop="{% url 'ombor:nakladnoy_shtrix_chop' n.pk %}" data-printerlar="{% url 'etiketka_printerlar' %}"
+     data-holat="{% url 'ombor:nakladnoy_shtrix_holat' '00000000-0000-0000-0000-000000000000' %}"
+     data-oxirgi="{{ shtrix_oxirgi.kalit|default:'' }}"{% if shtrix_avto %} data-avto{% endif %}>
+  {% csrf_token %}
+  <div class="qator tor">
+    <button type="button" class="tugma asosiy" id="shtrix-tugma"><svg class="ikon"><use href="#i-printer"></use></svg>
+      <span>{% if shtrix_oxirgi %}Shtrixlarni qayta chiqarish{% else %}Shtrixlarni chiqarish{% endif %}</span></button>
+    <span class="sust">{{ shtrix_soni|tekis }} ta</span>
+    <span id="shtrix-holat" role="status" aria-live="polite"></span>
+  </div>
+  <div id="shtrix-xatolar" class="ogoh-yozuv"></div>
+  {% for y in shtrix_kop %}
+    <div class="ogoh-yozuv">{{ y.mahsulot.nom }} — {{ y.miqdor|tekis }} {{ y.birlik }} kelgan, {{ shtrix_chegara }} dan ko'p:
+      faqat 1 ta shtrix chiqadi. <a href="{% url 'ombor:etiketka' y.mahsulot.pk %}?soni={{ shtrix_chegara }}">Ko'proq chiqarish</a></div>
+  {% endfor %}
+</div>
+
+<dialog id="etiketka-printer-dialog" aria-labelledby="shtrix-sarlavha">
+  <form id="shtrix-forma">
+    <h2 id="shtrix-sarlavha">{{ shtrix_soni|tekis }} ta shtrix chiqadi</h2>
+    <div class="maydon">
+      <label for="shtrix-printer">Printer</label>
+      <select class="kirish" id="shtrix-printer"></select>
+    </div>
+    <div class="maydon">
+      <label for="shtrix-olcham">Etiketka o'lchami</label>
+      <select class="kirish" id="shtrix-olcham">{% include "ombor/_yorliq_olchamlari.html" %}</select>
+    </div>
+    <p id="etiketka-printer-izoh" role="status" aria-live="polite"></p>
+    <div class="qator">
+      <button type="button" class="tugma tinch" id="shtrix-bekor">Yopish</button>
+      <button type="button" class="tugma" id="shtrix-brauzer">Brauzerdan chop etish</button>
+      <button type="submit" class="tugma yashil" id="shtrix-yubor" disabled>Printerga yuborish</button>
+    </div>
+  </form>
+</dialog>

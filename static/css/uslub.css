@@ -1669,6 +1669,9 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 .pdf-kutmoqda > td:first-child { box-shadow: inset 4px 0 0 var(--ogoh); }
 .jadval-quti tr[id^="q-"] { scroll-margin-top: 90px; }
 .jadval.pdf-jadval td { vertical-align: top; }
+.shtrix-panel { margin-top: var(--oraliq); }
+.shtrix-panel .qator { align-items: center; }
+.shtrix-panel .ogoh-yozuv a { color: inherit; }
 .pdf-jurnal { max-height: 220px; overflow: auto; flex: none; }
 .pdf-jurnal summary { cursor: pointer; font-weight: 600; }
 .pdf-jurnal div { margin-top: 6px; }

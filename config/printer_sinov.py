@@ -1,6 +1,7 @@
 """Non-financial receipt tests, routed only to this cashier's printer."""
 import subprocess
 from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -39,7 +40,8 @@ def chop(request):
     with transaction.atomic():
         terminal = KassaTerminal.objects.select_for_update().get(pk=terminal.pk)
         # Repeated clicks cannot enqueue another still-pending test.
-        job = terminal.cheklar.filter(sotuv__isnull=True,
+        # Navbatdagi tovar yorliqlari sinov cheki emas.
+        job = terminal.cheklar.filter(~Q(malumot__kind='etiketka') | Q(malumot__kind__isnull=True), sotuv__isnull=True,
             holat__in=['kutilmoqda', 'yuborildi']).order_by('-pk').first()
         if not job:
             job = ChekVazifa.objects.create(terminal=terminal,

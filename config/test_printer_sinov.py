@@ -43,6 +43,12 @@ class PrinterSinovTests(KirganTest):
             self.client.post(self.url, REMOTE_ADDR='192.168.100.41')
         self.assertEqual(ChekVazifa.objects.count(), 1)
 
+    def test_waiting_labels_are_not_taken_for_a_test_receipt(self):
+        label = ChekVazifa.objects.create(terminal=self.terminal, malumot={'kind': 'etiketka'})
+        response = self.client.post(self.url, REMOTE_ADDR='192.168.100.41')
+        self.assertNotEqual(response.json()['url'], reverse('printer_sinov_holat', args=[label.pk]))
+        self.assertEqual(ChekVazifa.objects.count(), 2)
+
     @patch('config.printer_sinov.chop_malumot')
     def test_remote_offline_never_prints_on_server(self, printer):
         self.terminal.oxirgi_aloqa = None
