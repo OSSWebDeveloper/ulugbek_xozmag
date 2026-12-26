@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.36.1 — 2026-12-26
+
+Ombor puli: qoldig'i xato yozilgan tovarlar hisobga kirmaydi
+
 ## 3.36.0 — 2026-12-26
 
 Statistikada butun ombor puli
