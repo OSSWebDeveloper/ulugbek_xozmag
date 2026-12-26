@@ -10,6 +10,25 @@
   <div class="quti">
     {% if tanlangan %}
       <h2>SMS ketadigan telefon: {{ tanlangan.nom|default:"nomi noma'lum" }}</h2>
+      {% if not tanlangan.sim_joyida %}
+        <div class="xabar warning" style="margin-top:10px"><svg class="ikon"><use href="#i-ogoh"></use></svg><span>SMS to'xtab turibdi: tanlangan SIM karta ({{ tanlangan.sim_nomi }}) telefonda {% if tanlangan.simlar is None %}ko'rinmayapti. Ilovaga «Telefon» ruxsatini bering{% else %}yo'q. Uni qaytaring{% endif %} yoki pastdan boshqasini tanlang.</span></div>
+      {% endif %}
+      {% if sim_eski %}
+        <p>SMS qaysi SIM kartadan ketishini tanlash uchun telefondagi ilovani 1.4.0 ga yangilang.</p>
+      {% elif simlar|length > 1 or tanlangan.sim is not None %}
+        {% if tanlangan.sim_joyida %}<p>SMS shu SIM kartadan ketadi:</p>{% endif %}
+        <form method="post" action="{% url 'qarz:sms_sim' %}" class="qator" style="margin-top:10px" data-bir-marta>
+          {% csrf_token %}<input type="hidden" name="belgi" value="{{ tanlangan.belgi }}">
+          <select class="kirish" name="sim" aria-label="SMS ketadigan SIM karta" style="flex:1 1 220px">
+            <option value="">Telefonning o'zida belgilangani</option>
+            {% if not tanlangan.sim_joyida %}<option value="{{ tanlangan.sim }}" selected>{{ tanlangan.sim_nomi }} (ko'rinmayapti)</option>{% endif %}
+            {% for id, nom in simlar %}<option value="{{ id }}"{% if id == tanlangan.sim %} selected{% endif %}>{{ nom }}</option>{% endfor %}
+          </select>
+          <button class="tugma yashil" type="submit">Saqlash</button>
+        </form>
+      {% elif tanlangan.simlar is None %}
+        <p>SIM kartalar ko'rinmayapti: telefonda ilovaga «Telefon» ruxsatini bering.</p>
+      {% endif %}
     {% elif tanlangan_belgi %}
       <h2>Tanlangan telefon hali saytga ulanmagan</h2>
       <p>Belgisi: {{ tanlangan_belgi }}. O'sha telefonda ilovani oching.</p>

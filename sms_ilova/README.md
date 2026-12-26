@@ -15,6 +15,10 @@ bitta SMS jo'natadi. SMS telefonning o'z SIM kartasidan ketadi. Kimga va nima yo
 bo'limida yoziladi. Egasining o'zi shu telefon bo'lsa ham bo'ladi. Android telefon uxlab yotganda budilnikni biroz
 kechiktirishi mumkin.
 
+**SIM karta (1.4.0 dan):** telefonda ikkita SIM bo'lsa, SMS qaysi biridan ketishi saytdagi «SMS xabarnoma» bo'limida
+tanlanadi. Sayt SIM ning o'rnini va operatorini biladi, raqamini emas. Tanlangan SIM telefondan olinsa SMS to'xtab turadi
+(boshqasidan ketmaydi) va sababi saytda yoziladi. Saytda tanlanmagan bo'lsa ilovadagi sozlama ishlaydi.
+
 ## O'rnatish
 
 1. APK ni telefonga o'tkazing (USB: `adb install -r Xozmag-SMS.apk`, yoki o'zingizga Telegram orqali yuborib oching).

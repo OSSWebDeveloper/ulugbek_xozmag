@@ -18,6 +18,10 @@ Ilova o'chirib qayta o'rnatilsa kalit ham yangi bo'ladi: bitta telefon ro'yxatda
 (`eski_nusxalar`). Ro'yxatdan chiqarish taqiq emas: ilova o'sha telefonda ishlab tursa, keyingi
 murojaatida yana ro'yxatga tushadi, lekin tanlanmaguncha unga hech narsa berilmaydi.
 
+SIM: ilova (1.4.0+) har so'rovda telefondagi SIMlarni aytadi, sayt javobda tanlanganini (`sim`)
+qaytaradi. Tanlanmagan bo'lsa null: ilova o'z sozlamasi bo'yicha jo'natadi. Tanlangan SIM telefonda
+yo'q bo'lsa xabar berilmaydi — boshqa raqamdan jimgina ketmasin.
+
 Bir kishiga ikki marta SMS bormasligi uchun:
   * oy + qarzdor bo'yicha bitta yozuv (`sms_oyiga_bitta`);
   * telefonga berilgan xabar (`berildi`) natijasi kelmasa QAYTA_BERISH dan keyin **o'sha urinish
@@ -62,6 +66,7 @@ XATODAN_KEYIN = timedelta(hours=2)
 
 TELEFON_CHEGARA = 20                  # ro'yxatga login'siz tushiladi — cheksiz o'smasin
 TELEFON_YANGI = timedelta(days=30)    # shuncha vaqt ulanmagani ro'yxatda ko'rinmaydi
+ILOVA_SIM = (1, 4)                    # shu versiyadan boshlab SIMlarni aytadi
 TELEFON_JIM = timedelta(days=1)       # ishlab turgan ilova kuniga kamida bir marta ulanadi (Fon.kt)
 
 H = SmsXabar.Holat
@@ -179,6 +184,31 @@ def _belgi(request):
     return hashlib.sha256(kalit.encode()).hexdigest()[:16]
 
 
+def _simlar(request):
+    """Ilova aytgan SIMlar: ro'yxat, None (ruxsat yo'q) yoki False (so'rovda bu haqda gap yo'q).
+
+    So'rov har qanday telefondan kelishi mumkin, shuning uchun faqat kerakligi olinadi. Operator
+    o'rniga SIM raqami yozilgan bo'lsa saqlanmaydi."""
+    try:
+        kelgan = json.loads(request.body)["simlar"]
+        if kelgan is None:
+            return None
+        natija = []
+        for s in kelgan[:4]:
+            pk, orin = s["id"], s["orin"]
+            nom = " ".join(str(s["nom"]).encode("utf-8", "ignore").decode().split())[:30]
+            if type(pk) is not int or type(orin) is not int or not (0 <= pk < 2**31 and 1 <= orin <= 9):
+                return False
+            natija.append({"id": pk, "orin": orin, "nom": "" if len(re.findall(r"\d", nom)) > 4 else nom})
+        return natija
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return False
+
+
+def sim_nomi(s):
+    return f"SIM {s['orin']}" + (f": {s['nom']}" if s["nom"] else "")
+
+
 def royxatga_ol(request, belgi):
     """Telefonni ro'yxatga yozadi. Nomi va versiyasi User-Agent'da: `XozmagSms/1.2.0 (TECNO LH6n)`;
     1.1.0 faqat `XozmagSms` deydi."""
@@ -188,14 +218,17 @@ def royxatga_ol(request, belgi):
     versiya, nom = m[1] or "", (m[2] or "").strip()
     hozir = timezone.now()
     t = SmsTelefon.objects.filter(belgi=belgi).first()
+    simlar = _simlar(request)
+    if simlar is False:
+        simlar = t.simlar if t else None
     # Ilova ochiq turganda har 30 soniyada so'raydi — bazaga har safar yozilmaydi
-    if t and (t.nom, t.versiya) == (nom, versiya) and hozir - t.oxirgi_aloqa < timedelta(minutes=1):
+    if t and (t.nom, t.versiya, t.simlar) == (nom, versiya, simlar) and hozir - t.oxirgi_aloqa < timedelta(minutes=1):
         return
     if t is None:
         ortiqcha = SmsTelefon.objects.exclude(belgi=tanlangan_belgi()).order_by("-oxirgi_aloqa")
         SmsTelefon.objects.filter(pk__in=[x.pk for x in ortiqcha[TELEFON_CHEGARA - 1:]]).delete()
     SmsTelefon.objects.update_or_create(
-        belgi=belgi, defaults={"nom": nom, "versiya": versiya, "oxirgi_aloqa": hozir})
+        belgi=belgi, defaults={"nom": nom, "versiya": versiya, "oxirgi_aloqa": hozir, "simlar": simlar})
 
 
 def telefon_kerak(view):
@@ -208,6 +241,9 @@ def telefon_kerak(view):
         if not belgi or not hmac.compare_digest(belgi, tanlangan_belgi()):
             return JsonResponse({"xato": "Bu telefon tanlanmagan."}, status=403)
         request.sms_belgi = belgi
+        t = SmsTelefon.objects.filter(belgi=belgi).first()
+        request.sms_sim = t.sim if t else None
+        request.sms_sim_joyida = not t or t.sim_joyida
         javob = view(request)
         javob["Cache-Control"] = "no-store"
         return javob
@@ -245,6 +281,8 @@ def sahifa(request):
         "telefonlar": telefonlar,
         "tanlangan": tanlangan,
         "eski_bor": bool(eskilar),
+        "sim_eski": bool(tanlangan) and tanlangan.versiya_soni < ILOVA_SIM,
+        "simlar": [(s["id"], sim_nomi(s)) for s in (tanlangan and tanlangan.simlar) or []],
         "tanlangan_belgi": "-".join(belgi[i:i + 4] for i in range(0, len(belgi), 4)),
     })
 
@@ -271,6 +309,21 @@ def chiqarish(request):
     return redirect("qarz:sms")
 
 
+@require_POST
+def sim_tanlash(request):
+    t = get_object_or_404(SmsTelefon, belgi=request.POST.get("belgi", ""))
+    tanlov = request.POST.get("sim")        # '' — telefonning o'zidagi sozlama
+    s = next((s for s in t.simlar or [] if str(s["id"]) == tanlov), None)
+    if tanlov != "" and not s:
+        messages.error(request, "Bu SIM karta telefonda yo'q. Boshqasini tanlang.")
+        return redirect("qarz:sms")
+    t.sim, t.sim_nomi = (s["id"], sim_nomi(s)) if s else (None, "")
+    t.save(update_fields=["sim", "sim_nomi"])
+    messages.success(request, f"SMS endi shu SIM kartadan ketadi: {t.sim_nomi}." if s
+                     else "SMS endi telefonning o'zida belgilangan SIM kartadan ketadi.")
+    return redirect("qarz:sms")
+
+
 # ---------- Ilova so'rovlari ----------
 
 @telefon_kerak
@@ -284,7 +337,7 @@ def ulash(request):
     raqamsiz = [q.toliq_ism for q in odamlar if not telefon_raqami(q.telefon)]
     son = sonlar(oy)
     return JsonResponse({
-        "ochiq": oyna_ochiq(hozir), "keyingi": keyingi_sana(hozir).isoformat(),
+        "sim": request.sms_sim, "ochiq": oyna_ochiq(hozir), "keyingi": keyingi_sana(hozir).isoformat(),
         "oladi": len(odamlar) - len(raqamsiz), "raqamsiz": raqamsiz,
         "jonatildi": son[H.JONATILDI], "qolgan": son[H.KUTILMOQDA] + son[H.BERILDI], "xato": son[H.XATO],
     })
@@ -307,7 +360,7 @@ def navbat(request):
                 [SmsXabar(oy=oy, qarzdor_id=pk) for pk in sorted(qarzlar)])
         for x in (SmsXabar.objects.filter(oy=oy, holat__in=[H.KUTILMOQDA, H.RAQAMSIZ, H.BERILDI])
                   .select_related("qarzdor").order_by("pk")):
-            if len(beriladi) == LIMIT:
+            if len(beriladi) == LIMIT or not request.sms_sim_joyida:
                 break
             if x.holat == H.BERILDI:
                 if x.qurilma != request.sms_belgi:
@@ -338,7 +391,7 @@ def navbat(request):
             x.save()
             beriladi.append({"id": x.pk, "urinish": x.urinish, "telefon": x.telefon, "matn": x.matn})
     son = sonlar(oy)
-    return JsonResponse({"ochiq": True, "xabarlar": beriladi,
+    return JsonResponse({"ochiq": True, "sim": request.sms_sim, "xabarlar": beriladi,
                          "qolgan": son[H.KUTILMOQDA] + son[H.BERILDI] - len(beriladi)})
 
 

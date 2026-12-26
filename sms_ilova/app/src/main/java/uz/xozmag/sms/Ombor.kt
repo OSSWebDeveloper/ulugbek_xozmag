@@ -20,7 +20,8 @@ data class Natija(val kod: String, val xato: String = "") {
     }
 }
 
-data class Xabar(val id: Long, val urinish: Int, val telefon: String, val matn: String) {
+/** [sim] — saytda tanlangan SIM ([Sim.id]); null — tanlanmagan, telefondagi sozlama ishlaydi. */
+data class Xabar(val id: Long, val urinish: Int, val telefon: String, val matn: String, val sim: Int? = null) {
     val belgi get() = "$id:$urinish"
 }
 
@@ -83,7 +84,8 @@ class Sozlama(context: Context) {
                 .joinToString("") { "%02x".format(it) }.also { p.edit().putString("kalit", it).commit() }
         }
 
-    /** Tanlangan SIM ning o'rni (0, 1); -1 — telefonning standart SIM kartasi. */
+    /** Shu ekranda tanlangan SIM ning o'rni (0, 1); -1 — telefonning standart SIM kartasi.
+     *  Saytda SIM tanlangan bo'lsa bu ishlatilmaydi. */
     var sim: Int
         get() = p.getInt("sim", -1)
         set(q) = p.edit().putInt("sim", q).apply()

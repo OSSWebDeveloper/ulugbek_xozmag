@@ -14,10 +14,19 @@ class SaytXatosi(val kod: Int, matn: String) : Exception(matn)
 
 data class Navbat(val ochiq: Boolean, val xabarlar: List<Xabar>, val qolgan: Int)
 
+data class Sim(val orin: Int, val nom: String, val id: Int, val operator: String = "")
+
+/** Saytga boradigan ro'yxat; null — SIMlarni ko'rishga ruxsat yo'q. SIM raqami yuborilmaydi: uni
+ *  operator nomi o'rniga yozib qo'yadigan telefonlar ham bor. */
+fun simJson(simlar: List<Sim>?): Any = if (simlar == null) JSONObject.NULL else JSONArray().apply {
+    for (s in simlar) put(JSONObject().put("id", s.id).put("orin", s.orin + 1)
+        .put("nom", s.operator.takeIf { it.count(Char::isDigit) <= 4 }.orEmpty()))
+}
+
 /** Faqat tanlangan telefonga keladi. */
 data class SaytHolati(
     val ochiq: Boolean, val keyingi: String, val oladi: Int, val raqamsiz: List<String>,
-    val jonatildi: Int, val qolgan: Int, val xato: Int,
+    val jonatildi: Int, val qolgan: Int, val xato: Int, val sim: Int?,
 )
 
 val telefonNomi: String = run {
@@ -33,23 +42,29 @@ private val AGENT = agent(BuildConfig.VERSIYA, telefonNomi)
 
 /**
  * Sayt bilan aloqa (`qarz/sms.py`). Tarmoq so'rovlari — faqat fon oqimidan chaqiriladi.
+ * [simlar] har so'rovda qayta o'qiladi: SIM almashtirilsa sayt darrov biladi.
  * [bolim] "qoldiq/" — kam qolgan tovarlar haqida egasiga SMS navbati (`qarz/sms_qoldiq.py`).
  */
-class SaytApi(private val asos: String, private val kalit: String, private val bolim: String = "") {
+class SaytApi(
+    private val asos: String, private val kalit: String, private val bolim: String = "",
+    private val simlar: () -> List<Sim>?,
+) {
 
     /** Telefon tanlanmagan bo'lsa [SaytXatosi] 403. */
     fun ulash(): SaytHolati {
-        val j = sorov("ulash", JSONObject())
+        val j = sorov("ulash", simlarBilan())
         val r = j.getJSONArray("raqamsiz")
         return SaytHolati(j.getBoolean("ochiq"), j.getString("keyingi"), j.getInt("oladi"),
-            (0 until r.length()).map { r.getString(it) }, j.getInt("jonatildi"), j.getInt("qolgan"), j.getInt("xato"))
+            (0 until r.length()).map { r.getString(it) }, j.getInt("jonatildi"), j.getInt("qolgan"), j.getInt("xato"),
+            sim(j))
     }
 
     fun navbat(): Navbat {
-        val j = sorov("${bolim}navbat", JSONObject())
+        val j = sorov("${bolim}navbat", simlarBilan())
         val m = j.getJSONArray("xabarlar")
+        val sim = sim(j)
         return Navbat(j.getBoolean("ochiq"), (0 until m.length()).map { m.getJSONObject(it) }.map {
-            Xabar(it.getLong("id"), it.getInt("urinish"), it.getString("telefon"), it.getString("matn"))
+            Xabar(it.getLong("id"), it.getInt("urinish"), it.getString("telefon"), it.getString("matn"), sim)
         }, j.getInt("qolgan"))
     }
 
@@ -66,6 +81,11 @@ class SaytApi(private val asos: String, private val kalit: String, private val b
     companion object {
         const val QOLDIQ = "qoldiq/"
     }
+
+    private fun simlarBilan() = JSONObject().put("simlar", simJson(simlar()))
+
+    /** Eski saytda bu maydon yo'q — tanlanmagan bilan bir xil. */
+    private fun sim(j: JSONObject): Int? = if (j.isNull("sim")) null else j.getInt("sim")
 
     private fun sorov(yol: String, tana: JSONObject): JSONObject {
         var u: HttpURLConnection? = null
