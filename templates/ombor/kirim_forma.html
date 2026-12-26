@@ -61,7 +61,7 @@ ombor ro'yxatidagi ichki oyna (`?oyna=1` bilan shu fayl yolg'iz qaytariladi).
       <div class="maydon">
         <label for="{{ form.chegara.id_for_label }}">{{ form.chegara.label }}, {{ mahsulot.birlik }}</label>
         {{ form.chegara }}
-        <div class="sust kirim-izoh">Qoldiq shu songa yetganda egasiga SMS boradi.</div>
+        <div class="sust kirim-izoh">{% if lokal %}Qoldiq shu songa yetsa, ro'yxatda rangidan ko'rinadi.{% else %}Qoldiq shu songa yetganda egasiga SMS boradi.{% endif %}</div>
         {% if form.chegara.errors %}
           <div class="xato-yozuv">{{ form.chegara.errors|striptags }}</div>
         {% endif %}

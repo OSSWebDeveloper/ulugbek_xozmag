@@ -1,7 +1,8 @@
-"""Ulug'bek Xozmag - asosiy manzillar."""
+"""BizaroPOS - asosiy manzillar."""
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
+from . import brend
 from . import qurilmalar
 from . import rongta
 from . import kassa_agent
@@ -26,13 +27,9 @@ urlpatterns = [
     path('qurilmalar/kassa-agent/ulash/', kassa_agent.ulash, name='kassa_agent_ulash'),
     path('qurilmalar/kassa-agent/jurnal/', jurnal.jurnal, name='kassa_agent_jurnal'),
     path('qurilmalar/kassa-agent/zaxira/', zaxira.zaxira, name='kassa_agent_zaxira'),
+    path('qurilmalar/kassa-agent/zaxira/excel/', zaxira.zaxira_excel, name='kassa_agent_zaxira_excel'),
     path("qurilmalar/", qurilmalar.sahifa, name="qurilmalar"),
     path("qurilmalar/royxat/", qurilmalar.royxat, name="qurilmalar_royxat"),
-    path("qurilmalar/tarozi/", rongta.status, name="tarozi_status"),
-    path("qurilmalar/tarozi/yukla/", rongta.sync, name="tarozi_sync"),
-    path("qurilmalar/tarozi/royxat/", rongta.royxat, name="tarozi_royxat"),
-    path("qurilmalar/tarozi/ip/", rongta.ip_saqla, name="tarozi_ip"),
-    path("qurilmalar/tarozi/holat/<uuid:token>/", rongta.progress, name="tarozi_progress"),
     path("kirish/", akkaunt.Kirish.as_view(), name="kirish"),
     path("chiqish/", auth_views.LogoutView.as_view(), name="chiqish"),
     path("admin/", admin.site.urls),
@@ -42,3 +39,12 @@ urlpatterns = [
     path("xabar/", include("xabar.urls")),
     path("", include("qarz.urls")),
 ]
+
+if brend.TAROZI:        # tarozisiz do'konda bu manzillar umuman yo'q (404)
+    urlpatterns += [
+        path("qurilmalar/tarozi/", rongta.status, name="tarozi_status"),
+        path("qurilmalar/tarozi/yukla/", rongta.sync, name="tarozi_sync"),
+        path("qurilmalar/tarozi/royxat/", rongta.royxat, name="tarozi_royxat"),
+        path("qurilmalar/tarozi/ip/", rongta.ip_saqla, name="tarozi_ip"),
+        path("qurilmalar/tarozi/holat/<uuid:token>/", rongta.progress, name="tarozi_progress"),
+    ]

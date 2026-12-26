@@ -2,7 +2,8 @@
 
 Har kuni soat 20:00 da kassa ham, server kompyuteri ham (kassa yordamchisi)
 shu manzildan bazaning to'liq nusxasini olib, o'z «Documents\\backup»
-papkasiga saqlaydi.
+papkasiga saqlaydi. `zaxira_excel` — o'sha paytdagi ombor, qarzdorlar va oxirgi
+200 ta chek .xlsx faylida: uni boshqa BizaroPOS'ga (lokaldan saytga) qo'lda yuklasa bo'ladi.
 
 * Nusxa SQLite'ning «online backup» API'si bilan olinadi — ishlab turgan
   bazaning baytlari to'g'ridan-to'g'ri ko'chirilmaydi, shuning uchun nusxa
@@ -34,11 +35,12 @@ from datetime import datetime, timezone as dt_timezone
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.db import connection
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from . import brend
 from .kassa_agent import digest, faol_terminallar
 
 log = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ ORALIQ = 300         # bitta qurilma shundan tez-tez yuklay olmaydi
 QULF_ESKIRADI = 300  # qulf fayli shundan eski bo'lsa — jarayon o'lgan, olib tashlanadi
 QULF_KUTISH = 120    # boshqa so'rov nusxa tayyorlayotgan bo'lsa shuncha kutiladi
 BOLAK = 1 << 20
+CHEKLAR = 200        # Excel nusxasidagi oxirgi cheklar soni
 
 NOM = re.compile(r'^nusxa_(\d{9,})_([0-9a-f]{64})_(\d+)\.sqlite3\.gz$')
 Nusxa = namedtuple('Nusxa', 'yol vaqt sha hajm')
@@ -196,7 +199,7 @@ def zaxira(request):
     terminal = terminal_ol(request)
     if not terminal:
         return _xato('Kalit noto‘g‘ri yoki bekor qilingan. Paketni qayta yuklang.', 401)
-    resp = _zaxira(terminal)
+    resp = _zaxira(terminal, _joriymi(request))
     # 20:00 dagi zaxira bilan birga: bepul PA saytini 1 oyga uzaytirish (kuniga bir marta).
     # Javob qurilmaga to'liq yuborilgandan keyin (close) shu ishchida bajariladi — zaxirani sekinlatmaydi,
     # PA web-ilovalarida fon oqimiga tayanilmaydi.
@@ -205,7 +208,45 @@ def zaxira(request):
     return resp
 
 
-def _zaxira(terminal):
+def excel_nusxa():
+    """Ombor (yashirilganlari ham) + qarzdorlar + oxirgi CHEKLAR ta chek — .xlsx baytlari."""
+    from ombor.excel import excel_yoz, tovarlar
+    from ombor.excel_qarzdor import eksport_royxati
+    return excel_yoz(tovarlar(yashirilgan=True).iterator(chunk_size=2000), eksport_royxati(), cheklar=CHEKLAR)
+
+
+def turi():
+    """Zaxira fayllarining nomi shundan boshlanadi (config/brend.py)"""
+    return brend.ZAXIRA_HOST if settings.HOST else brend.ZAXIRA_LOKAL
+
+
+@csrf_exempt
+@login_not_required
+@require_POST
+def zaxira_excel(request):
+    if not terminal_ol(request):
+        return _xato('Kalit noto‘g‘ri yoki bekor qilingan. Paketni qayta yuklang.', 401)
+    try:
+        with qulf(papka()):  # bir vaqtda bitta fayl yasaladi
+            baytlar = excel_nusxa()
+    except TimeoutError:
+        return _xato('Zaxira hozir tayyorlanmoqda. Birozdan keyin qayta urining.', 503, 60)
+    resp = HttpResponse(baytlar, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = f'attachment; filename="{turi()}_{timezone.localdate():%Y-%m-%d}.xlsx"'
+    resp['X-Zaxira-Sha256'] = hashlib.sha256(baytlar).hexdigest()
+    resp['Cache-Control'] = 'no-store'
+    return resp
+
+
+def _joriymi(request):
+    """{"joriy": true} — o'chirishdan oldingi nusxa: ulashilgan (10 daqiqagacha eski) nusxa yaramaydi."""
+    try:
+        return json.loads(request.body or b'{}').get('joriy') is True
+    except (ValueError, AttributeError):
+        return False
+
+
+def _zaxira(terminal, joriy=False):
     p = papka()
     try:
         with qulf(p):
@@ -216,11 +257,11 @@ def _zaxira(terminal):
             oldingi = berilgan.get(str(terminal.pk), {})
             mavjud = nusxalar(p)
             eng_yangi = mavjud[0] if mavjud else None
-            ulashiladi = bool(eng_yangi) and -60 <= hozir - eng_yangi.vaqt < UMR
+            ulashiladi = not joriy and bool(eng_yangi) and -60 <= hozir - eng_yangi.vaqt < UMR
             yaqinda = 0 <= hozir - oldingi.get('vaqt', 0) < ORALIQ
             # Yaqinda yuklagan qurilma yana so'rasa — faqat boshqa qurilma uchun
             # tayyorlangan, o'zi hali olmagan ulashilgan nusxani olishi mumkin.
-            if yaqinda and not (ulashiladi and eng_yangi.yol.name != oldingi.get('nusxa')):
+            if yaqinda and not joriy and not (ulashiladi and eng_yangi.yol.name != oldingi.get('nusxa')):
                 kutish = ORALIQ - (hozir - oldingi['vaqt']) + 1
                 return _xato(f'Zaxira yaqinda olingan. {int(kutish // 60) + 1} daqiqadan keyin qayta urining.',
                              429, kutish)
@@ -235,7 +276,7 @@ def _zaxira(terminal):
         return _xato('Zaxira nusxasini tayyorlab bo‘lmadi.', 503, 600)
     vaqt = timezone.localtime(datetime.fromtimestamp(nusxa.vaqt, tz=dt_timezone.utc))
     resp = FileResponse(fayl, as_attachment=True, content_type='application/gzip',
-                        filename=f'xozmag_{vaqt:%Y-%m-%d}.sqlite3.gz')
+                        filename=f'{turi()}_{vaqt:%Y-%m-%d}.sqlite3.gz')
     resp['X-Zaxira-Sha256'] = nusxa.sha
     resp['X-Zaxira-Hajm'] = str(nusxa.hajm)
     resp['X-Zaxira-Vaqt'] = vaqt.isoformat(timespec='seconds')

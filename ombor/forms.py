@@ -3,6 +3,8 @@ from decimal import Decimal
 
 from django import forms
 
+from config.brend import TAROZI
+
 from .models import KOD_MAX, Birlik, Mahsulot, Valyuta, keyingi_kod, kod_yasa, tekis_matn
 from .xizmat import tozala
 
@@ -95,8 +97,8 @@ class MahsulotForm(forms.ModelForm):
             return None
         if not value.isascii() or not value.isdigit() or len(value) not in (8, 12, 13, 14):
             raise forms.ValidationError('Shtrix kod 8, 12, 13 yoki 14 ta raqamdan iborat bo‘lsin.')
-        if (len(value) == 13 and value.startswith('2')) or (len(value) == 12 and value.startswith(('77', '88'))):
-            raise forms.ValidationError('Bu prefiks tarozi yoki chek kodlari uchun ajratilgan.')
+        if (TAROZI and len(value) == 13 and value.startswith('2')) or (len(value) == 12 and value.startswith(('77', '88'))):
+            raise forms.ValidationError(f"Bu prefiks {'tarozi yoki ' if TAROZI else ''}chek kodlari uchun ajratilgan.")
         return value
 
     def clean_kod(self):

@@ -1,4 +1,5 @@
-"""Ombor Excel faylining 3-varog'i — «Sotuvlar»: oxirgi 30 kunlik sotuv tarixi.
+"""Ombor Excel faylining 3-varog'i — «Sotuvlar»: oxirgi 30 kunlik sotuv tarixi
+(zaxira faylida — sanasidan qat'i nazar oxirgi 200 ta chek).
 
 Faqat ma'lumot uchun (zaxira): fayl qayta yuklanganda bu varaq o'qilmaydi — ombor qoldig'i
 1-varoqda allaqachon sotuvlardan keyingi holatda, tarixni qayta yozish qoldiqni buzadi.
@@ -46,16 +47,20 @@ def _qatorlar(hujjat, kod_nomi):
                q.miqdor, q.qaytarilgan or None, q.narx, kod_nomi(q.valyuta), summa]
 
 
-def hujjatlar(dan=None):
-    """(sana, chek, turi, kassir, qarzdor, [tolandi, tolandi$, qarzga, qarzga$], hujjat) — eng yangisi birinchi."""
+def hujjatlar(dan=None, soni=0):
+    """(sana, chek, turi, kassir, qarzdor, [tolandi, tolandi$, qarzga, qarzga$], hujjat) — eng yangisi birinchi.
+    `soni` berilsa sana cheklanmaydi: oxirgi shuncha chek olinadi."""
     from qarz.models import Qarz
     from sotuv.models import Sotuv
-    if dan is None:
+    if dan is None and not soni:
         dan = timezone.now() - timedelta(days=KUN)
-    sotuvlar = (Sotuv.objects.filter(yakunlangan=True, bekor_qilingan=False, sana__gte=dan)
+    vaqt = {"sana__gte": dan} if dan else {}
+    sotuvlar = (Sotuv.objects.filter(yakunlangan=True, bekor_qilingan=False, **vaqt)
                 .select_related("kassir", "qarz__qarzdor")
-                .prefetch_related("qatorlar__mahsulot"))
+                .prefetch_related("qatorlar__mahsulot").order_by("-sana", "-pk"))
     natija = []
+    if soni:
+        sotuvlar = sotuvlar[:soni]
     for s in sotuvlar:
         q = s.qarz_hujjati
         natija.append((s.sana, f"S-{s.pk}", "Naqd + qarz" if q else "Naqd", _kassir(s.kassir),
@@ -63,17 +68,19 @@ def hujjatlar(dan=None):
                                      q.sof_jami if q else 0, q.sof_jami_dollar if q else 0], s))
     # «Qarz yozish» ekranidagi qarzlar; chekdan qolgan qarzlar yuqorida o'z cheki bilan.
     # Tovarsiz qarz (Excel'dan «Boshlang'ich qarz») — sotuv emas.
-    qarzlar = (Qarz.objects.filter(yakunlangan=True, sotuv__isnull=True, sana__gte=dan,
-                                   qatorlar__isnull=False).distinct()
+    qarzlar = (Qarz.objects.filter(yakunlangan=True, sotuv__isnull=True, qatorlar__isnull=False, **vaqt)
+               .distinct().order_by("-sana", "-pk")
                .select_related("kassir", "qarzdor").prefetch_related("qatorlar__mahsulot"))
+    if soni:
+        qarzlar = qarzlar[:soni]
     for q in qarzlar:
         natija.append((q.sana, f"Q-{q.pk}", "Qarz", _kassir(q.kassir), _qarzdor(q),
                        [0, 0, q.sof_jami, q.sof_jami_dollar], q))
     natija.sort(key=lambda h: h[0], reverse=True)
-    return natija
+    return natija[:soni] if soni else natija
 
 
-def varaq_yoz(wb, indeks=2, dan=None):
+def varaq_yoz(wb, indeks=2, dan=None, soni=0):
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     from .excel import valyuta_yozuvi
@@ -89,7 +96,7 @@ def varaq_yoz(wb, indeks=2, dan=None):
     ws.row_dimensions[1].height = 24
     ws.freeze_panes = "C2"
     n = 1
-    for sana, chek, turi, kassir, qarzdor, pul, hujjat in hujjatlar(dan):
+    for sana, chek, turi, kassir, qarzdor, pul, hujjat in hujjatlar(dan, soni):
         # Excel vaqt mintaqasini bilmaydi — Toshkent vaqti yoziladi
         mahalliy = timezone.localtime(sana).replace(tzinfo=None)
         bosh = [mahalliy, chek, turi, kassir, qarzdor]

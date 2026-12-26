@@ -1,9 +1,17 @@
-"""Ulug'bek Xozmag - Django sozlamalari."""
+"""BizaroPOS - Django sozlamalari. Do'konga xos qiymatlar: config/brend.py."""
 import os
 import sys
 from pathlib import Path
 
+from . import brend
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _muhit(nom, standart=""):
+    """Do'konning muhit o'zgaruvchisi: `_muhit("HOST")` = `XOZMAG_HOST` (boshi brend.MUHIT)."""
+    return os.environ.get(brend.MUHIT + nom, standart)
+
 
 # O'rnatuvchi orqali yig'ilgan dastur («muqim» rejim). Dastur fayllari faqat
 # o'qish uchun ochiq papkada turishi mumkin, shuning uchun baza va maxfiy
@@ -11,24 +19,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 MUQIM = bool(getattr(sys, "frozen", False))
 if MUQIM:
     BASE_DIR = Path(sys._MEIPASS)
-    MALUMOT_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "UlugbekXozmag"
+    MALUMOT_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / brend.MALUMOT_PAPKA
     MALUMOT_DIR.mkdir(parents=True, exist_ok=True)
 else:
     MALUMOT_DIR = BASE_DIR
 
-# Internetdagi host (PythonAnywhere): `XOZMAG_HOST` = sayt domeni. Bu rejimda
+# Internetdagi host (PythonAnywhere): `…_HOST` = sayt domeni. Bu rejimda
 # server kompyuteri yo'q — kassalar saytga IP emas, domen orqali ulanadi.
-# Baza kod papkasidan tashqarida turadi (`XOZMAG_MALUMOT`): kod yangilanganda o'chmaydi.
-HOST = os.environ.get("XOZMAG_HOST", "").strip().lower()
-if os.environ.get("XOZMAG_MALUMOT"):
-    MALUMOT_DIR = Path(os.environ["XOZMAG_MALUMOT"])
+# Baza kod papkasidan tashqarida turadi (`…_MALUMOT`): kod yangilanganda o'chmaydi.
+HOST = _muhit("HOST").strip().lower()
+if _muhit("MALUMOT"):
+    MALUMOT_DIR = Path(_muhit("MALUMOT"))
     MALUMOT_DIR.mkdir(parents=True, exist_ok=True)
 
+# Lokal o'rnatilgan (lokal_server.py): sayt shu kompyuterdan tashqarida ko'rinmaydi, telefon
+# unga ulana olmaydi — «SMS xabarnoma» o'chiq (qarz/urls.py, templates).
+LOKAL = _muhit("LOKAL") == "1"
+
 # Maxfiy kalit kodda turmaydi (ombor ochiq). Tartib:
-#   1) `XOZMAG_SECRET_KEY` muhit o'zgaruvchisi bo'lsa — o'sha;
+#   1) `…_SECRET_KEY` muhit o'zgaruvchisi bo'lsa — o'sha;
 #   2) bo'lmasa `.secret_key` fayli (git'ga tushmaydi) — birinchi ishga
 #      tushirishda o'zi yasaladi va shu kompyuterda qoladi.
-SECRET_KEY = os.environ.get("XOZMAG_SECRET_KEY", "").strip()
+SECRET_KEY = _muhit("SECRET_KEY").strip()
 if not SECRET_KEY:
     _kalit_fayl = MALUMOT_DIR / ".secret_key"
     if _kalit_fayl.exists():
@@ -40,7 +52,7 @@ if not SECRET_KEY:
         _kalit_fayl.write_text(SECRET_KEY, encoding="utf-8")
 # O'rnatilgan dasturda xatolik sahifalari ko'rsatilmaydi (DEBUG = False),
 # ishlab chiqishda esa avvalgidek yoniq turadi.
-DEBUG = not MUQIM and os.environ.get('XOZMAG_SERVER') != '1'
+DEBUG = not MUQIM and _muhit('SERVER') != '1'
 ALLOWED_HOSTS = ["*"]
 
 # ngrok orqali tashqaridan kirilganda POST so'rovlar (kirish, saqlash) CSRF
@@ -141,9 +153,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "uz"
 TIME_ZONE = "Asia/Tashkent"
-# Tarozining IP manzili; boshqa tarmoqda `XOZMAG_RONGTA_IP` bilan almashtiriladi.
-RONGTA_IP = os.environ.get("XOZMAG_RONGTA_IP", "192.168.1.110")
-CHEK_PRINTER = os.environ.get('XOZMAG_CHEK_PRINTER', 'Xprinter XP-80')
+# Tarozining IP manzili; boshqa tarmoqda `…_RONGTA_IP` bilan almashtiriladi.
+RONGTA_IP = _muhit("RONGTA_IP", "192.168.1.110")
+CHEK_PRINTER = _muhit('CHEK_PRINTER', 'Xprinter XP-80')
 CHEK_AUTO_PRINT = 'test' not in sys.argv
 # Printer ulanmagan paytda navbatga tushgan chek shuncha soniyadan keyin o'zi
 # chiqmaydi: printer keyin ulanganda eski cheklar ketma-ket chiqib ketmasin.

@@ -14,7 +14,8 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 Remove-Item -LiteralPath (Join-Path $desktop 'BizaroPOS Kassa.lnk') -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path $desktop 'Xozmag Kassa.lnk') -ErrorAction SilentlyContinue
 $shell = New-Object -ComObject WScript.Shell
-$shortcut = $shell.CreateShortcut((Join-Path $desktop 'Xozmag Kassa (by network).lnk'))
+Remove-Item -LiteralPath (Join-Path $desktop 'Xozmag Kassa (by network).lnk') -ErrorAction SilentlyContinue
+$shortcut = $shell.CreateShortcut((Join-Path $desktop 'BizaroPOS Xozmag Kassa.lnk'))
 $shortcut.TargetPath = $python
 $shortcut.Arguments = '"' + (Join-Path $target 'agent.py') + '"'
 $shortcut.WorkingDirectory = $target
@@ -25,4 +26,4 @@ $shortcut.Save()
 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'XozmagKassa' -Value ('"' + $python + '" "' + (Join-Path $target 'agent.py') + '" --avto')
 Remove-Item -LiteralPath (Join-Path $target 'yopilgan') -ErrorAction SilentlyContinue
 Start-Process -FilePath $python -ArgumentList $shortcut.Arguments -WorkingDirectory $target -WindowStyle Hidden
-Write-Output 'Tayyor. Desktopdagi Xozmag Kassa (by network) yorlig''i bilan oching.'
+Write-Output 'Tayyor. Desktopdagi BizaroPOS Xozmag Kassa yorlig''i bilan oching.'

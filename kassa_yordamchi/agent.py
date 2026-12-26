@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 # Eski yangilovchi faqat ma'lum fayllarni qabul qilardi: unga yangi modullar
 # (printer_kuzatuv, zaxira) tray_deps/ ichida yuboriladi. Yuqoridagi ROOT ustun.
 sys.path.append(str(ROOT / 'tray_deps'))
+TAROZI = True       # config/brend.py: TAROZI bilan bir xil (yordamchi saytsiz ishlaydi, shuning uchun takror)
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 PS = str(Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe')
 
@@ -103,6 +104,20 @@ def atomic_json(path, data):
     temp = path.with_suffix('.tmp')
     temp.write_text(json.dumps(data, ensure_ascii=True), encoding='ascii')
     temp.replace(path)
+
+
+def vazifa_oqi(pending):
+    """Oxirgi chop vazifasi yoki None. Tok o'chib fayl buzilgan bo'lsa o'chiriladi: aks holda
+    yordamchi har siklda xato berib, saytga umuman ulanmay qoladi."""
+    try:
+        v = json.loads(pending.read_text(encoding='ascii'))
+        return {'id': v['id'], 'claim': v['claim'], **v}
+    except FileNotFoundError:
+        return None
+    except (ValueError, KeyError, TypeError):
+        logging.exception('joriy_vazifa.json buzuq, o\'chirildi')
+        pending.unlink(missing_ok=True)
+        return None
 
 
 def main():
@@ -191,7 +206,7 @@ def isit(chop):
     birinchi haqiqiy chek ham kutmasin (sovuq ishga tushish ~10 soniya)."""
     try:
         data = ROOT / 'isitish.json'
-        atomic_json(data, {'blocks': [{'kind': 'title', 'text': 'XOZMAG'}, {'kind': 'item', 'text': 'tayyor', 'right': '0'}],
+        atomic_json(data, {'blocks': [{'kind': 'title', 'text': 'BIZAROPOS'}, {'kind': 'item', 'text': 'tayyor', 'right': '0'}],
                            'printer': '', 'barcode': '', 'width': 0, 'bars': []})
         chop.skript(ROOT / 'chek_print.ps1', data, preview=ROOT / 'isitish.png')
     except Exception:
@@ -231,8 +246,10 @@ def run_loop(config, stop, state):
     threading.Thread(target=scan_loop, args=(config, stop, state, shared, skan), daemon=True).start()
     try:
         # Rongta tarozisi: sayt hostda bo'lsa katalog shu kompyuter orqali yuboriladi
-        import tarozi as tarozi_moduli
-        tarozi = tarozi_moduli.Tarozi(ROOT)
+        tarozi = None
+        if TAROZI:
+            import tarozi as tarozi_moduli
+            tarozi = tarozi_moduli.Tarozi(ROOT)
     except Exception:
         logging.exception('Tarozi bo‘limi ishga tushmadi')
         tarozi = None
@@ -242,8 +259,8 @@ def run_loop(config, stop, state):
             try:
                 printers, printer, holatlar = shared['printers'], shared['printer'], shared['holatlar']
                 ack = None
-                if pending.exists():
-                    stored = json.loads(pending.read_text(encoding='ascii'))
+                stored = vazifa_oqi(pending)
+                if stored:
                     # A crash after the spooler accepted a job is ambiguous. Never print
                     # the same job automatically a second time.
                     ack = {'id': stored['id'], 'claim': stored['claim'], 'ok': stored.get('ok', False),
@@ -313,4 +330,4 @@ if __name__ == '__main__':
         main()
     except Exception:
         logging.exception('Kassa yordamchisi ishga tushmadi')
-        ctypes.windll.user32.MessageBoxW(None, 'Kassa yordamchisi ochilmadi. kassa.log faylini tekshiring.', 'BizaroPOS Kassa', 16)
+        ctypes.windll.user32.MessageBoxW(None, 'Kassa yordamchisi ochilmadi. kassa.log faylini tekshiring.', 'BizaroPOS Xozmag', 16)

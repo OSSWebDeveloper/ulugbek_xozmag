@@ -263,7 +263,7 @@ def eskirgan_vazifa():
     hozir = time.time()
     if vazifa.get('terminal') is None and hozir - vazifa.get('t', 0) > VAZIFA_KUTISH:
         _yakunla(data, vazifa, {'holat': 'xato', 'xato': 'Tarozi ulangan kassa kompyuteri vazifani olmadi.',
-                                'izoh': 'Do‘kon kompyuterida Xozmag kassa yordamchisi ochiqligini tekshiring.'})
+                                'izoh': 'Do‘kon kompyuterida BizaroPOS kassa yordamchisi ochiqligini tekshiring.'})
     elif vazifa.get('terminal') is not None and hozir - vazifa.get('oxirgi', 0) > VAZIFA_JIM:
         _yakunla(data, vazifa, {'holat': 'xato', 'xato': 'Kassa kompyuteridan javob kelmay qoldi.',
                                 'izoh': 'Qisman yuborilgan bo‘lishi mumkin. Aloqani tekshirib, qayta yuboring.'})
@@ -295,7 +295,7 @@ def agent_xatosi():
     a = agentlar()
     if not a:
         return ('Sayt internetda turibdi, tarozi esa do‘kon tarmog‘ida — u bilan do‘kondagi kompyuterdagi '
-                'Xozmag kassa yordamchisi ishlaydi. Tarozi tarmog‘idagi kompyuterda yordamchi ochiq va yangilangan '
+                'BizaroPOS kassa yordamchisi ishlaydi. Tarozi tarmog‘idagi kompyuterda yordamchi ochiq va yangilangan '
                 'bo‘lsin (trayda «Dasturni yangilash»).')
     h = a[0]
     if h.get('drayver') is not True:

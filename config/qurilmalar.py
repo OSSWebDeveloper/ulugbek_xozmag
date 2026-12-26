@@ -109,9 +109,10 @@ def aniqlash():
 @require_GET
 def sahifa(request):
     from sotuv.models import KassaTerminal
+    from config import brend
     from config.rongta import tarozi_ip
     return render(request, 'qurilmalar.html', {'terminal': KassaTerminal.objects.filter(kassir=request.user).first(),
-                                               'tarozi_ip': tarozi_ip()})
+                                               'tarozi_ip': tarozi_ip() if brend.TAROZI else ''})
 
 
 @login_required
@@ -125,7 +126,7 @@ def royxat(request):
     if terminal:
         if not terminal.oxirgi_aloqa or (timezone.now() - terminal.oxirgi_aloqa).total_seconds() > 60:
             if not mahalliymi(request):
-                return JsonResponse({'xato': 'USB yordamchi ulanmagan. Uni o‘rnating yoki BizaroPOS Kassa yorlig‘ini oching.'}, status=503)
+                return JsonResponse({'xato': 'USB yordamchi ulanmagan. Uni o‘rnating yoki BizaroPOS yorlig‘ini oching.'}, status=503)
         else:
             return JsonResponse({'qurilmalar': terminal.qurilmalar, 'vaqt': terminal.oxirgi_aloqa.isoformat()})
     if not mahalliymi(request):

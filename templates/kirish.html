@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Kirish — Ulug'bek Xozmag</title>
+  <title>Kirish — {{ brend.NOM }}</title>
+  <link rel="icon" href="{% static 'img/bizaropos.ico' %}">
   <link rel="stylesheet" href="{% statik 'css/uslub.css' %}">
 </head>
 <body class="kirish-sahifa">
@@ -12,7 +13,7 @@
 
 <div class="kirish-quti">
   <span class="logo"><svg class="ikon"><use href="#i-dokon"></use></svg></span>
-  <div class="kirish-nom">Ulug'bek Xozmag</div>
+  <div class="kirish-nom">{{ brend.NOM }}</div>
   <div class="kirish-izoh">Davom etish uchun kiring</div>
 
   {% if form.errors %}
@@ -27,7 +28,7 @@
     <div class="maydon">
       <label for="{{ form.username.id_for_label }}">Login</label>
       <input type="text" name="username" id="{{ form.username.id_for_label }}"
-             class="kirish" autocomplete="username" autocapitalize="off"
+             class="kirish" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"
              autofocus required value="{{ form.username.value|default:'' }}">
     </div>
     <div class="maydon">

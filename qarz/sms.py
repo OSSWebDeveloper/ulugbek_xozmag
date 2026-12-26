@@ -50,6 +50,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from config import brend
 from ombor.models import Valyuta
 
 from .models import Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov
@@ -124,7 +125,7 @@ def summa_matni(som, dollar):
 
 def xabar_matni(qarzdor, som, dollar):
     ism = sms_harf(qarzdor.toliq_ism)[:40].strip()
-    return (f"Hurmatli {ism}, Ulug'bek Xozmagdan qarzingiz {summa_matni(som, dollar)}. "
+    return (f"Hurmatli {ism}, {brend.SMS_DOKON}dan qarzingiz {summa_matni(som, dollar)}. "
             "Iltimos, qarzingizni to'lang.")
 
 

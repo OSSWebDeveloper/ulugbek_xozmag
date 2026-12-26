@@ -21,7 +21,8 @@
     {% endfor %}
     <button class="tugma asosiy" type="submit">Yuborish</button>
     <p class="maydon-izoh">Xabar sayt ochiq turgan qurilmalarda bir daqiqa ichida chiqadi, yopiq bo'lsa keyingi kirishda.
-      Bitta login bilan bir nechta qurilma ishlasa, bittasida o'qilgani hammasida o'qilgan hisoblanadi.</p>
+      Bitta login bilan bir nechta qurilma ishlasa, bittasida o'qilgani hammasida o'qilgan hisoblanadi.
+      {% if lokal %}Bu sayt faqat shu kompyuterda ishlaydi: xabar boshqa kompyuterga bormaydi.{% endif %}</p>
   </form>
 
   <h2 class="bx-royxat-nomi">Yuborilgan xabarlar</h2>

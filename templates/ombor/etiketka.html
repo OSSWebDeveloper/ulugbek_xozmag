@@ -59,7 +59,7 @@ alohida sahifa, qog'oz o'lchami — printerning o'ziniki (sababi js/etiketka.js 
         data-print="{% url 'etiketka_chop' mahsulot.pk %}"
         data-status="{% url 'etiketka_chop_holat' token='00000000-0000-0000-0000-000000000000' %}">
     {% csrf_token %}
-    <h2 id="etiketka-printer-sarlavha">BizaroPOS · Yorliq chiqarish</h2>
+    <h2 id="etiketka-printer-sarlavha">{{ brend.NOM }} · Yorliq chiqarish</h2>
     <label for="etiketka-native-printer">Printer</label>
     <select class="kirish" id="etiketka-native-printer" required></select>
     <p id="etiketka-printer-summary"></p>

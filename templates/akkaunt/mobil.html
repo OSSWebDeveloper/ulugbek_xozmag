@@ -9,7 +9,7 @@ bu sahifaga saytda havola qo'yilmagan: manzilni egasi qo'lda yozadi (/akkaunt/mo
     {% csrf_token %}
     <p style="margin-bottom:16px">Telefondan kirib faqat kuzatish uchun: ombor, statistika, sof foyda, kelish narxi va qarzlar.
       Hech narsani o'zgartira olmaydi.{% if not mobil_bor %} Hozir bunday hisob yo'q, shu yerda yaratiladi.{% endif %}</p>
-    {% if mobil_standart %}
+    {% if mobil_standart and not lokal %}
     <div class="xabar warning" style="margin-bottom:16px;cursor:auto">
       <svg class="ikon"><use href="#i-ogoh"></use></svg>
       <span>Hozir standart parol turibdi: «mobil». Sayt internetda ochiq, uni bilgan odam foydani va mijozlar telefonini ko'radi.</span>

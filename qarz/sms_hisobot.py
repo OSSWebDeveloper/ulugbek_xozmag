@@ -15,6 +15,7 @@ from urllib.request import urlopen
 
 from django.db.models import Exists, F, OuterRef, Q
 
+from config import brend
 from mobil.views import kop_sotilgan, kunlik_tushum, yigindi
 from ombor.chegara import YAQIN
 from ombor.models import Mahsulot, OmborHarakati, Valyuta, tekis_matn
@@ -111,7 +112,7 @@ def hisobot_matni(bugun, kurs=None):
     kunlar = kunlik_tushum(min(bugun - timedelta(days=6), bugun.replace(day=1)), bugun)
     davr = lambda dan: yigindi(q for k, q in kunlar.items() if k >= dan)
     kun, hafta, oy = davr(bugun), davr(bugun - timedelta(days=6)), davr(bugun.replace(day=1))
-    bosh = [f"Xozmag hisobot {bugun:%d.%m.%Y}",
+    bosh = [f"{brend.QISQA} hisobot {bugun:%d.%m.%Y}",
             f"Bugungi savdo: {_pul(kun['som'], kun['dollar'])} ({kun['soni']} chek)",
             f"7 kunlik: {_pul(hafta['som'], hafta['dollar'])}",
             f"Shu oy: {_pul(oy['som'], oy['dollar'])}"]

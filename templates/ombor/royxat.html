@@ -65,9 +65,11 @@
         {% if qoralamalar %}<span class="nishon ogoh">{{ qoralamalar }} qoralama</span>{% endif %}
       </a>
       <a class="tugma kichik tinch" href="{% url 'ombor:shablon' %}">Bo'sh shablon</a>
+      {% if brend.TAROZI %}
       {# Kirim kabi shu yerda ichki oyna bo'lib ochiladi (pastdagi #tarozi-oyna) #}
       <button type="button" class="tugma kichik tinch" data-tarozi-och
               title="Sotish birligi kg bo'lgan tovarlarni Rongta tarozisiga yuborish">Taroziga yuborish</button>
+      {% endif %}
     </div>
   </div>
 
@@ -203,6 +205,7 @@
   </div>
 </div>
 
+{% if brend.TAROZI %}
 {# Taroziga yuborish — Qurilmalar sahifasidagi Rongta paneli bilan bir xil ish (rongta.js) #}
 <div class="oyna-fon" id="tarozi-oyna">
   <div class="oyna tarozi-oyna">
@@ -249,6 +252,7 @@
 <script src="{% statik 'js/ombor.js' %}"></script>
 <script src="{% statik 'js/shtrix_tahrir.js' %}"></script>
 <script src="{% statik 'js/rongta.js' %}"></script>
+{% endif %}
 <script src="{% statik 'js/nakladnoy.js' %}"></script>
 <script src="{% statik 'js/jonli_qidiruv.js' %}"></script>
 {% endblock %}

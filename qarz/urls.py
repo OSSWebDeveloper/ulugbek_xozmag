@@ -1,4 +1,8 @@
 """Qarz daftari manzillari."""
+from functools import wraps
+
+from django.conf import settings
+from django.http import Http404
 from django.urls import path
 
 from . import sms, sms_qoldiq, views
@@ -35,3 +39,18 @@ urlpatterns = [
     path("sms/qoldiq/navbat/", sms_qoldiq.navbat, name="sms_qoldiq_navbat"),
     path("sms/qoldiq/natija/", sms_qoldiq.natija, name="sms_qoldiq_natija"),
 ]
+
+
+def _saytda(view):
+    """SMS lokal o'rnatilgan saytda o'chiq: sahifa ham, ilova manzillari ham yo'q (404)."""
+    @wraps(view)        # csrf_exempt va login_not_required belgilari ham ko'chadi
+    def ichki(request, *args, **kwargs):
+        if settings.LOKAL:
+            raise Http404
+        return view(request, *args, **kwargs)
+    return ichki
+
+
+for _p in urlpatterns:
+    if str(_p.pattern).startswith("sms/"):
+        _p.callback = _saytda(_p.callback)

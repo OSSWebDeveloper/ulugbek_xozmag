@@ -11,7 +11,8 @@ from config import pa_uzaytir
 
 SAHIFA = '''<p>This site will be disabled on
   <strong>%s</strong></p>
-<form action="/user/xozmag/webapps/xozmag.pythonanywhere.com/extend" method="POST">
+<form action="/user/MRClaydsmasterpiece/webapps/boshqa.pythonanywhere.com/extend" method="POST"></form>
+<form action="/user/MRClaydsmasterpiece/webapps/MRClaydsmasterpiece.pythonanywhere.com/extend" method="POST">
 <input type="submit" class="btn btn-warning webapp_extend" value="Run until 1 month from today" /></form>'''
 
 
@@ -26,12 +27,12 @@ class KunlikTests(SimpleTestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.papka = Path(self.tmp.name)
-        o = override_settings(MALUMOT_DIR=self.papka, HOST='xozmag.pythonanywhere.com')
+        o = override_settings(MALUMOT_DIR=self.papka, HOST='mrclaydsmasterpiece.pythonanywhere.com')
         o.enable()
         self.addCleanup(o.disable)
 
     def kirish(self):
-        (self.papka / '.pa_kirish').write_text(json.dumps({'login': 'xozmag', 'parol': 'p'}), encoding='utf-8')
+        (self.papka / '.pa_kirish').write_text(json.dumps({'login': 'MRClaydsmasterpiece', 'parol': 'p'}), encoding='utf-8')
 
     def test_nothing_without_credentials_or_host(self):
         with patch.object(pa_uzaytir, 'uzaytir') as u:
@@ -48,7 +49,7 @@ class KunlikTests(SimpleTestCase):
             self.assertTrue(n['ok'])
             self.assertEqual(n['keyin'], '05 February 2027')
             self.assertIsNone(pa_uzaytir.kunlik_uzaytir(fon=False))
-        u.assert_called_once_with('xozmag', 'p', 'xozmag.pythonanywhere.com')
+        u.assert_called_once_with('MRClaydsmasterpiece', 'p', 'mrclaydsmasterpiece.pythonanywhere.com')
         self.assertEqual(pa_uzaytir.holat()['kun'], date.today().isoformat())
 
     def test_failure_retries_after_an_hour(self):
@@ -94,16 +95,19 @@ class UzaytirTests(SimpleTestCase):
                 url = so.full_url
                 yuborilgan.append((url, so.data))
                 if url.endswith('/login/') and so.data:
-                    return Javob(pa_uzaytir.PA + '/user/xozmag/', 'ok')
+                    return Javob(pa_uzaytir.PA + '/user/MRClaydsmasterpiece/', 'ok')
                 if url.endswith('/webapps/'):
                     return Javob(url, next(sahifalar))
                 return Javob(url, '')
 
         with patch.object(pa_uzaytir.urllib.request, 'build_opener', return_value=Ochuvchi()), \
                 patch.object(pa_uzaytir, '_csrf', return_value='t'):
-            oldin, keyin = pa_uzaytir.uzaytir('xozmag', 'p')
+            # Login kichik harfda yozilgan: sahifa manzili PA qaytargan aniq nom bilan ochiladi.
+            oldin, keyin = pa_uzaytir.uzaytir('mrclaydsmasterpiece', 'p', 'mrclaydsmasterpiece.pythonanywhere.com')
         self.assertEqual((oldin, keyin), ('05 January 2027', '05 February 2027'))
-        self.assertIn((pa_uzaytir.PA + '/user/xozmag/webapps/xozmag.pythonanywhere.com/extend',
+        self.assertEqual([u for u, _ in yuborilgan if u.endswith('/webapps/')],
+                         [pa_uzaytir.PA + '/user/MRClaydsmasterpiece/webapps/'] * 2)
+        self.assertIn((pa_uzaytir.PA + '/user/MRClaydsmasterpiece/webapps/MRClaydsmasterpiece.pythonanywhere.com/extend',
                        b'csrfmiddlewaretoken=t'), yuborilgan)
 
     def test_bad_password_raises(self):
@@ -121,4 +125,4 @@ class UzaytirTests(SimpleTestCase):
         with patch.object(pa_uzaytir.urllib.request, 'build_opener', return_value=Ochuvchi()), \
                 patch.object(pa_uzaytir, '_csrf', return_value='t'):
             with self.assertRaises(pa_uzaytir.UzaytirishXatosi):
-                pa_uzaytir.uzaytir('xozmag', 'xato')
+                pa_uzaytir.uzaytir('MRClaydsmasterpiece', 'xato')

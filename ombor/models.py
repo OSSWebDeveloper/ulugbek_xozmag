@@ -6,6 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from config.brend import TAROZI
+
 
 KOD_UZUNLIK = 4       # eng qisqa ko'rinishi: 0001 … 9999, undan keyin 5 xonali 10000 … 99999
 KOD_MAX = 99999
@@ -389,7 +391,7 @@ class OmborHarakati(models.Model):
 
 # Yangilanish qatorida saqlanadigan tovar maydonlari — Excel ustunlari bilan bir xil
 HOLAT_MAYDONLARI = ["kod", "nom", "birlik", "qoldiq", "narx", "valyuta", "faol",
-                    "kelish_narxi", "kelish_valyutasi", "shtrix_kod", "tarozi_kodi",
+                    "kelish_narxi", "kelish_valyutasi", "shtrix_kod", *(["tarozi_kodi"] if TAROZI else []),
                     "olish_birligi", "olish_miqdori"]
 SON_MAYDONLARI = {"qoldiq", "narx"}
 # Bo'sh matn bazada NULL: ikkalasi ham unique, bo'sh qiymatlar to'qnashmasin
@@ -407,7 +409,7 @@ def mahsulot_holati(m):
         "valyuta": m.valyuta, "faol": bool(m.faol),
         "kelish_narxi": "" if m.kelish_narxi is None else tekis_son(m.kelish_narxi),
         "kelish_valyutasi": m.kelish_valyutasi or "",
-        "shtrix_kod": m.shtrix_kod or "", "tarozi_kodi": m.tarozi_kodi or "",
+        "shtrix_kod": m.shtrix_kod or "", **({"tarozi_kodi": m.tarozi_kodi or ""} if TAROZI else {}),
         "olish_birligi": m.olish_birligi or "",
         "olish_miqdori": tekis_son(m.olish_miqdori if m.olish_birligi else Decimal("1")),
     }

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load statik_versiya %}
-{% block sarlavha %}Yangi ulangan qurilmalar — Ulug'bek Xozmag{% endblock %}
+{% block sarlavha %}Yangi ulangan qurilmalar — {{ brend.NOM }}{% endblock %}
 {% block uslub %}<link rel="stylesheet" href="{% statik 'css/qurilmalar.css' %}">{% endblock %}
 {% block tana %}
 <div class="sahifa-keng" id="qurilmalar" data-url="{% url 'qurilmalar_royxat' %}">
@@ -21,6 +21,7 @@
     </form>
     <p id="printer-sinov-xabar" role="status" aria-live="polite"></p>
   </section>
+  {% if brend.TAROZI %}
   <section class="quti qurilma-kirish" id="rongta-panel"
            data-status="{% url 'tarozi_status' %}" data-sync="{% url 'tarozi_sync' %}"
            data-progress="{% url 'tarozi_progress' token='00000000-0000-0000-0000-000000000000' %}"
@@ -50,6 +51,7 @@
       (RLS_setup_V2.0.19.37) o'rnatilgan yoki yordamchi papkasidagi <code>rongta</code> ga uning .dll fayllari
       ko'chirilgan bo'lsin.</p>
   </section>
+  {% endif %}
   <section class="quti qurilma-kirish">
     <h2>Skaner va etiketkani sinash</h2>
     <form id="skaner-test-form" data-url="{% url 'ombor:kod_qidir' %}" class="qator">
@@ -70,4 +72,4 @@
   <div class="qurilma-royxat" id="qurilma-royxat" aria-busy="true"></div>
 </div>
 {% endblock %}
-{% block skript %}<script src="{% statik 'js/qurilmalar.js' %}"></script><script src="{% statik 'js/rongta.js' %}"></script>{% endblock %}
+{% block skript %}<script src="{% statik 'js/qurilmalar.js' %}"></script>{% if brend.TAROZI %}<script src="{% statik 'js/rongta.js' %}"></script>{% endif %}{% endblock %}
