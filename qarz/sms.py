@@ -14,6 +14,10 @@ Ilovada login-parol yo'q. Ilova ochilgan har bir telefon `SmsTelefon` ro'yxatiga
 (`python sms_ilova/telefon_tanla.py` ham yozadi). Belgi — telefondagi maxfiy kalitning xeshi, undan
 kalitni topib bo'lmaydi. Boshqa telefonlarga qarzdorlar haqida hech narsa berilmaydi.
 
+Ilova o'chirib qayta o'rnatilsa kalit ham yangi bo'ladi: bitta telefon ro'yxatda ikki marta turadi
+(`eski_nusxalar`). Ro'yxatdan chiqarish taqiq emas: ilova o'sha telefonda ishlab tursa, keyingi
+murojaatida yana ro'yxatga tushadi, lekin tanlanmaguncha unga hech narsa berilmaydi.
+
 Bir kishiga ikki marta SMS bormasligi uchun:
   * oy + qarzdor bo'yicha bitta yozuv (`sms_oyiga_bitta`);
   * telefonga berilgan xabar (`berildi`) natijasi kelmasa QAYTA_BERISH dan keyin **o'sha urinish
@@ -58,6 +62,7 @@ XATODAN_KEYIN = timedelta(hours=2)
 
 TELEFON_CHEGARA = 20                  # ro'yxatga login'siz tushiladi — cheksiz o'smasin
 TELEFON_YANGI = timedelta(days=30)    # shuncha vaqt ulanmagani ro'yxatda ko'rinmaydi
+TELEFON_JIM = timedelta(days=1)       # ishlab turgan ilova kuniga kamida bir marta ulanadi (Fon.kt)
 
 H = SmsXabar.Holat
 
@@ -211,16 +216,35 @@ def telefon_kerak(view):
 
 # ---------- «SMS xabarnoma» sahifasi ----------
 
+def eski_nusxalar(telefonlar):
+    """{eski belgi: amaldagi telefon} — ilova qayta o'rnatilgandan qolgan bo'lishi mumkin bo'lgan yozuvlar.
+
+    Nomi bir xil, keyinroq ro'yxatga tushgan telefon bunisi jim bo'lganidan keyin ham kamida bir kun
+    ulanib turgan. Bu taxmin: ikkita bir xil telefondan biri o'chiq yotgan bo'lsa ham shunday
+    ko'rinadi, shuning uchun hech narsa o'zi o'chirilmaydi."""
+    natija = {}
+    for t in telefonlar:
+        yangilari = [y for y in telefonlar if t.nom and y.nom == t.nom and y.pk > t.pk
+                     and y.oxirgi_aloqa - t.oxirgi_aloqa >= TELEFON_JIM]
+        if yangilari:
+            natija[t.belgi] = max(yangilari, key=lambda y: y.oxirgi_aloqa)
+    return natija
+
+
 def sahifa(request):
     from .sms_qoldiq import holat       # u shu moduldan foydalanadi
     belgi = tanlangan_belgi()
     chegara = timezone.now() - TELEFON_YANGI
     telefonlar = [t for t in SmsTelefon.objects.all() if t.belgi == belgi or t.oxirgi_aloqa >= chegara]
     tanlangan = next((t for t in telefonlar if t.belgi == belgi), None)
+    eskilar = eski_nusxalar(telefonlar)
+    for t in telefonlar:
+        t.amaldagisi = eskilar.get(t.belgi)
     return render(request, "qarz/sms.html", {
         **holat(tanlangan),
         "telefonlar": telefonlar,
         "tanlangan": tanlangan,
+        "eski_bor": bool(eskilar),
         "tanlangan_belgi": "-".join(belgi[i:i + 4] for i in range(0, len(belgi), 4)),
     })
 
@@ -233,6 +257,17 @@ def tanlash(request):
     vaqtincha.write_text(t.belgi, encoding="utf-8")
     os.replace(vaqtincha, fayl)
     messages.success(request, f"SMS endi {t} telefonidan ketadi.")
+    return redirect("qarz:sms")
+
+
+@require_POST
+def chiqarish(request):
+    t = get_object_or_404(SmsTelefon, belgi=request.POST.get("belgi", ""))
+    if t.belgi == tanlangan_belgi():
+        messages.error(request, "SMS shu telefondan ketadi. Avval boshqa telefonni tanlang.")
+    else:
+        t.delete()
+        messages.success(request, f"Ro'yxatdan chiqarildi: {t} ({t.belgi_korinishi}).")
     return redirect("qarz:sms")
 
 

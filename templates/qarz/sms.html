@@ -60,24 +60,34 @@
   {% endif %}
 
   {% if telefonlar %}
-  <div class="jadval-quti">
+  <div class="jadval-quti" style="overflow-x:auto">
     <table class="jadval">
       <thead><tr><th>Telefon</th><th>Ilova versiyasi</th><th>Belgisi</th><th>Oxirgi aloqa</th><th>SMS</th></tr></thead>
       <tbody>
         {% for t in telefonlar %}
         <tr>
-          <td><strong>{{ t.nom|default:"Nomi noma'lum" }}</strong></td>
+          <td><strong>{{ t.nom|default:"Nomi noma'lum" }}</strong>
+            {% if t.amaldagisi %}
+              <div><span class="nishon ogoh">Eski nusxa bo'lishi mumkin</span></div>
+              <div class="sust">Amaldagisi: <span style="white-space:nowrap">{{ t.amaldagisi.belgi_korinishi }}</span></div>
+            {% endif %}</td>
           <td>{% if t.versiya %}{{ t.versiya }}{% else %}<span class="sust">eski, yangilang</span>{% endif %}</td>
-          <td>{{ t.belgi_korinishi }}</td>
+          <td style="white-space:nowrap">{{ t.belgi_korinishi }}</td>
           <td>{{ t.oxirgi_aloqa|date:"d.m.Y H:i" }}</td>
           <td>
             {% if t.belgi == tanlangan.belgi %}
               <span class="nishon yashil">Shu telefondan ketadi</span>
+              {% if t.amaldagisi %}<div class="sust">Bu telefon jim. SMS ketishi uchun amaldagisini tanlang.</div>{% endif %}
             {% else %}
               <form method="post" action="{% url 'qarz:sms_tanlash' %}" data-bir-marta
                     data-tasdiq="SMS endi shu telefondan ketsinmi? Belgisi: {{ t.belgi_korinishi }}">
                 {% csrf_token %}<input type="hidden" name="belgi" value="{{ t.belgi }}">
                 <button class="tugma kichik" type="submit">Shundan yuborish</button>
+              </form>
+              <form method="post" action="{% url 'qarz:sms_chiqarish' %}" style="margin-top:6px" data-bir-marta
+                    data-tasdiq="Telefon ro'yxatdan chiqarilsinmi? Belgisi: {{ t.belgi_korinishi }}">
+                {% csrf_token %}<input type="hidden" name="belgi" value="{{ t.belgi }}">
+                <button class="tugma xato kichik" type="submit">Ro'yxatdan chiqarish</button>
               </form>
             {% endif %}
           </td>
@@ -86,7 +96,12 @@
       </tbody>
     </table>
   </div>
-  <p class="sust">Belgi telefondagi ilova ekranida ham yozilgan. 30 kun saytga ulanmagan telefon ro'yxatdan tushadi.</p>
+  <p class="sust">Belgi telefondagi ilova ekranida ham yozilgan. 30 kun saytga ulanmagan telefon ro'yxatdan tushadi.
+    Chiqarilgan telefonda ilova turgan bo'lsa, u saytga ulanganda yana shu yerda chiqadi.</p>
+  {% if eski_bor %}
+  <p class="sust">Ilova qayta o'rnatilsa, telefon yangi belgi oladi va eskisi ro'yxatda qoladi. Do'konda ikkita bir xil
+    telefon bo'lsa, chiqarishdan oldin belgisini ilova ekranidan solishtiring.</p>
+  {% endif %}
   {% else %}
   <div class="quti bosh-holat">Hali telefon yo'q. Telefonda «Xozmag SMS» ilovasini oching, o'zi shu yerda chiqadi.</div>
   {% endif %}
