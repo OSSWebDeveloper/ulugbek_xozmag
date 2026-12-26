@@ -6,3 +6,5 @@
 <p class="m-katta">{{ sotish.som|pul }} <small>so'm</small></p>
 {% if sotish.dollar %}<p class="m-katta ikkinchi">{{ sotish.dollar|dollar }} <small>$</small></p>{% endif %}
 {% if kirmagan %}<p class="m-izoh">{{ kirmagan|pul }} ta tovarning kelish narxi yozilmagan yoki xato, kelish puliga kirmagan.</p>{% endif %}
+{% if shubhali %}<p class="m-ogoh">Qoldig'i xatoga o'xshaydi, hisobga kirmadi. Sonini tekshirib, saytda «Tuzatish» ni bosing:
+  {% for m in shubhali %}<br><b>{{ m.kod }}</b> {{ m.nom }}: {{ m.qoldiq|tekis }} {{ m.birlik }}{% endfor %}</p>{% endif %}

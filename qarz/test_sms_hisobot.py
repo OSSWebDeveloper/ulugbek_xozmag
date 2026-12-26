@@ -72,6 +72,14 @@ class HisobotTest(test_sms.SmsAsos):
         self.assertEqual(p["kirmagan"], 2)
         self.assertIn("Ombor kelish narxida: 157 000 so'm va 16 $ (narxi noaniq 2 ta tovarsiz)", self.matn())
 
+    def test_xato_qoldiq_ombor_puliga_kirmaydi(self):
+        self.tovar("Som", 10, 1000, 700, "som")
+        self.assertNotIn("xatoga", self.matn())
+        x = self.tovar("Soniga narxi yozilgan", 240000, 240000, 16, "dollar")
+        p = sh.ombor_puli(D("12000"))
+        self.assertEqual((p["kelish"], p["sotish"]["som"], p["shubhali"]), ({"som": 7000, "dollar": 0}, 10000, [x]))
+        self.assertIn(f"hisobga kirmadi: kod {x.kod}", self.matn())
+
     def test_yaqinlashgan_tovarlar(self):
         self.assertIn("chiziq qo'yilmagan", self.matn())
         self.tovar("Yetarli", 9, chegara=5)

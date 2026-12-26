@@ -32,6 +32,7 @@ ROYXAT = 5              # kam qolgan tovar va qarzdorlardan nechtasi nomi bilan 
 NOM_UZUNLIK = 28
 NOL, SENT = Decimal("0"), Decimal("0.01")
 TAXMINIY_KURS = Decimal("12000")    # kurs topilmasa: faqat solishtirish va tartiblash uchun
+SHUBHALI = Decimal("100000000")     # bitta tovarda shuncha so'mdan ko'p mol: qoldig'i xato yozilgan
 KURS_MANZILI = "https://api.exchangerate-api.com/v4/latest/USD"
 
 
@@ -52,22 +53,30 @@ def kursni_ol():
 
 
 def ombor_puli(kurs=None):
-    """{"kelish": {valyuta: summa}, "sotish": {valyuta: summa}, "kirmagan": soni}.
+    """Omborda bor tovarlar puli: {"kelish": {valyuta: summa}, "sotish": {valyuta: summa}, "kirmagan": soni,
+    "shubhali": [tovarlar]}.
+
+    Shubhali — puli SHUBHALI dan oshgan tovar (soniga narxi yozilib qolgan va h.k.). Bittasi butun hisobni
+    buzadi, shuning uchun hech qaysi summaga kirmaydi, nomi ko'rsatiladi.
 
     Kelish narxi yozilmagan yoki sotuv narxiga to'g'ri kelmaydigan (valyutasi adashgan) tovar kelish
     summasiga kirmaydi, `kirmagan` da sanaladi. Butun qadoqqa yozilgan narx qadoqdagi songa bo'linadi."""
     kurs = kurs or TAXMINIY_KURS
     kelish, sotish = dict.fromkeys(Valyuta.values, NOL), dict.fromkeys(Valyuta.values, NOL)
-    kirmagan = 0
+    kirmagan, shubhali = 0, []
     for m in Mahsulot.objects.filter(faol=True, qoldiq__gt=0):
+        narx_som = m.narx * kurs if m.dollarmi else m.narx
+        if narx_som * m.qoldiq > SHUBHALI:
+            shubhali.append(m)
+            continue
         sotish[m.valyuta] += m.narx * m.qoldiq
-        birlik, qadoqdan, _ = birlik_tannarxi(m, m.narx * kurs if m.dollarmi else m.narx, kurs)
+        birlik, qadoqdan, _ = birlik_tannarxi(m, narx_som, kurs)
         if birlik is None:
             kirmagan += 1
             continue
         narx = m.kelish_narxi / m.olish_miqdori if qadoqdan else m.kelish_narxi
         kelish[m.kelish_valyutasi or m.valyuta] += narx * m.qoldiq
-    return {"kelish": kelish, "sotish": sotish, "kirmagan": kirmagan}
+    return {"kelish": kelish, "sotish": sotish, "kirmagan": kirmagan, "shubhali": shubhali}
 
 
 def yaqinlashganlar():
@@ -114,6 +123,8 @@ def hisobot_matni(bugun, kurs=None):
     ombor = [f"Ombor kelish narxida: {_pul(pul['kelish']['som'], pul['kelish']['dollar'])}"
              + (f" (narxi noaniq {pul['kirmagan']} ta tovarsiz)" if pul["kirmagan"] else ""),
              f"Ombor sotish narxida: {_pul(pul['sotish']['som'], pul['sotish']['dollar'])}"]
+    if pul["shubhali"]:
+        ombor.append("Qoldig'i xatoga o'xshaydi, hisobga kirmadi: kod " + ", ".join(m.kod for m in pul["shubhali"][:ROYXAT]))
 
     yaqin = list(yaqinlashganlar())
     kam = [f"{_nom(m.nom) or m.kod} - "
