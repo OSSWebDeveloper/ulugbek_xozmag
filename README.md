@@ -1,4 +1,4 @@
-# Ulug'bek Xozmag
+# BizaroPOS Xozmag
 
 Xozmag (qurilish mollari do'koni) uchun **qarz daftari + ombor organiseri**.
 Eskirgan qog'oz daftar o'rniga ishlaydi.

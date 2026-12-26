@@ -1,4 +1,4 @@
-# Ulug'bek Xozmag — foydalanish qo'llanmasi
+# BizaroPOS Xozmag — foydalanish qo'llanmasi
 
 ## 1. Dastur vazifasi
 Ulug'bek Xozmag — Django asosidagi do'kon POS tizimi. Ombor mahsulotlari, sotuvlar, cheklar, qarzdorlar, kassalar, qurilmalar va tarozi bilan ishlaydi. Ushbu qo'llanma server va kassa operatorlariga mo'ljallangan.
