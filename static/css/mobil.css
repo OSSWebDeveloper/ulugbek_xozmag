@@ -180,3 +180,14 @@ body.mobil:not(.kunduzgi) #mavzu-richag path { fill: currentColor; }
 .m-top-miqdor { grid-column: 1 / -1; font-size: 13px; color: var(--matn-2); }
 .m-top-yol { grid-column: 1 / -1; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--panel-2); }
 .m-top-yol i { display: block; height: 100%; border-radius: 2px; background: var(--urgu); }
+
+/* ---------- AI ---------- */
+.m-ai-holat { padding: 5px 12px; border-radius: 14px; font-size: 13px; font-weight: 600;
+              color: var(--matn-2); background: var(--panel-2); }
+.m-ai-holat.yoniq { color: var(--urgu-matn); background: var(--urgu-fon); }
+.m-jadval { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.m-jadval th { padding: 6px 0; font-size: 12px; font-weight: 500; color: var(--matn-2); text-align: right; }
+.m-jadval td { padding: 9px 0; border-top: 1px solid var(--chegara); text-align: right; vertical-align: top; white-space: nowrap; }
+.m-jadval :is(th, td):first-child { text-align: left; white-space: normal; }
+.m-jadval :is(th, td) + :is(th, td) { padding-left: 12px; }
+.m-jadval small { display: block; font-size: 12px; color: var(--matn-2); }

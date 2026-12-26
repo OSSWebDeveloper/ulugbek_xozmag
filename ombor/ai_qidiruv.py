@@ -15,15 +15,16 @@ O'chirish: "yoqilgan": false yoki faylni o'chirish. Qayta ishga tushirish shart 
 import hashlib
 import json
 import logging
-import os
+import time
 from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
-from .models import Mahsulot
+from .models import AiSorov, Mahsulot
 from .nakladnoy import kalit
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,9 @@ PROVAYDERLAR = {
     "claude": ("https://api.anthropic.com", "claude-haiku-5-5"),
     "deepseek": ("https://api.deepseek.com/anthropic", "deepseek-flash"),
 }
+# Tarif: 1 mln kirish va chiqish tokeni uchun $ (platform.claude.com/docs, 2026-12; 100 ming tokendan
+# kalta so'rovlar uchun). Ro'yxatda yo'q modelning narxi noma'lum deb yoziladi.
+TARIF = {"claude-haiku-5-5": (Decimal("0.10"), Decimal("0.50"))}
 KUNLIK_CHEGARA = 200
 KUTISH = 8.0            # soniya: kassir undan ortiq kutmasin
 ENG_UZUN = 100          # qidiruv matni
@@ -92,37 +96,38 @@ def _lugat(katalog):
     return sorted(s for s, n in soni.items() if n >= 2)
 
 
-def _chegaradan_oshdimi(chegara):
-    """Bugungi so'rovlarni sanaydi. Hisob yozilmasa ham so'rov ketmaydi — xarajat nazoratsiz qolmasin."""
-    fayl, bugun = _papka() / "ai_qidiruv_hisob.json", timezone.localdate().isoformat()
-    try:
-        h = json.loads(fayl.read_text(encoding="utf-8"))
-        soni = h["soni"] if h["kun"] == bugun else 0
-    except (OSError, ValueError, KeyError, TypeError):
-        soni = 0
-    if soni >= chegara:
-        return True
-    tmp = fayl.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps({"kun": bugun, "soni": soni + 1}), encoding="utf-8")
-    os.replace(tmp, fayl)
-    return False
+def kunlik_chegara(s):
+    return int((s or {}).get("kunlik_chegara", KUNLIK_CHEGARA))
+
+
+def bugungi_soni():
+    return AiSorov.objects.filter(vaqt__date=timezone.localdate()).count()
+
+
+def _model(s):
+    return s.get("model") or PROVAYDERLAR[s.get("provayder", "claude")][1]
 
 
 def javob_ol(s, lugat, matn):
     import anthropic            # faqat yoqilganda kerak
-    manzil, model = PROVAYDERLAR[s.get("provayder", "claude")]
+    manzil = PROVAYDERLAR[s.get("provayder", "claude")][0]
     mijoz = anthropic.Anthropic(api_key=s["kalit"], base_url=manzil, timeout=KUTISH, max_retries=0)
     return mijoz.messages.create(
-        model=s.get("model") or model, max_tokens=200,
+        model=_model(s), max_tokens=200,
         thinking={"type": "disabled"},      # tez va arzon; ikkala provayder qabul qiladi
         output_config={"effort": "low"},
         system=YORIQNOMA + " ".join(lugat),
         messages=[{"role": "user", "content": f"<sorov>{matn}</sorov>"}])
 
 
-def _sora(s, lugat, matn):
-    """AI javobidagi lug'atda bor so'zlar, muhimi birinchi."""
+def _sora(s, lugat, matn, yozuv):
+    """AI javobidagi lug'atda bor so'zlar, muhimi birinchi. Sarfi `yozuv` ga tushadi."""
+    boshi = time.monotonic()
     javob = javob_ol(s, lugat, matn)
+    yozuv.muddat = int((time.monotonic() - boshi) * 1000)
+    yozuv.model, yozuv.kirish, yozuv.chiqish = _model(s), javob.usage.input_tokens, javob.usage.output_tokens
+    if tarif := TARIF.get(yozuv.model):
+        yozuv.narx = (yozuv.kirish * tarif[0] + yozuv.chiqish * tarif[1]) / 1_000_000
     if javob.stop_reason != "end_turn":
         return []
     bor, natija = set(lugat), []
@@ -143,9 +148,15 @@ def qidir(matn, soni=30):
         eslab = "ai_q_" + hashlib.sha256(matn.lower().encode()).hexdigest()
         sozlar = cache.get(eslab)
         if sozlar is None:
-            if _chegaradan_oshdimi(int(s.get("kunlik_chegara", KUNLIK_CHEGARA))):
+            if bugungi_soni() >= kunlik_chegara(s):
                 return []
-            sozlar = _sora(s, _lugat(katalog), matn)
+            # So'rovdan oldin yoziladi: hisob yozilmasa so'rov ham ketmaydi, xarajat nazoratsiz qolmasin
+            yozuv = AiSorov.objects.create(matn=matn)
+            try:
+                sozlar = _sora(s, _lugat(katalog), matn, yozuv)
+                yozuv.topdi = bool(sozlar)
+            finally:
+                yozuv.save()
             cache.set(eslab, sozlar, 86400)
     except Exception as e:      # AI ishlamasa qidiruv buzilmasin; kalit logga tushmasin
         log.warning("AI qidiruv ishlamadi: %s %s", type(e).__name__, getattr(e, "status_code", ""))

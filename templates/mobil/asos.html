@@ -39,6 +39,8 @@
       <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/></svg>Statistika</a>
     <a href="{% url 'mobil:qarzlar' %}" {% if bolim == 'mobil:qarzlar' %}aria-current="page"{% endif %}>
       <svg class="ikon"><use href="#i-odamlar"></use></svg>Qarzlar</a>
+    <a href="{% url 'mobil:ai' %}" {% if bolim == 'mobil:ai' %}aria-current="page"{% endif %}>
+      <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>AI</a>
   </nav>
 {% endwith %}
   <script src="{% statik 'js/rejim.js' %}"></script>

@@ -140,21 +140,11 @@ def ombor(request):
 
 @require_GET
 def statistika(request):
-    bugun = timezone.localdate()
-    davr = request.GET.get("davr", "bugun")
-    if davr not in dict(DAVRLAR):
-        davr = "bugun"
-    dan, gacha = {
-        "bugun": (bugun, bugun),
-        "kecha": (bugun - timedelta(days=1), bugun - timedelta(days=1)),
-        "7": (bugun - timedelta(days=6), bugun),
-        "30": (bugun - timedelta(days=29), bugun),
-        "oy": (bugun.replace(day=1), bugun),
-    }.get(davr) or _tanlangan(request, bugun)
+    d = davr_oqi(request, "bugun")
+    dan, gacha = d["dan"], d["gacha"]
     kunlar = kunlik_tushum(dan, gacha)
     return render(request, "mobil/statistika.html", {
-        "davr": davr, "davrlar": DAVRLAR, "dan": dan, "gacha": gacha, "bugun": bugun,
-        "jami": yigindi(kunlar.values()),
+        **d, "jami": yigindi(kunlar.values()),
         "grafiklar": grafiklar(kunlar, dan, gacha) if dan != gacha else [],
         "top": kop_sotilgan(dan, gacha),
     })
@@ -205,6 +195,22 @@ def foyda(request):
 
 
 # ---------- Yordamchilar ----------
+
+def davr_oqi(request, standart):
+    """Chiplardan tanlangan davr — `mobil/_davr.html` kutadigan ko'rinishda."""
+    bugun = timezone.localdate()
+    davr = request.GET.get("davr", standart)
+    if davr not in dict(DAVRLAR):
+        davr = standart
+    dan, gacha = {
+        "bugun": (bugun, bugun),
+        "kecha": (bugun - timedelta(days=1), bugun - timedelta(days=1)),
+        "7": (bugun - timedelta(days=6), bugun),
+        "30": (bugun - timedelta(days=29), bugun),
+        "oy": (bugun.replace(day=1), bugun),
+    }.get(davr) or _tanlangan(request, bugun)
+    return {"davr": davr, "davrlar": DAVRLAR, "dan": dan, "gacha": gacha, "bugun": bugun}
+
 
 def _tartibla(dan, gacha, bugun):
     """Sanalar joyiga qo'yiladi va mumkin bo'lgan oraliqqa keltiriladi."""

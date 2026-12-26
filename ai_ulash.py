@@ -2,7 +2,7 @@
 ekranga, jurnalga va kompyuterdagi faylga yozilmaydi, faqat serverdagi ai_qidiruv.json ga tushadi.
 
     py -3 ai_ulash.py            kalitni sinab, saytga qo'yadi
-    py -3 ai_ulash.py --holat    yoqilganmi, bugun nechta so'rov ketgan
+    py -3 ai_ulash.py --holat    yoqilganmi (sarfi mobil «AI» bo'limida)
     py -3 ai_ulash.py --ochir    o'chiradi (kalit serverdan ham o'chadi)
 """
 import json
@@ -80,9 +80,8 @@ def sina(sozlama):
 
 def main():
     if "--holat" in sys.argv:
-        s, h = oqi("ai_qidiruv.json"), oqi("ai_qidiruv_hisob.json")
+        s = oqi("ai_qidiruv.json")
         print("AI qidiruv:", "YOQILGAN" if s.get("yoqilgan") and s.get("kalit") else "o'chiq")
-        print("Oxirgi hisob: %s kuni %s ta so'rov" % (h["kun"], h["soni"]) if h else "Hali so'rov bo'lmagan")
         return
     if "--ochir" in sys.argv:
         kod, _ = server("DELETE", "ai_qidiruv.json")

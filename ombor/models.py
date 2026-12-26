@@ -673,3 +673,27 @@ class OmborJurnal(models.Model):
         belgi = "OGOH" if self.daraja == self.OGOH else "INFO"
         return " | ".join([f"{timezone.localtime(self.vaqt):%Y-%m-%d %H:%M:%S}", f"#{self.pk}", belgi,
                            self.kim or "-", self.hujjat or "-", " ".join(self.matn.split())])
+
+
+class AiSorov(models.Model):
+    """Pullik AI qidiruvning har bir so'rovi (ombor/ai_qidiruv.py). Mobil «AI» bo'limi shundan hisoblanadi.
+
+    Narx so'rov paytidagi tarif bilan yoziladi: tarif o'zgarsa eski xarajat o'zgarib ketmasin.
+    """
+
+    vaqt = models.DateTimeField("Vaqti", default=timezone.now, db_index=True)
+    matn = models.CharField("Qidiruv", max_length=100)
+    model = models.CharField("Model", max_length=60, blank=True)
+    kirish = models.PositiveIntegerField("Kirish tokenlari", default=0)
+    chiqish = models.PositiveIntegerField("Chiqish tokenlari", default=0)
+    narx = models.DecimalField("Narxi, $", max_digits=12, decimal_places=8, null=True, blank=True)
+    muddat = models.PositiveIntegerField("Javob vaqti, ms", null=True, blank=True)
+    topdi = models.BooleanField("Tovar topdi", default=False)
+
+    class Meta:
+        verbose_name = "AI so'rovi"
+        verbose_name_plural = "AI so'rovlari"
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.matn

@@ -1,7 +1,7 @@
 """Telefondan kuzatish manzillari (hammasi faqat GET)."""
 from django.urls import path
 
-from . import views
+from . import ai, views
 
 app_name = "mobil"
 
@@ -11,4 +11,5 @@ urlpatterns = [
     path("statistika/", views.statistika, name="statistika"),
     path("qarzlar/", views.qarzlar, name="qarzlar"),
     path("foyda/", views.foyda, name="foyda"),
+    path("ai/", ai.sahifa, name="ai"),
 ]

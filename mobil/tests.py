@@ -11,12 +11,13 @@ from django.utils import timezone
 
 from config.akkaunt import MOBIL_GURUH
 from config.sinov import KirganTest
-from ombor.models import Mahsulot
+from ombor.models import AiSorov, Mahsulot
+from ombor.xizmat import Kurs
 from qarz.models import Hudud, Qarz, Qarzdor, QarzQator, Tolov
 from sotuv.foyda import hisobla
 from sotuv.models import Sotuv, SotuvQator
 
-from .templatetags.mobil import qisqa
+from .templatetags.mobil import ai_pul, mayda, qisqa
 from .urls import urlpatterns
 from .views import SAHIFA, grafiklar, kunlik_tushum
 
@@ -69,7 +70,7 @@ class RuxsatTests(Asos):
 
 class BoshBazaTests(Asos):
     def test_hamma_sahifa_ochiladi(self):
-        for nom in ("bosh", "ombor", "statistika", "qarzlar"):
+        for nom in ("bosh", "ombor", "statistika", "qarzlar", "ai"):
             self.assertEqual(self.ol(nom).status_code, 200, nom)
         for davr in ("kecha", "7", "30", "oy", "tanlov", "yo'q"):
             self.assertEqual(self.ol("statistika", davr=davr).status_code, 200, davr)
@@ -255,6 +256,64 @@ class QarzlarTests(Asos):
         r = self.client.get(reverse("mobil:qarzlar") + r.context["keyingi"] + "&qism=qatorlar")
         self.assertEqual(len(r.context["qatorlar"]), 3)
         self.assertEqual(r.context["keyingi"], "")
+
+
+class AiTests(Asos):
+    def setUp(self):
+        super().setUp()
+        p = patch("mobil.ai.oxirgi_kurs", return_value=Kurs(D(12000), "sinov"))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def sorov(self, kun=0, narx="0.001", **k):
+        return AiSorov.objects.create(**{"matn": "suv otkazmas", "kirish": 900, "chiqish": 100, "muddat": 1500,
+                                         "topdi": True, "narx": narx and D(narx),
+                                         "vaqt": timezone.now() - timedelta(days=kun), **k})
+
+    def test_bosh_va_ochiq(self):
+        r = self.ol("ai")
+        self.assertContains(r, "AI hali ulanmagan")
+        self.assertNotContains(r, "Kelajak prognozi")
+
+    def test_jami_va_ortacha(self):
+        self.sorov()
+        self.sorov(kun=2, narx="0.003", topdi=False)
+        self.sorov(kun=2, narx=None, kirish=0, chiqish=0, muddat=None, topdi=False)     # javob kelmagan
+        self.sorov(kun=40)                                                               # davrdan tashqarida
+        c = self.ol("ai", davr="7").context
+        self.assertEqual((c["jami"]["soni"], c["token"], c["jami"]["pul"], c["jami"]["xato"]), (3, 2000, D("0.004"), 1))
+        self.assertEqual((c["ortacha"]["narx"], c["ortacha"]["token"], c["ortacha"]["topdi"], c["ortacha"]["soniya"]),
+                         (D("0.002"), 1000, 50, D("1.5")))
+        self.assertEqual([(q["soni"], q["token"]) for q in c["kunlar"]], [(1, 1000), (2, 1000)])
+        self.assertEqual(sum(u["qiymat"] for u in c["grafiklar"][0]["ustunlar"]), 48)
+        self.assertEqual(self.ol("ai", davr="30").context["ortacha"]["kuniga"], D(3) / 30)
+        AiSorov.objects.filter(vaqt__lt=timezone.now() - timedelta(days=30)).delete()
+        self.assertEqual(self.ol("ai", davr="30").context["ortacha"]["kuniga"], 1)       # birinchi so'rovdan beri 3 kun
+
+    def test_prognoz(self):
+        self.sorov(kun=1)
+        self.assertEqual(self.ol("ai").context["prognoz"], {"yana_kun": 2})
+        self.sorov(kun=4, narx="0.003")
+        self.sorov(narx="9")        # bugun tugamagan: o'rtachaga kirmaydi
+        p = self.ol("ai").context["prognoz"]
+        self.assertEqual((p["kunlar"], p["soni"], p["token"], p["narx"], p["kredit_kun"]),
+                         (4, 15, 15000, D("0.03"), 5000))
+
+    def test_tarifi_nomalum_ogohlantiradi(self):
+        self.sorov(narx=None)
+        self.assertContains(self.ol("ai"), "tarifi noma'lum")
+
+    def test_kurssiz_dollarda(self):
+        self.sorov()
+        with patch("mobil.ai.oxirgi_kurs", return_value=None):
+            r = self.ol("ai", davr="7")
+        self.assertContains(r, "0,001 $")
+        self.assertEqual(r.context["grafiklar"], [])
+
+    def test_mayda_pul(self):
+        for son, matn in (("0.00083", "0,0008"), ("1.234", "1,23"), ("10.44", "10,4"), ("1234.5", "1 235"), ("0", "0")):
+            self.assertEqual(mayda(D(son)).replace("\xa0", " "), matn)
+        self.assertEqual(ai_pul(None, 12000), "—")
 
 
 class QisqaSonTests(TestCase):

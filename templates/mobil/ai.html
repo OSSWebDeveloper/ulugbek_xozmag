@@ -1,0 +1,83 @@
+{% extends "mobil/asos.html" %}
+{% load xozmag mobil %}
+{% block sarlavha %}AI — Ulug'bek Xozmag{% endblock %}
+{% block tana %}
+<div class="m-sarlavha">
+  <h1>AI qidiruv</h1>
+  <span class="m-ai-holat{% if yoqilgan %} yoniq{% endif %}">{% if yoqilgan %}Yoqilgan{% else %}O'chiq{% endif %}</span>
+</div>
+{% include "mobil/_davr.html" %}
+
+{% if jami.soni %}
+<section class="m-quti">
+  <h2>Sarflangan pul</h2>
+  <p class="m-katta">{{ jami.pul|ai_pul:kurs }}</p>
+  {% if kurs %}<p class="m-izoh">{{ jami.pul|mayda }} $, kurs {{ kurs|pul }} so'm</p>{% endif %}
+  <dl class="m-juft">
+    <div><dt>Qidiruvlar</dt><dd>{{ jami.soni|pul }} ta</dd></div>
+    <div><dt>Ishlatilgan token</dt><dd>{{ token|pul }}</dd></div>
+    <div><dt>Yuborilgan (kirish)</dt><dd>{{ jami.kirdi|pul }}</dd></div>
+    <div><dt>AI yozgan (chiqish)</dt><dd>{{ jami.chiqdi|pul }}</dd></div>
+    {% if jami.xato %}<div><dt>Javobsiz qolgan</dt><dd>{{ jami.xato|pul }} ta</dd></div>{% endif %}
+  </dl>
+  {% if jami.narxsiz %}<p class="m-ogoh">{{ jami.narxsiz }} ta so'rovning tarifi noma'lum, puli bu hisobga kirmagan.</p>{% endif %}
+</section>
+{% else %}
+<section class="m-quti m-bosh">{% if yoqilgan %}Bu davrda AI qidiruv ishlatilmagan.{% else %}AI hali ulanmagan. Ulangach, sarfi shu yerda ko'rinadi.{% endif %}</section>
+{% endif %}
+
+{% if prognoz %}
+<section class="m-quti">
+  <h2>Kelajak prognozi</h2>
+  {% if prognoz.yana_kun %}
+  <p class="m-izoh">Prognoz uchun yana {{ prognoz.yana_kun }} kunlik ma'lumot kerak.</p>
+  {% else %}
+  <p class="m-katta">{{ prognoz.narx|ai_pul:kurs }} <small>keyingi 30 kunda</small></p>
+  <dl class="m-juft">
+    <div><dt>Shu oy oxirigacha jami</dt><dd>{{ prognoz.oy_oxiri|ai_pul:kurs }}</dd></div>
+    <div><dt>30 kunda qidiruvlar</dt><dd>{{ prognoz.soni|pul }} ta</dd></div>
+    <div><dt>30 kunda token</dt><dd>{{ prognoz.token|pul }}</dd></div>
+    {% if prognoz.kredit_kun %}<div><dt>{{ prognoz.kredit }} $ yetadi</dt><dd>{% if prognoz.kredit_kun > 365 %}1 yildan ko'pga{% else %}{{ prognoz.kredit_kun }} kunga{% endif %}</dd></div>{% endif %}
+  </dl>
+  <p class="m-izoh">Oxirgi {{ prognoz.kunlar }} kun o'rtachasi bo'yicha taxmin.{% if prognoz.kredit_kun > 365 %} Olingan kredit 1 yilda kuyadi.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if ortacha %}
+<section class="m-quti">
+  <h2>O'rtacha</h2>
+  <dl class="m-juft">
+    <div><dt>Bitta qidiruv puli</dt><dd>{{ ortacha.narx|ai_pul:kurs }}</dd></div>
+    <div><dt>Bitta qidiruvda token</dt><dd>{{ ortacha.token|pul }}</dd></div>
+    <div><dt>Kuniga qidiruv</dt><dd>{{ ortacha.kuniga|mayda }} ta</dd></div>
+    <div><dt>Javob vaqti</dt><dd>{{ ortacha.soniya|mayda }} soniya</dd></div>
+    <div><dt>Tovar topib bergani</dt><dd>{{ ortacha.topdi }}%</dd></div>
+  </dl>
+</section>
+{% endif %}
+
+{% include "mobil/_grafik.html" with sarlavha="AI xarajati" %}
+
+{% if oxirgilar %}
+<section class="m-quti">
+  <h2>Oxirgi qidiruvlar</h2>
+  <table class="m-jadval">
+    <thead><tr><th>Nima izlangan</th><th>Token</th><th>Pul</th></tr></thead>
+    <tbody>{% for s in oxirgilar %}<tr><td>{{ s.matn }}<small>{{ s.vaqt|date:"d.m H:i" }}, {% if not s.kirish %}javob kelmadi{% elif s.topdi %}topdi{% else %}topmadi{% endif %}</small></td><td>{% if s.kirish %}{{ s.kirish|add:s.chiqish|pul }}{% else %}—{% endif %}</td><td>{{ s.narx|ai_pul:kurs }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if kunlar %}
+<section class="m-quti">
+  <h2>Kunlar bo'yicha</h2>
+  <table class="m-jadval">
+    <thead><tr><th>Kun</th><th>Qidiruv</th><th>Token</th><th>Pul</th></tr></thead>
+    <tbody>{% for q in kunlar %}<tr><td>{{ q.kun|date:"d.m.Y" }}</td><td>{{ q.soni|pul }}</td><td>{{ q.token|pul }}</td><td>{{ q.pul|ai_pul:kurs }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if yoqilgan %}<p class="m-izoh m-tashqi">Bugun {{ bugungi }} ta, kunlik chegara {{ chegara }} ta. Hisobdagi qoldiq platform.claude.com saytining Billing bo'limida ko'rinadi.</p>{% endif %}
+{% endblock %}

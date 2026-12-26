@@ -1,6 +1,8 @@
 import json
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace as N
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -10,7 +12,7 @@ from django.urls import reverse
 from config.sinov import KirganTest
 
 from . import ai_qidiruv as ai
-from .models import Mahsulot
+from .models import AiSorov, Mahsulot
 
 
 class AiQidiruvTest(KirganTest):
@@ -60,6 +62,7 @@ class AiQidiruvTest(KirganTest):
             for q in ("birinchi sorov", "ikkinchi sorov", "uchinchi sorov"):
                 self.assertEqual(ai.qidir(q), [])
         self.assertEqual(sora.call_count, 2)
+        self.assertEqual(AiSorov.objects.filter(kirish=0, topdi=False).count(), 2)     # javobsizlari ham sanaladi
         self.assertNotIn("sinov", "".join(l.output))
 
     def test_ombor_royxati(self):
@@ -82,3 +85,32 @@ class AiQidiruvTest(KirganTest):
             j = self.client.get(reverse("ombor:royxat"), {"q": "suv otkazmaydigan", "ai": "1"})
         self.assertNotContains(j, "AI taklifi")
         self.assertNotContains(j, "data-ai")
+
+    def _javob(self, matn):
+        return N(stop_reason="end_turn", content=[N(type="text", text=matn)],
+                 usage=N(input_tokens=8000, output_tokens=20))
+
+    def test_sarfi_yoziladi(self):
+        self.yoq()
+        with patch.object(ai, "javob_ol", return_value=self._javob("Germetik, yo'qsoz")):
+            for _ in range(2):          # ikkinchisi xotiradan: pul ketmagan, yozilmaydi
+                self.assertEqual(len(ai.qidir("suv otkazmaydigan")), 2)
+        y = AiSorov.objects.get()
+        self.assertEqual((y.matn, y.model, y.kirish, y.chiqish, y.topdi),
+                         ("suv otkazmaydigan", "claude-haiku-5-5", 8000, 20, True))
+        self.assertEqual(y.narx, Decimal("0.00081"))
+        self.assertIsNotNone(y.muddat)
+
+    def test_tarifi_nomalum_model(self):
+        self.yoq(model="boshqa-model")
+        with patch.object(ai, "javob_ol", return_value=self._javob("YOQ")):
+            self.assertEqual(ai.qidir("suv otkazmaydigan"), [])
+        y = AiSorov.objects.get()
+        self.assertEqual((y.kirish, y.narx, y.topdi), (8000, None, False))
+
+    def test_hisob_yozilmasa_sorov_ketmaydi(self):
+        self.yoq()
+        with patch.object(ai, "_sora") as sora, patch.object(AiSorov.objects, "create", side_effect=OSError), \
+                self.assertLogs(ai.log, "WARNING"):
+            self.assertEqual(ai.qidir("suv otkazmaydigan"), [])
+        sora.assert_not_called()
