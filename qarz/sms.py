@@ -53,6 +53,7 @@ from django.views.decorators.http import require_POST
 from config import brend
 from ombor.models import Valyuta
 
+from . import sms_ilova
 from .models import Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov
 
 # Ilovadagi Vaqt.kt bilan bir xil bo'lishi shart
@@ -211,9 +212,10 @@ def sim_nomi(s):
 
 
 def royxatga_ol(request, belgi):
-    """Telefonni ro'yxatga yozadi. Nomi va versiyasi User-Agent'da: `XozmagSms/1.2.0 (TECNO LH6n)`;
-    1.1.0 faqat `XozmagSms` deydi."""
-    m = re.fullmatch(r"XozmagSms(?:/([0-9.]{1,12}) \(([ -~]{1,60})\))?", request.headers.get("User-Agent", ""))
+    """Telefonni ro'yxatga yozadi. Nomi va versiyasi User-Agent'da: `XozmagSms/1.2.0 (TECNO LH6n)`
+    (boshi `brend.SMS_ILOVA`); 1.1.0 faqat `XozmagSms` deydi."""
+    m = re.fullmatch(re.escape(brend.SMS_ILOVA) + r"(?:/([0-9.]{1,12}) \(([ -~]{1,60})\))?",
+                     request.headers.get("User-Agent", ""))
     if not m:
         return
     versiya, nom = m[1] or "", (m[2] or "").strip()
@@ -232,20 +234,35 @@ def royxatga_ol(request, belgi):
         belgi=belgi, defaults={"nom": nom, "versiya": versiya, "oxirgi_aloqa": hozir, "simlar": simlar})
 
 
+def ilova_bilan(javob, telefon):
+    """Javobga ilovaning eng yangi versiyasini qo'shadi. Eski ilovalar (1.4.0 gacha) bu maydonga qaramaydi.
+
+    `soralgan` — saytda «Yangilash» bosilgan vaqt: ilova har yangi so'rovga darrov bitta bildirishnoma chiqaradi."""
+    m = sms_ilova.malumot()
+    if not m:
+        return javob
+    if telefon and telefon.yangilash_vaqti and telefon.yangilash_versiya == m["versiya"]:
+        m["soralgan"] = int(telefon.yangilash_vaqti.timestamp())
+    return JsonResponse({**json.loads(javob.content), "ilova": m}, status=javob.status_code)
+
+
 def telefon_kerak(view):
-    """Faqat tanlangan telefon uchun; boshqasi faqat ro'yxatga tushadi."""
+    """Faqat tanlangan telefon uchun; boshqasi faqat ro'yxatga tushadi va ilovasi eskirganini biladi."""
     @wraps(view)
     def ichki(request):
         belgi = _belgi(request)
         if belgi and request.method == "POST":
             royxatga_ol(request, belgi)
+        t = SmsTelefon.objects.filter(belgi=belgi).first() if belgi else None
         if not belgi or not hmac.compare_digest(belgi, tanlangan_belgi()):
-            return JsonResponse({"xato": "Bu telefon tanlanmagan."}, status=403)
+            javob = JsonResponse({"xato": "Bu telefon tanlanmagan."}, status=403)
+            return ilova_bilan(javob, t) if belgi else javob
         request.sms_belgi = belgi
-        t = SmsTelefon.objects.filter(belgi=belgi).first()
         request.sms_sim = t.sim if t else None
         request.sms_sim_joyida = not t or t.sim_joyida
         javob = view(request)
+        if isinstance(javob, JsonResponse):
+            javob = ilova_bilan(javob, t)
         javob["Cache-Control"] = "no-store"
         return javob
     return csrf_exempt(login_not_required(ichki))
@@ -275,13 +292,18 @@ def sahifa(request):
     telefonlar = [t for t in SmsTelefon.objects.all() if t.belgi == belgi or t.oxirgi_aloqa >= chegara]
     tanlangan = next((t for t in telefonlar if t.belgi == belgi), None)
     eskilar = eski_nusxalar(telefonlar)
+    ilova = sms_ilova.malumot()
     for t in telefonlar:
         t.amaldagisi = eskilar.get(t.belgi)
+        t.ilovasi_eski = bool(ilova) and t.versiya_soni < sms_ilova.soni(ilova["versiya"])
+        t.ozi_yangilanadi = t.versiya_soni >= sms_ilova.OZI_YANGILANADI
+        t.soralgan = t.ilovasi_eski and t.yangilash_versiya == ilova["versiya"]
     return render(request, "qarz/sms.html", {
         **holat(tanlangan),
         "telefonlar": telefonlar,
         "tanlangan": tanlangan,
         "eski_bor": bool(eskilar),
+        "apk": ilova,       # `ilova` nomi base.html da band
         "sim_eski": bool(tanlangan) and tanlangan.versiya_soni < ILOVA_SIM,
         "simlar": [(s["id"], sim_nomi(s)) for s in (tanlangan and tanlangan.simlar) or []],
         "tanlangan_belgi": "-".join(belgi[i:i + 4] for i in range(0, len(belgi), 4)),
@@ -307,6 +329,22 @@ def chiqarish(request):
     else:
         t.delete()
         messages.success(request, f"Ro'yxatdan chiqarildi: {t} ({t.belgi_korinishi}).")
+    return redirect("qarz:sms")
+
+
+@require_POST
+def yangilash(request):
+    """Telefondan yangilashni so'raydi: ilova buni keyingi so'rovida biladi. O'rnatishni telefonda odam tasdiqlaydi."""
+    t = get_object_or_404(SmsTelefon, belgi=request.POST.get("belgi", ""))
+    ilova = sms_ilova.malumot()
+    if not ilova or t.versiya_soni >= sms_ilova.soni(ilova["versiya"]):
+        messages.info(request, f"{t} telefonidagi ilova eng yangi versiyada.")
+    elif t.versiya_soni < sms_ilova.OZI_YANGILANADI:
+        messages.error(request, "Bu telefondagi ilova o'zi yangilana olmaydi. APK faylni telefonda o'rnating.")
+    else:
+        t.yangilash_versiya, t.yangilash_vaqti = ilova["versiya"], timezone.now()
+        t.save(update_fields=["yangilash_versiya", "yangilash_vaqti"])
+        messages.success(request, f"So'rov yuborildi: {t}. Telefonda bildirishnoma chiqadi, o'rnatishni o'sha yerda tasdiqlang.")
     return redirect("qarz:sms")
 
 

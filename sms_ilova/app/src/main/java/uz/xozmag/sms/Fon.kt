@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 const val KANAL = "sms"
+private const val YANGILASH_RAQAMI = 5
 
 class XozmagSms : Application() {
     override fun onCreate() {
@@ -37,7 +38,25 @@ class XozmagSms : Application() {
             NotificationChannel(KANAL, "SMS jo'natish", NotificationManager.IMPORTANCE_DEFAULT))
         Reja.qoy(this)
         Reja.qoldiqTikla(this)
+        if (Sozlama(this).yangiIlova == null) {     // yangilangan: yuklangan fayl va eslatma endi kerak emas
+            yangilashPapkasi(this).deleteRecursively()
+            getSystemService(NotificationManager::class.java).cancel(YANGILASH_RAQAMI)
+        }
     }
+}
+
+/** Fondagi va ekrandagi hamma so'rovlar shu orqali: sayt aytgan yangi versiya eslab qolinadi. */
+fun saytApi(c: Context, s: Sozlama, bolim: String = "") =
+    SaytApi(BuildConfig.SAYT, s.kalit, bolim, { s.yangiIlova = it }) { simlar(c) }
+
+/** Ilova eskirgan bo'lsa eslatadi. SMS jo'natishga ta'sir qilmaydi. */
+private fun yangilashniEslat(c: Context, s: Sozlama) {
+    val y = s.yangiIlova ?: return
+    if (!eslatishKerak(y, Vaqt.hozir(), s.oxirgiEslatma, s.korilganSorov)) return
+    s.korilganSorov = y.soralgan
+    s.oxirgiEslatma = System.currentTimeMillis()
+    xabarBer(c, "Ilovani yangilash kerak", "Yangi versiya chiqdi: ${y.versiya}. Ilovani oching va «Yangilash» ni bosing",
+        YANGILASH_RAQAMI)
 }
 
 /**
@@ -128,7 +147,7 @@ class QoldiqIshi(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         try {
             val sms = SmsYuboruvchi(c, s.sim)
             val x = withContext(Dispatchers.IO) {
-                Motor(SaytApi(BuildConfig.SAYT, s.kalit, SaytApi.QOLDIQ) { simlar(c) }, s.qoldiqDaftari,
+                Motor(saytApi(c, s, SaytApi.QOLDIQ), s.qoldiqDaftari,
                     { sms.yubor(it.telefon, it.matn, it.sim) }).ishla()
             }
             s.oxirgiQoldiq = System.currentTimeMillis()
@@ -141,6 +160,7 @@ class QoldiqIshi(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
             // Telefon tanlanmagan yoki sayt hali eski: tez-tez so'rashdan foyda yo'q
             if (e.kod == 403 || e.kod == 404) Reja.qoldiqQoy(c, 60)
         }
+        yangilashniEslat(c, s)
         return Result.success()
     }
 
@@ -168,7 +188,7 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                 return Result.success()
             }
             val sms = SmsYuboruvchi(applicationContext, s.sim)
-            val x = Motor(SaytApi(BuildConfig.SAYT, s.kalit) { simlar(applicationContext) }, s.daftar,
+            val x = Motor(saytApi(applicationContext, s), s.daftar,
                 { sms.yubor(it.telefon, it.matn, it.sim) },
                 { s.oxirgiQism = System.currentTimeMillis() }).ishla(yangi = !yaqinda)
             if (x.jonatildi + x.xato > 0) {
@@ -191,6 +211,7 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
             throw e
         } finally {
             qulf.unlock()
+            yangilashniEslat(applicationContext, s)
         }
         return Result.success()
     }
@@ -200,7 +221,7 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         val hozir = System.currentTimeMillis()
         if (hozir - s.oxirgiAloqa in 0 until 20 * 3_600_000L) return
         try {
-            withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit) { simlar(applicationContext) }.ulash() }
+            withContext(Dispatchers.IO) { saytApi(applicationContext, s).ulash() }
         } catch (e: SaytXatosi) {
             if (e.kod != 403) return  // 403 — tanlanmagan, lekin sayt telefonni ko'rdi
         }

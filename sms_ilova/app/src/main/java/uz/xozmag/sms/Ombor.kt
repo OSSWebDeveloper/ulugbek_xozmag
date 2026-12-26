@@ -115,6 +115,25 @@ class Sozlama(context: Context) {
         get() = p.getLong("oxirgi_qoldiq", 0)
         set(q) = p.edit().putLong("oxirgi_qoldiq", q).apply()
 
+    /** Saytda bundan yangiroq ilova bo'lsa o'sha. Yangilangandan keyin o'zi null bo'ladi. */
+    var yangiIlova: YangiIlova?
+        get() = try {
+            YangiIlova.oqi(JSONObject(p.getString("yangi_ilova", "") ?: "")).takeIf { eskirganmi(BuildConfig.VERSIYA, it) }
+        } catch (e: Exception) {
+            null
+        }
+        set(q) = p.edit().putString("yangi_ilova", q?.json() ?: "").apply()
+
+    /** «Yangilash kerak» bildirishnomasi oxirgi marta chiqqan vaqt. */
+    var oxirgiEslatma: Long
+        get() = p.getLong("oxirgi_eslatma", 0)
+        set(q) = p.edit().putLong("oxirgi_eslatma", q).apply()
+
+    /** Saytdagi «Yangilash» so'rovlaridan oxirgi bildirishnoma chiqqani ([YangiIlova.soralgan]). */
+    var korilganSorov: Long
+        get() = p.getLong("korilgan_sorov", 0)
+        set(q) = p.edit().putLong("korilgan_sorov", q).apply()
+
     val daftar = daftar("daftar")
 
     /** Alohida daftar: saytda bu xabarlarning raqamlari qarzdorlarnikidan alohida yuradi. */

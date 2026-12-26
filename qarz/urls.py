@@ -5,7 +5,7 @@ from django.conf import settings
 from django.http import Http404
 from django.urls import path
 
-from . import sms, sms_qoldiq, views
+from . import sms, sms_ilova, sms_qoldiq, views
 
 app_name = "qarz"
 
@@ -31,10 +31,12 @@ urlpatterns = [
     path("sms/tanlash/", sms.tanlash, name="sms_tanlash"),
     path("sms/chiqarish/", sms.chiqarish, name="sms_chiqarish"),
     path("sms/sim/", sms.sim_tanlash, name="sms_sim"),
+    path("sms/yangilash/", sms.yangilash, name="sms_yangilash"),
     # Telefondagi «Xozmag SMS» ilovasi uchun (sms_ilova/)
     path("sms/ulash/", sms.ulash, name="sms_ulash"),
     path("sms/navbat/", sms.navbat, name="sms_navbat"),
     path("sms/natija/", sms.natija, name="sms_natija"),
+    path("sms/ilova/", sms_ilova.yuklash, name="sms_ilova"),
     path("sms/egasi/", sms_qoldiq.egasi, name="sms_egasi"),
     path("sms/qoldiq/navbat/", sms_qoldiq.navbat, name="sms_qoldiq_navbat"),
     path("sms/qoldiq/natija/", sms_qoldiq.natija, name="sms_qoldiq_natija"),

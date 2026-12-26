@@ -1675,6 +1675,11 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 .shtrix-panel .qator { align-items: center; }
 .shtrix-panel .ogoh-yozuv a { color: inherit; }
 .pdf-jurnal { max-height: 220px; overflow: auto; flex: none; }
+.qolda-yangilash { margin-top: 6px; max-width: 320px; }
+.qolda-yangilash summary { display: inline-flex; list-style: none; }
+.qolda-yangilash summary::-webkit-details-marker { display: none; }
+.qolda-yangilash .sust { margin-top: 6px; white-space: normal; }
+.qolda-yangilash a { color: var(--urgu); }
 .pdf-jurnal summary { cursor: pointer; font-weight: 600; }
 .pdf-jurnal div { margin-top: 6px; }
 /* Uzoq turadi — ostidagi yozuv ko'rinib, chalkashtirmasin */

@@ -38,6 +38,9 @@ zaxira_nusxa/
 # AI qidiruv kaliti va hisobi (ombor/ai_qidiruv.py) — ombor ochiq, kalit tushmasin
 ai_qidiruv*.json
 
+# Telefonga beriladigan SMS ilovasi (qarz/sms_ilova.py)
+/sms_apk/
+
 # SMS sozlamalari: tanlangan telefon va do'kon egasining raqami
 .sms_telefon*
 .sms_egasi*

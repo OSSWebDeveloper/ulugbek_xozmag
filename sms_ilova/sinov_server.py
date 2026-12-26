@@ -2,21 +2,26 @@
 
     py -3 sms_ilova/sinov_server.py                  (8123-port, 30 daqiqadan keyin o'zi to'xtaydi)
     py -3 sms_ilova/sinov_server.py 901234567        bitta qarzdor, shu raqam bilan — telefonda sinash uchun
-                                                     (`qur.bat assembleDebug`, `adb reverse tcp:8123 tcp:8123`)
+                                                     (`qur.bat assembleXozmagDebug`, `adb reverse tcp:8123 tcp:8123`)
 
 Sayt sahifalarini ko'rish: login `egasi`, parol `sinov-parol-2026`.
 """
+import hashlib
+import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
 from datetime import timedelta
 from pathlib import Path
 
-papka = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-os.environ["XOZMAG_MALUMOT"] = papka.name  # bo'sh baza, do'kon bazasi emas
-os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from config import brend  # noqa: E402
+
+papka = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+os.environ[brend.MUHIT + "MALUMOT"] = papka.name  # bo'sh baza, do'kon bazasi emas
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 
 import django  # noqa: E402
 
@@ -29,16 +34,18 @@ from django.core.management import call_command  # noqa: E402
 from django.core.wsgi import get_wsgi_application  # noqa: E402
 from django.http import HttpResponse  # noqa: E402
 from django.urls import path  # noqa: E402
+from django.utils import timezone  # noqa: E402
 from socketserver import ThreadingMixIn  # noqa: E402
 from wsgiref.simple_server import WSGIServer, make_server  # noqa: E402
 
 from config import urls  # noqa: E402
 from ombor.models import HarakatTuri, Mahsulot, OmborHarakati  # noqa: E402
-from qarz import sms, sms_qoldiq  # noqa: E402
+from qarz import sms, sms_ilova, sms_qoldiq  # noqa: E402
 from qarz.models import Hudud, Qarz, Qarzdor, QoldiqSms, SmsTelefon, SmsXabar  # noqa: E402
 
 call_command("migrate", verbosity=0)
 sms.oyna_ochiq = sms_qoldiq.oyna_ochiq = lambda hozir: True
+sms_qoldiq.hisobot_kerakmi = lambda hozir: False      # 20:00 dan keyin ham sinov bir xil o'tsin
 
 
 @login_not_required
@@ -47,6 +54,7 @@ def boshla(request):
     Mahsulot.objects.all().delete()
     QoldiqSms.objects.all().delete()
     SmsTelefon.objects.all().delete()
+    shutil.rmtree(sms_ilova.papka(), ignore_errors=True)
     m = Mahsulot.objects.create(nom="Sinov tovar", qoldiq=50, chegara=5)
     OmborHarakati.objects.create(mahsulot=m, tur=HarakatTuri.KIRIM, miqdor=50)
     (Path(papka.name) / ".sms_egasi").write_text("+998 90 000 00 99")
@@ -88,9 +96,30 @@ def qoldiq(request, son):
     return HttpResponse("ok")
 
 
+@login_not_required
+def ilova(request, versiya):
+    """Saytga shu versiyali soxta APK qo'yadi."""
+    apk = os.urandom(300_000)
+    sms_ilova.papka().mkdir(exist_ok=True)
+    (sms_ilova.papka() / f"{versiya}.apk").write_bytes(apk)
+    (sms_ilova.papka() / "ilova.json").write_text(json.dumps(
+        {"versiya": versiya, "sha256": hashlib.sha256(apk).hexdigest(), "hajm": len(apk)}))
+    return HttpResponse("ok")
+
+
+@login_not_required
+def yangila(request, belgi):
+    """Saytda «Yangilash» bosildi."""
+    SmsTelefon.objects.filter(belgi=belgi).update(yangilash_versiya=sms_ilova.malumot()["versiya"],
+                                                  yangilash_vaqti=timezone.now())
+    return HttpResponse("ok")
+
+
 urls.urlpatterns[:0] = [path("sinov/boshla/", boshla), path("sinov/tanla/<str:belgi>/", tanla),
                        path("sinov/sim/<str:belgi>/<int:pk>/", sim), path("sinov/ikki_soat/", ikki_soat),
-                       path("sinov/qoldiq/<int:son>/", qoldiq)]
+                       path("sinov/qoldiq/<int:son>/", qoldiq),
+                       path("sinov/ilova/<str:versiya>/", ilova),
+                       path("sinov/yangila/<str:belgi>/", yangila)]
 boshla(None)
 
 
