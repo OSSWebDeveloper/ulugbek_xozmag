@@ -178,6 +178,189 @@ class SmsTest(SmsAsos):
         self.kir()
         self.assertNotContains(self.client.get(reverse("qarz:sms")), "<script>x")
 
+    def royxat(self):
+        self.client.force_login(get_user_model().objects.get())     # soat surilgach seans tugaydi
+        return {t.belgi: t.amaldagisi for t in self.client.get(reverse("qarz:sms")).context["telefonlar"]}
+
+    def test_eski_nusxa_aniqlanadi(self):
+        self.kir()
+        a, b, c, d = (hashlib.sha256((h * 64).encode()).hexdigest()[:16] for h in "abcd")
+        tecno, boshqa = "XozmagSms/1.3.1 (TECNO X)", "XozmagSms/1.3.1 (Samsung Y)"
+        self.ulan("a", tecno)
+        self.ulan("d", boshqa)              # nomi boshqa: jim bo'lsa ham dublikat emas
+        self.soat += timedelta(hours=1)
+        self.ulan("b", tecno)
+        self.soat += timedelta(hours=22)
+        self.ulan("b", tecno)
+        self.assertEqual(self.royxat(), {a: None, b: None, d: None})     # «a» hali bir kun jim emas
+        self.assertNotContains(self.client.get(reverse("qarz:sms")), "Eski nusxa")
+        self.soat += timedelta(hours=1)
+        self.ulan("b", tecno)
+        self.assertEqual({k: v and v.belgi for k, v in self.royxat().items()}, {a: b, b: None, d: None})
+        j = self.client.get(reverse("qarz:sms"))
+        self.assertContains(j, "Eski nusxa bo'lishi mumkin", count=1)
+        self.assertContains(j, "-".join(b[i:i + 4] for i in range(0, 16, 4)) + "</span></div>")
+        self.soat += timedelta(days=2)      # yana qayta o'rnatildi: ikkala eskisi ham oxirgisiga ishora qiladi
+        self.ulan("c", tecno)
+        self.assertEqual({k: v and v.belgi for k, v in self.royxat().items()}, {a: c, b: c, c: None, d: None})
+        self.assertEqual(SmsTelefon.objects.count(), 4)                  # hech narsa o'zi o'chmaydi
+
+    def test_tanlangani_eski_nusxa_bolsa_aytiladi(self):
+        self.kir()
+        self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")         # tanlangani, keyin ilova qayta o'rnatildi
+        self.soat += timedelta(days=2)
+        self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+        self.royxat()
+        self.assertContains(self.client.get(reverse("qarz:sms")), "SMS ketishi uchun amaldagisini tanlang", count=1)
+
+    def test_ikkita_bir_xil_telefon_dublikat_emas(self):
+        self.kir()
+        for _ in range(4):                  # ikkalasi ham ulanib turibdi
+            self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")
+            self.soat += timedelta(hours=11)
+            self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+            self.soat += timedelta(hours=11)
+            self.assertEqual(set(self.royxat().values()), {None})
+        for _ in range(3):                  # keyin tushgani jim bo'lsa, u eski nusxa bo'la olmaydi
+            self.soat += timedelta(days=1)
+            self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")
+        self.assertEqual(set(self.royxat().values()), {None})
+
+    def test_nomsiz_telefonlar_solishtirilmaydi(self):
+        self.kir()
+        self.ulan("a", "XozmagSms")
+        self.soat += timedelta(days=3)
+        self.ulan("b", "XozmagSms")
+        self.assertEqual(list(self.royxat().values()), [None, None])
+
+    def test_royxatdan_chiqarish_va_qayta_aloqa(self):
+        self.qarzdor("Maxfiy")
+        self.kir()
+        self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")         # tanlangani
+        self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+        b = SmsTelefon.objects.last()
+        self.assertContains(self.client.get(reverse("qarz:sms")), reverse("qarz:sms_chiqarish"), count=1)
+        j = self.client.post(reverse("qarz:sms_chiqarish"), {"belgi": b.belgi}, follow=True)
+        self.assertContains(j, "chiqarildi: TECNO X (" + b.belgi_korinishi)
+        self.assertContains(j, "telefonlar: 1 ta")
+        self.assertNotContains(j, reverse("qarz:sms_chiqarish"))
+        # Ilova ishlab turibdi: yana ko'rinadi, lekin ma'lumot ham, SMS ham berilmaydi
+        self.assertEqual(self.ulan("b", "XozmagSms/1.3.1 (TECNO X)").status_code, 403)
+        self.assertEqual(self.post("navbat", kalit="b" * 64).status_code, 403)
+        self.assertContains(self.client.get(reverse("qarz:sms")), "telefonlar: 2 ta")
+        self.assertEqual(len(self.navbat()["xabarlar"]), 1)
+
+    def test_sms_ketayotgan_telefon_chiqarilmaydi(self):
+        self.kir()
+        self.ulan("a", "XozmagSms/1.3.1 (TECNO X)")
+        oldin = self.fayl.read_text()
+        j = self.client.post(reverse("qarz:sms_chiqarish"), {"belgi": SmsTelefon.objects.get().belgi}, follow=True)
+        self.assertContains(j, "Avval boshqa telefonni tanlang")
+        self.assertEqual((SmsTelefon.objects.count(), self.fayl.read_text()), (1, oldin))
+
+    def test_chiqarish_ruxsati(self):
+        self.ulan("b", "XozmagSms/1.3.1 (TECNO X)")
+        yol, tana = reverse("qarz:sms_chiqarish"), {"belgi": SmsTelefon.objects.get().belgi}
+        self.assertIn("/kirish/", self.client.post(yol, tana).url)      # login kerak
+        self.assertIn("/kirish/", Client().post(yol, tana, HTTP_AUTHORIZATION="Bearer " + self.kalit).url)
+        self.kir()
+        self.assertEqual(self.client.get(yol).status_code, 405)
+        self.assertEqual(self.client.post(yol, {"belgi": "c" * 16}).status_code, 404)
+        qatiq = Client(enforce_csrf_checks=True)
+        qatiq.force_login(get_user_model().objects.get())
+        self.assertEqual(qatiq.post(yol, tana).status_code, 403)
+        self.assertEqual(SmsTelefon.objects.count(), 1)
+
+    # ---------- SIM karta ----------
+
+    SIMLAR = [{"id": 3, "orin": 1, "nom": "Uzmobile"}, {"id": 7, "orin": 2, "nom": "Beeline"}]
+
+    def yangi_ilova(self, nom="navbat", harf="a", agent="XozmagSms/1.4.0 (TECNO X)", **tana):
+        return Client().post(reverse("qarz:sms_" + nom), json.dumps(tana), content_type="application/json",
+                             HTTP_AUTHORIZATION="Bearer " + harf * 64, HTTP_USER_AGENT=agent)
+
+    def sim_tanla(self, sim):
+        return self.client.post(reverse("qarz:sms_sim"), {"belgi": SmsTelefon.objects.first().belgi, "sim": sim},
+                                follow=True)
+
+    def test_sim_saytda_tanlanadi(self):
+        self.qarzdor()
+        self.kir()
+        self.assertIsNone(self.yangi_ilova("ulash", simlar=self.SIMLAR).json()["sim"])
+        j = self.client.get(reverse("qarz:sms"))
+        for matn in ("SIM 1: Uzmobile", "SIM 2: Beeline", "Telefonning o'zida belgilangani"):
+            self.assertContains(j, matn)
+        self.assertContains(self.sim_tanla("7"), '<option value="7" selected>')
+        j = self.yangi_ilova(simlar=self.SIMLAR).json()
+        self.assertEqual((j["sim"], len(j["xabarlar"])), (7, 1))
+        self.assertEqual(self.yangi_ilova("ulash", simlar=self.SIMLAR).json()["sim"], 7)
+        self.sim_tanla("")
+        self.assertIsNone(self.yangi_ilova("ulash", simlar=self.SIMLAR).json()["sim"])
+
+    def test_tanlangan_sim_yoq_bolsa_sms_berilmaydi(self):
+        self.qarzdor()
+        self.kir()
+        self.yangi_ilova("ulash", simlar=self.SIMLAR)
+        self.sim_tanla("7")
+        almashgan = [self.SIMLAR[0], {"id": 9, "orin": 2, "nom": "Beeline"}]    # o'rni o'sha, SIM boshqa
+        for simlar, sabab in ((self.SIMLAR[:1], "telefonda yo'q."), (almashgan, "telefonda yo'q."),
+                              ([], "telefonda yo'q."), (None, "«Telefon» ruxsatini bering")):
+            j = self.yangi_ilova(simlar=simlar).json()
+            self.assertEqual((j["xabarlar"], j["qolgan"]), ([], 1), simlar)
+            j = self.client.get(reverse("qarz:sms"))
+            self.assertContains(j, "SMS to'xtab turibdi: tanlangan SIM karta (SIM 2: Beeline)")
+            self.assertContains(j, sabab)
+        self.assertEqual(SmsXabar.objects.get().urinish, 0)                     # urinish behuda ketmaydi
+        self.assertContains(self.sim_tanla("7"), "Bu SIM karta telefonda yo&#x27;q")
+        j = self.yangi_ilova(simlar=self.SIMLAR).json()                         # SIM qaytarildi
+        self.assertEqual((j["sim"], len(j["xabarlar"])), (7, 1))
+        self.assertNotContains(self.client.get(reverse("qarz:sms")), "SMS to'xtab turibdi")
+
+    def test_eski_ilova_avvalgidek(self):
+        self.qarzdor()
+        self.kir()
+        j = self.yangi_ilova(agent="XozmagSms/1.3.1 (TECNO X)").json()
+        self.assertEqual((j["ochiq"], len(j["xabarlar"]), j["qolgan"]), (True, 1, 0))
+        j = self.client.get(reverse("qarz:sms"))
+        self.assertContains(j, "ilovani 1.4.0 ga yangilang")
+        self.assertNotContains(j, reverse("qarz:sms_sim"))
+
+    def test_bitta_simda_tanlov_yoq_ruxsatsizda_aytiladi(self):
+        self.kir()
+        self.yangi_ilova("ulash", simlar=self.SIMLAR[:1])
+        self.assertNotContains(self.client.get(reverse("qarz:sms")), reverse("qarz:sms_sim"))
+        self.yangi_ilova("ulash", simlar=None)
+        self.assertContains(self.client.get(reverse("qarz:sms")), "SIM kartalar ko'rinmayapti")
+
+    def test_buzuq_simlar_va_raqam_saqlanmaydi(self):
+        self.yangi_ilova("ulash", simlar=[{"id": 3, "orin": 1, "nom": "+998 90 000 00 00"},
+                                          {"id": 7, "orin": 2, "nom": "Bee\ud800line" + "x" * 99}])
+        toza = [{"id": 3, "orin": 1, "nom": ""}, {"id": 7, "orin": 2, "nom": ("Beeline" + "x" * 99)[:30]}]
+        self.assertEqual(SmsTelefon.objects.get().simlar, toza)
+        for buzuq in (5, {}, "ab", [1], [{"id": "3", "orin": 1, "nom": ""}], [{"id": 3, "orin": 99, "nom": ""}],
+                      [{"id": 2**40, "orin": 1, "nom": ""}], [{"id": True, "orin": 1, "nom": ""}]):
+            self.assertEqual(self.yangi_ilova("ulash", simlar=buzuq).status_code, 200, buzuq)
+        for tana in ("", "%%", "[]", "[" * 100000):
+            Client().post(reverse("qarz:sms_ulash"), tana, content_type="application/json",
+                          HTTP_AUTHORIZATION="Bearer " + "a" * 64, HTTP_USER_AGENT="XozmagSms/1.4.0 (TECNO X)")
+        self.assertEqual(SmsTelefon.objects.get().simlar, toza)
+
+    def test_sim_ruxsati(self):
+        self.yangi_ilova("ulash", simlar=self.SIMLAR)
+        t = SmsTelefon.objects.get()
+        yol, tana = reverse("qarz:sms_sim"), {"belgi": t.belgi, "sim": "7"}
+        self.assertIn("/kirish/", self.client.post(yol, tana).url)
+        self.kir()
+        self.assertEqual(self.client.get(yol).status_code, 405)
+        self.assertEqual(self.client.post(yol, {**tana, "belgi": "c" * 16}).status_code, 404)
+        qatiq = Client(enforce_csrf_checks=True)
+        qatiq.force_login(get_user_model().objects.get())
+        self.assertEqual(qatiq.post(yol, tana).status_code, 403)
+        for yoq in ({"sim": "8"}, {"sim": "x"}, {}):
+            self.client.post(yol, {"belgi": t.belgi, **yoq})
+        t.refresh_from_db()
+        self.assertIsNone(t.sim)
+
     def test_faqat_uchinchi_sanadan(self):
         self.qarzdor()
         self.soat = vaqt(2027, 1, 2)
@@ -216,7 +399,7 @@ class SmsTest(SmsAsos):
         self.natija(x)
         for v in (vaqt(2027, 1, 3, 15), vaqt(2027, 1, 5, 12)):
             self.soat = v
-            self.assertEqual(self.navbat(), {"ochiq": True, "xabarlar": [], "qolgan": 0})
+            self.assertEqual(self.navbat(), {"ochiq": True, "sim": None, "xabarlar": [], "qolgan": 0})
         self.soat = vaqt(2027, 2, 3)
         self.assertEqual(len(self.navbat()["xabarlar"]), 1)
 
@@ -289,7 +472,7 @@ class SmsTest(SmsAsos):
         self.tanla("b" * 64)
         self.assertEqual(self.post("navbat", kalit="a" * 64).status_code, 403)
         self.soat = vaqt(2027, 1, 4)
-        self.assertEqual(self.navbat(), {"ochiq": True, "xabarlar": [], "qolgan": 0})
+        self.assertEqual(self.navbat(), {"ochiq": True, "sim": None, "xabarlar": [], "qolgan": 0})
         self.assertEqual(SmsXabar.objects.get(pk=x["id"]).holat, "xato")
 
     def test_holat(self):

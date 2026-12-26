@@ -254,6 +254,11 @@ class SmsTelefon(models.Model):
     nom = models.CharField("Telefon nomi", max_length=60, blank=True)
     versiya = models.CharField("Ilova versiyasi", max_length=12, blank=True)
     oxirgi_aloqa = models.DateTimeField("Oxirgi aloqa")
+    # Ilova (1.4.0+) aytgan SIMlar: [{"id", "orin", "nom"}]. None — aytmagan yoki ruxsati yo'q
+    simlar = models.JSONField("SIM kartalar", null=True, blank=True)
+    # `id` — Android'ning subscriptionId si: SIM almashtirilsa boshqa bo'ladi, o'rni esa o'zgarmaydi
+    sim = models.IntegerField("Tanlangan SIM", null=True, blank=True)
+    sim_nomi = models.CharField("Tanlangan SIM nomi", max_length=50, blank=True)
 
     class Meta:
         verbose_name = "SMS telefoni"
@@ -267,6 +272,15 @@ class SmsTelefon(models.Model):
     def belgi_korinishi(self):
         """Ilova ekranidagidek: 1a2b-3c4d-5e6f-7a8b."""
         return "-".join(self.belgi[i:i + 4] for i in range(0, 16, 4))
+
+    @property
+    def versiya_soni(self):
+        return tuple(int(q) for q in self.versiya.split(".") if q)
+
+    @property
+    def sim_joyida(self):
+        """SMS berish mumkinmi: SIM tanlanmagan yoki tanlangani hozir telefonda bor."""
+        return self.sim is None or any(s["id"] == self.sim for s in self.simlar or [])
 
 
 class SmsXabar(models.Model):

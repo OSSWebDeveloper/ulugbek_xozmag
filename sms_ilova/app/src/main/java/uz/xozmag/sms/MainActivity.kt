@@ -94,7 +94,7 @@ private fun Ekran(qaytish: Int) {
 
     suspend fun saytdanOl() {
         try {
-            holat = withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit).ulash() }
+            holat = withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit) { simlar(c) }.ulash() }
             xato = ""
         } catch (e: SaytXatosi) {
             if (e.kod == 403) holat = null
@@ -153,6 +153,11 @@ private fun Ekran(qaytish: Int) {
             else -> Eslatma(R.drawable.ic_sms, "Tekshirilmoqda…", rang.matn2, "Belgisi: $belgi")
         }
         Ruxsatlar(qaytish + tortildi)
+        val royxat = remember(qaytish, tortildi, h) { simlar(c) }
+        val simXatosi = simMuammosi(h?.sim, royxat)
+        if (simXatosi != null) Ogohlantirish("$simXatosi. SMS to'xtab turibdi", "Ilova ruxsatlari") {
+            c.startActivity(ilovaSozlamasi(c))
+        }
         if (h != null) {
             Quti(R.drawable.ic_odamlar, "Qarzdorlarga SMS") {
                 val sana = LocalDate.parse(h.keyingi)
@@ -174,8 +179,8 @@ private fun Ekran(qaytish: Int) {
             }
         }
         if (s.oxirgiXabar.isNotEmpty()) Izoh("Oxirgi ish: ${s.oxirgiXabar}")
-        SimTanlash(s, qaytish + tortildi)
-        SinovSms(s)
+        SimTanlash(s, royxat.orEmpty(), h?.sim)
+        SinovSms(s, h?.sim)
     } }
 }
 
@@ -228,10 +233,13 @@ private fun ilovaSozlamasi(c: Context) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}"))
 
 @Composable
-private fun SimTanlash(s: Sozlama, qaytish: Int) {
-    val c = LocalContext.current
-    val royxat = remember(qaytish) { simlar(c) }
+private fun SimTanlash(s: Sozlama, royxat: List<Sim>, saytdagi: Int?) {
     var tanlangan by remember { mutableIntStateOf(s.sim) }
+    if (saytdagi != null) {
+        val sim = royxat.firstOrNull { it.id == saytdagi } ?: return
+        Quti(R.drawable.ic_sms, "Qaysi SIM dan jo'natiladi") { Satr("Saytda tanlangan", sim.nom) }
+        return
+    }
     if (royxat.size < 2 && tanlangan < 0) return
     Quti(R.drawable.ic_sms, "Qaysi SIM dan jo'natilsin") {
         for (sim in listOf(Sim(-1, "Telefon standarti", -1)) + royxat) {
@@ -245,7 +253,7 @@ private fun SimTanlash(s: Sozlama, qaytish: Int) {
 }
 
 @Composable
-private fun SinovSms(s: Sozlama) {
+private fun SinovSms(s: Sozlama, sim: Int?) {
     val c = LocalContext.current
     val ish = rememberCoroutineScope()
     var raqam by rememberSaveable { mutableStateOf("") }
@@ -259,7 +267,7 @@ private fun SinovSms(s: Sozlama) {
             yoniq = !band && r.length == 12 && r.startsWith("998")) {
             band = true
             ish.launch {
-                val n = SmsYuboruvchi(c, s.sim).yubor("+$r", "Xozmag SMS: sinov xabari.")
+                val n = SmsYuboruvchi(c, s.sim).yubor("+$r", "Xozmag SMS: sinov xabari.", sim)
                 natija = if (n.kod == Natija.JONATILDI) "SMS ketdi" else n.xato
                 band = false
             }

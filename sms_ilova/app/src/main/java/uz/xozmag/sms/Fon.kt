@@ -128,8 +128,8 @@ class QoldiqIshi(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         try {
             val sms = SmsYuboruvchi(c, s.sim)
             val x = withContext(Dispatchers.IO) {
-                Motor(SaytApi(BuildConfig.SAYT, s.kalit, SaytApi.QOLDIQ), s.qoldiqDaftari,
-                    { sms.yubor(it.telefon, it.matn) }).ishla()
+                Motor(SaytApi(BuildConfig.SAYT, s.kalit, SaytApi.QOLDIQ) { simlar(c) }, s.qoldiqDaftari,
+                    { sms.yubor(it.telefon, it.matn, it.sim) }).ishla()
             }
             s.oxirgiQoldiq = System.currentTimeMillis()
             if (x.jonatildi > 0) s.oxirgiXabar = "Kam qolgan tovarlar haqida egasiga SMS ketdi"
@@ -168,7 +168,8 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                 return Result.success()
             }
             val sms = SmsYuboruvchi(applicationContext, s.sim)
-            val x = Motor(SaytApi(BuildConfig.SAYT, s.kalit), s.daftar, { sms.yubor(it.telefon, it.matn) },
+            val x = Motor(SaytApi(BuildConfig.SAYT, s.kalit) { simlar(applicationContext) }, s.daftar,
+                { sms.yubor(it.telefon, it.matn, it.sim) },
                 { s.oxirgiQism = System.currentTimeMillis() }).ishla(yangi = !yaqinda)
             if (x.jonatildi + x.xato > 0) {
                 val matn = buildString {
@@ -199,7 +200,7 @@ class Ish(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         val hozir = System.currentTimeMillis()
         if (hozir - s.oxirgiAloqa in 0 until 20 * 3_600_000L) return
         try {
-            withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit).ulash() }
+            withContext(Dispatchers.IO) { SaytApi(BuildConfig.SAYT, s.kalit) { simlar(applicationContext) }.ulash() }
         } catch (e: SaytXatosi) {
             if (e.kod != 403) return  // 403 — tanlanmagan, lekin sayt telefonni ko'rdi
         }

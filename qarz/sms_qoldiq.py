@@ -150,12 +150,12 @@ def _navbatdagi(qurilma, hozir, kurs):
 @require_POST
 def navbat(request):
     hozir, raqam = timezone.localtime(), egasi_raqami()
-    if not raqam or not oyna_ochiq(hozir):
+    if not raqam or not oyna_ochiq(hozir) or not request.sms_sim_joyida:
         return JsonResponse({"ochiq": False, "xabarlar": [], "qolgan": 0})
     kurs = sms_hisobot.kursni_ol() if hisobot_kerakmi(hozir) else None      # tarmoq tranzaksiyadan tashqarida
     with transaction.atomic():
         x = _navbatdagi(request.sms_belgi, hozir, kurs)
-    return JsonResponse({"ochiq": True, "qolgan": 0, "xabarlar": [
+    return JsonResponse({"ochiq": True, "sim": request.sms_sim, "qolgan": 0, "xabarlar": [
         {"id": x.pk, "urinish": 1, "telefon": raqam, "matn": x.matn}] if x else []})
 
 
@@ -186,8 +186,7 @@ def natija(request):
 
 def holat(tanlangan):
     """`tanlangan` — SMS ketadigan SmsTelefon yoki None."""
-    versiya = tuple(int(q) for q in tanlangan.versiya.split(".") if q) if tanlangan else ()
-    return {"egasi": egasi_raqami(), "ilova_eski": bool(tanlangan) and versiya < ILOVA,
+    return {"egasi": egasi_raqami(), "ilova_eski": bool(tanlangan) and tanlangan.versiya_soni < ILOVA,
             "hisobot_soati": sms_hisobot.BOSH_SOAT,
             "chiziqli": Mahsulot.objects.filter(faol=True, chegara__isnull=False).count(),
             "qoldiq_smslar": QoldiqSms.objects.all()[:10]}

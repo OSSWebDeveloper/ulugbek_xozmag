@@ -16,30 +16,39 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 
-data class Sim(val orin: Int, val nom: String, val id: Int)
-
 fun ruxsatBor(c: Context, ruxsat: String) =
     ContextCompat.checkSelfPermission(c, ruxsat) == PackageManager.PERMISSION_GRANTED
 
-/** Faol SIM kartalar; ruxsat bo'lmasa bo'sh. */
-fun simlar(c: Context): List<Sim> {
-    if (!ruxsatBor(c, Manifest.permission.READ_PHONE_STATE)) return emptyList()
+/** Faol SIM kartalar; null — ko'rishga ruxsat yo'q. */
+fun simlar(c: Context): List<Sim>? {
+    if (!ruxsatBor(c, Manifest.permission.READ_PHONE_STATE)) return null
     return try {
         c.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty()
-            .map { Sim(it.simSlotIndex, "SIM ${it.simSlotIndex + 1}: ${it.displayName ?: ""}", it.subscriptionId) }
+            .map { Sim(it.simSlotIndex, "SIM ${it.simSlotIndex + 1}: ${it.displayName ?: ""}", it.subscriptionId,
+                it.carrierName?.toString().orEmpty()) }
             .sortedBy { it.orin }
     } catch (e: Exception) {
-        emptyList()
+        null
     }
 }
 
-/** SMS ni SIM kartadan jo'natadi va tarmoq qabul qilganini kutadi. */
+/** Saytda tanlangan SIM hozir shu telefondami. Tanlanmagan bo'lsa ("null") hech narsa kutilmaydi. */
+fun simMuammosi(sim: Int?, simlar: List<Sim>?): String? = when {
+    sim == null || simlar.orEmpty().any { it.id == sim } -> null
+    simlar == null -> "SIM kartalarni ko'rishga ruxsat berilmagan"
+    else -> "Saytda tanlangan SIM karta telefonda yo'q"
+}
+
+/** SMS ni SIM kartadan jo'natadi va tarmoq qabul qilganini kutadi. [simOrni] — telefondagi sozlama,
+ *  faqat saytda SIM tanlanmagan bo'lsa ishlaydi. */
 class SmsYuboruvchi(context: Context, private val simOrni: Int) {
     private val context = context.applicationContext
 
-    suspend fun yubor(telefon: String, matn: String): Natija {
+    suspend fun yubor(telefon: String, matn: String, sim: Int?): Natija {
         if (!ruxsatBor(context, Manifest.permission.SEND_SMS)) return xato("SMS ruxsati berilmagan")
-        val manager = manager() ?: return xato("Tanlangan SIM karta topilmadi")
+        // Tanlangan SIM topilmasa boshqasidan jo'natilmaydi
+        simMuammosi(sim, simlar(context))?.let { return xato(it) }
+        val manager = manager(sim) ?: return xato("Tanlangan SIM karta topilmadi")
         val bolaklar = manager.divideMessage(matn)
         val amal = "${context.packageName}.NATIJA.${System.nanoTime()}"
         val tayyor = CompletableDeferred<Unit>()
@@ -78,11 +87,11 @@ class SmsYuboruvchi(context: Context, private val simOrni: Int) {
     private fun xato(matn: String) = Natija(Natija.XATO, matn)
 
     @Suppress("DEPRECATION")
-    private fun manager(): SmsManager? {
+    private fun manager(sim: Int?): SmsManager? {
         val yangi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val asosiy = if (yangi) context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
-        if (simOrni < 0) return asosiy
-        val id = simlar(context).firstOrNull { it.orin == simOrni }?.id ?: return null
+        if (sim == null && simOrni < 0) return asosiy
+        val id = sim ?: simlar(context)?.firstOrNull { it.orin == simOrni }?.id ?: return null
         return if (yangi) asosiy.createForSubscriptionId(id) else SmsManager.getSmsManagerForSubscriptionId(id)
     }
 

@@ -1,4 +1,5 @@
 """Kam qolgan tovarlar haqida egasiga SMS (qarz/sms_qoldiq.py)."""
+import json
 from datetime import timedelta
 from decimal import Decimal as D
 
@@ -8,7 +9,7 @@ from django.urls import reverse
 from ombor.models import HarakatTuri, Mahsulot, OmborHarakati
 
 from . import sms_qoldiq as sq
-from .models import QoldiqSms, SmsXabar
+from .models import QoldiqSms, SmsTelefon, SmsXabar
 from . import test_sms
 from .test_sms import GSM7, vaqt
 
@@ -54,6 +55,21 @@ class QoldiqSmsTest(test_sms.SmsAsos):
         self.assertEqual(self.sora(), [])
         self.qoy(m, 0)
         self.assertEqual(self.sora(), [])
+
+    def test_tanlangan_sim_yoq_bolsa_kutadi(self):
+        def sora(*simlar):
+            self.soat += timedelta(minutes=31)
+            return Client().post(reverse("qarz:sms_qoldiq_navbat"),
+                                 json.dumps({"simlar": [{"id": i, "orin": 1, "nom": ""} for i in simlar]}),
+                                 content_type="application/json", HTTP_AUTHORIZATION="Bearer " + self.kalit,
+                                 HTTP_USER_AGENT="XozmagSms/1.4.0 (TECNO X)").json()
+        self.assertEqual(sora(3, 7)["xabarlar"], [])
+        SmsTelefon.objects.update(sim=7, sim_nomi="SIM 1")
+        self.tovar(qoldiq=1)
+        self.assertEqual(sora(3)["xabarlar"], [])
+        self.assertFalse(QoldiqSms.objects.exists())        # tovar «xabar qilingan» bo'lib qolmaydi
+        j = sora(3, 7)
+        self.assertEqual((j["sim"], len(j["xabarlar"])), (7, 1))
 
     def test_toldirilib_yana_tushsa_yana_boradi(self):
         m = self.tovar(qoldiq=4)
