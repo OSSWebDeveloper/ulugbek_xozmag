@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.34.0 — 2026-12-26
+
+AI sarfi hisobi: token, pul, o'rtacha va prognoz
+
 ## 3.33.0 — 2026-12-26
 
 AI qidiruv omborda ham: oddiy qidiruv topmasa AI o'xshash tovarlarni taklif qiladi (kalit qo'yilgach yoqiladi)
