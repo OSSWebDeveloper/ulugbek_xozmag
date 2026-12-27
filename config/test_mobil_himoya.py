@@ -168,7 +168,7 @@ class TerminalKalitiTests(TestCase):
         self.assertEqual({n for n in ochiq if not n.startswith("admin:")}, {
             "kirish", "kassa_agent_yangila", "kassa_agent_almashish", "kassa_agent_ulash",
             "kassa_agent_jurnal", "kassa_agent_zaxira", "kassa_agent_zaxira_excel", "qarz:sms_ulash", "qarz:sms_navbat",
-            "qarz:sms_natija", "qarz:sms_qoldiq_navbat", "qarz:sms_qoldiq_natija", "qarz:sms_ilova"})
+            "qarz:sms_natija", "qarz:sms_qoldiq_navbat", "qarz:sms_qoldiq_natija", "qarz:sms_ilova", "statik"})
 
     def test_chek_importida_kassir_emas(self):
         from sotuv.chek_import import _foydalanuvchilar

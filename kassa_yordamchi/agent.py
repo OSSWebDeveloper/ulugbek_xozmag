@@ -1,5 +1,6 @@
 """BizaroPOS USB print companion: outbound polling only, one terminal account."""
 import ctypes
+import http.client
 import json
 import logging
 import os
@@ -10,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 
@@ -75,13 +77,45 @@ def printer_name(config, rows=None):
     return ''
 
 
+_ulanish = {}
+
+
 def exchange(config, data):
-    request = urllib.request.Request(config['url'] + '/qurilmalar/kassa-agent/almashish/',
-        json.dumps(data, ensure_ascii=True).encode('ascii'),
-        {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + config['token']})
-    # Do not let Windows proxy settings redirect local shop traffic.
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=20) as response:
-        return json.load(response)
+    """Saytga bitta so'rov. Ulanish ochiq qoladi: har safar qayta ulanish uzoqdagi hostda ~0,8 soniya oladi
+    va chek shuncha kech chiqardi. http.client Windows proksisiga qaramaydi — do'kon tarmog'i uchun kerak."""
+    u = urllib.parse.urlsplit(config['url'])
+    tana = json.dumps(data, ensure_ascii=True).encode('ascii')
+    sarlavha = {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + config['token']}
+    manzil = u.path.rstrip('/') + '/qurilmalar/kassa-agent/almashish/'
+    kalit = (u.scheme, u.netloc)
+    while True:
+        c = _ulanish.pop(kalit, None)
+        eski = c is not None
+        if not eski:
+            tur = http.client.HTTPSConnection if u.scheme == 'https' else http.client.HTTPConnection
+            c = tur(u.netloc, timeout=20)
+        try:
+            c.request('POST', manzil, tana, sarlavha)
+            r = c.getresponse()
+            matn = r.read()
+        except (http.client.RemoteDisconnected, ConnectionError):
+            c.close()
+            if eski:
+                continue        # server bo'sh turgan ulanishni yopgan: yangisi bilan bir marta
+            raise
+        except http.client.HTTPException as exc:
+            c.close()
+            raise OSError(str(exc) or type(exc).__name__) from exc
+        except BaseException:
+            c.close()
+            raise
+        if r.will_close:
+            c.close()
+        else:
+            _ulanish[kalit] = c
+        if r.status >= 300:
+            raise urllib.error.HTTPError(config['url'] + manzil, r.status, r.reason, r.headers, None)
+        return json.loads(matn)
 
 
 def monitor(config, state, printer, holatlar):

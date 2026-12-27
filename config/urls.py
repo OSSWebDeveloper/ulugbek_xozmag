@@ -10,9 +10,11 @@ from . import etiketka_print
 from . import printer_sinov
 from . import akkaunt
 from . import jurnal
+from . import statik
 from . import zaxira
 
 urlpatterns = [
+    path("s/<path:yol>", statik.fayl, name="statik"),
     path("akkaunt/", akkaunt.sozlamalar, name="akkaunt_sozlamalar"),
     path("akkaunt/mobil/", akkaunt.mobil_login, name="akkaunt_mobil"),     # saytda havolasi yo'q
     path("qurilmalar/kassa-agent/yangila/", kassa_agent.yangila, name="kassa_agent_yangila"),
