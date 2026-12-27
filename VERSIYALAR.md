@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.39.0 — 2026-12-27
+
+SMS xabarnoma: Telefonga ulash tugmasi
+
 ## 3.38.0 — 2026-12-26
 
 Yangi nom: BizaroPOS Xozmag (sayt, kassa yordamchisi, o'rnatuvchi). SMS ilovasi 1.5.0 eskirganini o'zi biladi, SMS xabarnoma sahifasida Yangilash tugmasi
