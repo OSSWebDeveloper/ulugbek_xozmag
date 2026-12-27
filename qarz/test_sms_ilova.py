@@ -92,6 +92,9 @@ class SahifaTest(IlovaAsos):
     def bos(self, telefon):
         return self.client.post(reverse("qarz:sms_yangilash"), {"belgi": telefon.belgi}, follow=True)
 
+    def test_telefonga_ulash_tugmasi(self):
+        self.assertContains(self.client.get(reverse("qarz:sms")), f'href="bizaropos-{brend.SMS_ILOVA.lower()}:"')
+
     def test_yangi_versiyada_tugma_yoq(self):
         t = self.telefon("b", "1.6.0")
         self.assertNotContains(self.sahifa(), reverse("qarz:sms_ilova"))      # saytda APK yo'q
