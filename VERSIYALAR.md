@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.40.0 — 2026-12-27
+
+Kassa tezligi: dizayn fayllari qayta so'ralmaydi, chek tezroq chiqadi
+
 ## 3.39.0 — 2026-12-27
 
 SMS xabarnoma: Telefonga ulash tugmasi
