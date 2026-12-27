@@ -26,6 +26,13 @@ class StatikTest(TestCase):
             self.assertFalse(j.cookies)
             self.assertNotIn("Cookie", j.get("Vary", ""))
 
+    def test_mobil_va_yangi_hisobda_ham_ochiladi(self):
+        from .test_mobil_himoya import mobil_yarat
+        mobil_yarat()
+        self.client.force_login(get_user_model().objects.get(username="mobil"))
+        for y in ("css/mobil.css", "js/mobil.js", "css/uslub.css"):
+            self.assertEqual(self.client.get(f"/s/{y}?v=1").status_code, 200, y)
+
     def test_papkadan_tashqariga_chiqmaydi(self):
         for y in ("../config/settings.py", "..%2fdb.sqlite3", "css/", "yoq.css"):
             self.assertIn(self.client.get("/s/" + y).status_code, (400, 404), y)

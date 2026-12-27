@@ -11,6 +11,6 @@ class StandartParolMiddleware:
     def __call__(self, request):
         if request.user.is_authenticated and boshlangich_parol(request.user):
             allow = (reverse("akkaunt_sozlamalar"), reverse("chiqish"))
-            if request.path not in allow and not request.path.startswith("/static/"):
+            if request.path not in allow and not request.path.startswith(("/static/", "/s/")):
                 return redirect("akkaunt_sozlamalar")
         return self.get_response(request)

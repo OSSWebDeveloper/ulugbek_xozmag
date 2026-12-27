@@ -22,7 +22,7 @@ XATO = "Mobil login faqat ko'rish uchun."
 
 
 def ruxsatmi(request):
-    if request.path_info.startswith(settings.STATIC_URL):
+    if request.path_info.startswith((settings.STATIC_URL, "/s/")):
         return request.method in OQISH
     try:
         manzil = resolve(request.path_info)

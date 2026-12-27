@@ -20,7 +20,7 @@ from config.kassa_agent import digest
 from sotuv.models import KassaTerminal
 
 TOKEN = "d" * 64
-OCHIQ = {"xabar:royxat", "xabar:soni", "xabar:oqildi", "chiqish"}
+OCHIQ = {"statik", "xabar:royxat", "xabar:soni", "xabar:oqildi", "chiqish"}
 NAMUNA = {"int": "1", "str": "x", "slug": "x", "path": "x", "uuid": "0" * 8 + "-0000-4000-8000-" + "0" * 12}
 
 
