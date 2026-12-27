@@ -113,6 +113,7 @@ def drayver_zip():
 
 
 WSGI = r'''# Xozmag — joylash_pythonanywhere.py yozgan. Qo'lda tahrirlamang.
+import fcntl
 import hashlib
 import os
 import shutil
@@ -150,18 +151,24 @@ def _belgi(nom, qiymat=None):
 def _kod():
     kod, dr = YUKLAMA + '/kod.zip', YUKLAMA + '/drayver.zip'
     h = _xesh(kod, dr)
-    if _belgi('kod') == h and os.path.isdir(YOL):
-        return
+    # Belgi kod papkasining ichida: papka chala bo'lsa yoki almashsa qayta ochiladi
+    try:
+        with open(YOL + '/.kod_xesh') as f:
+            if f.read() == h:
+                return
+    except OSError:
+        pass
     yangi, eski = YOL + '.yangi', YOL + '.eski'
     shutil.rmtree(yangi, True)
     zipfile.ZipFile(kod).extractall(yangi)
     zipfile.ZipFile(dr).extractall(yangi + '/qurilma_drivers/kassa')
+    with open(yangi + '/.kod_xesh', 'w') as f:
+        f.write(h)
     shutil.rmtree(eski, True)
     if os.path.isdir(YOL):
         os.rename(YOL, eski)
     os.rename(yangi, YOL)
     shutil.rmtree(eski, True)
-    _belgi('kod', h)
 
 
 def _band_mb():
@@ -194,6 +201,9 @@ def _paketlar():
         _belgi('pip', h)
 
 
+# Qayta yuklashda ikki jarayon birdan ishga tushadi: qulfsiz bir-birining kodini o'chirib yuborgan (2026-12-27)
+_qulf = open('/tmp/xozmag_joylash.qulf', 'w')
+fcntl.flock(_qulf, fcntl.LOCK_EX)
 _kod()
 _paketlar()
 import site  # noqa: E402
@@ -214,6 +224,7 @@ application = get_wsgi_application()
 from django.core.management import call_command  # noqa: E402
 call_command('migrate', interactive=False, verbosity=0)
 call_command('standart_akkauntlar', verbosity=0)
+_qulf.close()
 '''
 
 
