@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.41.0 — 2026-12-28
+
+PDF kirim: printer to'xtab qolsa, faqat chiqmagan shtrixlar qayta chiqariladi
+
 ## 3.40.1 — 2026-12-27
 
 Mobil hisobda dizayn fayllari ochiladi
