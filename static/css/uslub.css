@@ -1674,6 +1674,8 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 .shtrix-panel { margin-top: var(--oraliq); }
 .shtrix-panel .qator { align-items: center; }
 .shtrix-panel .ogoh-yozuv a { color: inherit; }
+#shtrix-qoldiq { margin-top: 10px; background: var(--ogoh); border-color: var(--ogoh); color: #1d1a10; }
+#shtrix-qoldiq[hidden] { display: none; }
 .pdf-jurnal { max-height: 220px; overflow: auto; flex: none; }
 .qolda-yangilash { margin-top: 6px; max-width: 320px; }
 .qolda-yangilash summary { display: inline-flex; list-style: none; }

@@ -12,6 +12,8 @@
     <span id="shtrix-holat" role="status" aria-live="polite"></span>
   </div>
   <div id="shtrix-xatolar" class="ogoh-yozuv"></div>
+  <button type="button" class="tugma" id="shtrix-qoldiq" hidden><svg class="ikon"><use href="#i-printer"></use></svg>
+    <span></span></button>
   {% for y in shtrix_kop %}
     <div class="ogoh-yozuv">{{ y.mahsulot.nom }} — {{ y.miqdor|tekis }} {{ y.birlik }} kelgan, {{ shtrix_chegara }} dan ko'p:
       faqat 1 ta shtrix chiqadi. <a href="{% url 'ombor:etiketka' y.mahsulot.pk %}?soni={{ shtrix_chegara }}">Ko'proq chiqarish</a></div>
@@ -21,6 +23,7 @@
 <dialog id="etiketka-printer-dialog" aria-labelledby="shtrix-sarlavha">
   <form id="shtrix-forma">
     <h2 id="shtrix-sarlavha">{{ shtrix_soni|tekis }} ta shtrix chiqadi</h2>
+    <p class="ogoh-yozuv" id="shtrix-eslatma" hidden>Avval printerdan chiqqan qog'ozni tekshiring: ba'zilari chiqqan bo'lishi mumkin.</p>
     <div class="maydon">
       <label for="shtrix-printer">Printer</label>
       <select class="kirish" id="shtrix-printer"></select>

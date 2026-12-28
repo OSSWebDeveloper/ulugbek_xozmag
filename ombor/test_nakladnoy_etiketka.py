@@ -268,6 +268,116 @@ class ChopTests(Asos):
         self.assertContains(s, self.a.kod)
         self.assertFalse(ChekVazifa.objects.exists())
 
+    # ---------- Faqat chiqmaganlari ----------
+
+    def javob(self, ok=True, xato="Printer ulanmagan."):
+        """Yordamchi navbatdagi bitta vazifani oladi va natijasini aytadi."""
+        v = self.poll()
+        self.poll(tayyor=False, ack={"id": v["id"], "claim": v["claim"], "ok": ok, "xato": "" if ok else xato})
+        return v["data"]["nom"], v["data"]["copies"]
+
+    def nusxalar(self, partiya):
+        return [(v["nom"], v["soni"]) for v in NakladnoyEtiketka.objects.get(kalit=partiya).vazifalar]
+
+    def test_faqat_chiqmagani_qayta_ketadi(self):
+        self.terminal()
+        n = self.kirim((self.a, 120, "шт", 120), (self.b, 3, "шт", 3))
+        k1 = self.chop(n).json()["id"]
+        for ok in (True, False, True, False):                   # 50, 50, 20 lampochka va 3 rozetka
+            self.javob(ok)
+        self.assertEqual(self.holat(k1)["xato"], 53)
+        j = self.chop(n, qoldiq=k1, soni=999)
+        self.assertEqual((j.status_code, j.json()["takror"]), (202, False))
+        k2 = j.json()["id"]
+        self.assertEqual(self.nusxalar(k2), [("Lampochka", 50), ("Rozetka", 3)])
+        self.assertEqual(self.holat(k2)["jami"], 53)
+        self.assertTrue(n.jurnal.filter(matn=f"Chiqmagan shtrixlar qayta: 53 ta, {PRINTER}.").exists())
+        # Ikki marta bosish, ikkinchi tab — o'sha partiyaning o'zi
+        j = self.chop(n, qoldiq=k1)
+        self.assertEqual((j.status_code, j.json()["takror"], j.json()["id"]), (200, True, k2))
+        self.assertEqual(ChekVazifa.objects.count(), 6)
+        # Yana bittasi chiqmasa — faqat o'sha, hammasi chiqqach esa hech narsa
+        self.assertEqual([self.javob(True), self.javob(False)], [("Lampochka", 50), ("Rozetka", 3)])
+        k3 = self.chop(n, qoldiq=k2).json()["id"]
+        self.assertEqual(self.nusxalar(k3), [("Rozetka", 3)])
+        self.javob()
+        self.assertEqual((self.holat(k3)["ketdi"], self.holat(k3)["xato"]), (3, 0))
+        self.assertEqual(self.chop(n, qoldiq=k3).status_code, 400)
+        self.assertIsNone(self.poll())
+
+    def test_navbat_tugamaguncha_qolgani_yuborilmaydi(self):
+        self.terminal()
+        n = self.oddiy()
+        k = self.chop(n).json()["id"]
+        self.javob(False)
+        j = self.chop(n, qoldiq=k)
+        self.assertEqual((j.status_code, n.etiketkalar.count()), (409, 1))
+        self.assertNotIn("tasdiq", j.json())
+        self.javob()
+        self.assertEqual(self.nusxalar(self.chop(n, qoldiq=k).json()["id"]), [("Lampochka", 20)])
+
+    def test_eskirgan_navbat_keyin_ikkinchi_marta_chiqmaydi(self):
+        self.terminal()
+        n = self.oddiy()
+        k = self.chop(n).json()["id"]
+        band = self.poll()                                      # olindi, javobi kelmadi
+        ChekVazifa.objects.update(yaratilgan=timezone.now() - timedelta(minutes=6))
+        self.assertEqual(self.chop(n, qoldiq=k).status_code, 202)
+        # Kechikkan javob eski navbatni qayta jonlantirmaydi
+        self.poll(tayyor=False, ack={"id": band["id"], "claim": band["claim"], "ok": True})
+        self.assertEqual([self.javob(), self.javob()], [("Lampochka", 20), ("Rozetka", 3)])
+        self.assertIsNone(self.poll())
+
+    def test_qolgani_begona_yoki_eski_partiyadan_olinmaydi(self):
+        self.terminal()
+        n = self.oddiy()
+        k = self.chop(n).json()["id"]
+        self.javob(False)
+        self.javob(False)
+        boshqa = self.kirim((self.a, 1, "шт", 1))
+        self.assertEqual(self.chop(boshqa, qoldiq=k).status_code, 404)
+        self.assertEqual(self.chop(n, qoldiq=str(uuid.uuid4())).status_code, 404)
+        self.assertEqual(self.chop(n, qoldiq="x").status_code, 400)
+        self.chop(n, id=str(uuid.uuid4()))                      # hammasi qayta yuborildi
+        self.assertEqual(self.chop(n, qoldiq=k).status_code, 409)
+        self.assertEqual(n.etiketkalar.count(), 2)
+
+    def test_qolgani_500_dan_kop_bolsa_tasdiq(self):
+        self.terminal()
+        n = self.kirim((self.a, 499, "шт", 499), (self.b, 2, "шт", 2))
+        k = self.chop(n, tasdiq=True).json()["id"]
+        ChekVazifa.objects.update(holat="xato")
+        j = self.chop(n, qoldiq=k)
+        self.assertEqual((j.status_code, j.json()["tasdiq"]), (409, True))
+        self.assertEqual(self.chop(n, qoldiq=k, tasdiq=True).status_code, 202)
+
+    def test_qolgani_server_kompyuterida(self):
+        n = self.oddiy()
+        k = self.chop(n, extra={}).json()["id"]
+        self.assertEqual(self.chop(n, extra={}, qoldiq=k).status_code, 409)
+        self.render.side_effect = [None, RuntimeError("Qog'oz yo'q"), None]
+        kw = self.oqim.call_args.kwargs
+        kw["target"](*kw["args"])
+        k2 = self.chop(n, extra={}, qoldiq=k).json()["id"]
+        kw = self.oqim.call_args.kwargs
+        kw["target"](*kw["args"])
+        self.assertEqual(json.loads(self.render.call_args.args[0].read_text())["copies"], 3)
+        self.assertEqual((self.holat(k2)["ketdi"], self.holat(k2)["xato"]), (3, 0))
+
+    def test_qolgani_brauzerdan(self):
+        self.terminal()
+        n = self.oddiy()
+        k = self.chop(n).json()["id"]
+        self.javob()
+        self.javob(False)
+        j = self.chop(n, qoldiq=k, brauzer=True, printer=None).json()
+        self.assertTrue(j["brauzer"])
+        s = self.client.get(j["bosma"])
+        self.assertContains(s, '<template data-soni="3">')
+        self.assertNotContains(s, '<template data-soni="20">')
+        self.assertEqual(self.client.get(j["bosma"][:-3] + "zzz").status_code, 404)
+        self.assertEqual(self.chop(n, qoldiq=j["id"]).status_code, 400)
+
     def test_csrf(self):
         c = Client(enforce_csrf_checks=True)
         c.force_login(self.user)

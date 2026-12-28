@@ -39,7 +39,8 @@
     });
     document.getElementById("shtrix-bosma-tugma").addEventListener("click", function () { window.print(); });
     if (/[?&]chop=1/.test(location.search)) {
-      history.replaceState(null, "", location.pathname);      // yangilansa oyna qayta ochilmasin
+      // Yangilansa oyna qayta ochilmasin; `qoldiq` (faqat chiqmaganlari) joyida qoladi
+      history.replaceState(null, "", location.pathname + location.search.replace(/[?&]chop=1/, ""));
       if (joy.children.length) window.addEventListener("load", function () { window.print(); });
     }
     return;
@@ -56,8 +57,12 @@
   var izoh = document.getElementById("etiketka-printer-izoh");
   var yuborTugma = document.getElementById("shtrix-yubor");
   var brauzerTugma = document.getElementById("shtrix-brauzer");
+  var qoldiqTugma = document.getElementById("shtrix-qoldiq");
   var jami = +panel.dataset.jami;
   var kop = jami > +panel.dataset.chegara;
+  var kuzatilgan = null;                    // holati ko'rsatilayotgan partiya
+  var chiqmadi = 0;                         // undagi chiqmagan yorliqlar
+  var qoldiq = null;                        // oyna faqat shu partiyaning chiqmaganlari uchun ochilgan
   var chiqqan = !!panel.dataset.oxirgi;     // birinchi marta chiqarilganmi
   var qaytaId = null;                       // ataylab qayta chiqarish kaliti: javob kelmasa o'sha qoladi
   var band = false;
@@ -93,16 +98,26 @@
 
   async function kuzat(id) {
     var manzil = panel.dataset.holat.replace("00000000-0000-0000-0000-000000000000", id), uzildi = 0;
+    kuzatilgan = id;
+    qoldiqTugma.hidden = true;
+    xatolarEl.textContent = "";
     for (;;) {
       var d = null;
       try { d = await sorov(manzil); uzildi = 0; }
       catch (e) { if (++uzildi > 4) { holatYoz(e.message, true); return; } }
+      if (kuzatilgan !== id) return;        // shu orada yangisi yuborildi
       if (d) {
         if (d.qoldi) holatYoz("Printerga yuborilmoqda: " + d.ketdi + " / " + d.jami);
         else if (d.brauzer) holatYoz("Brauzerdan chiqarilgan.");
         else if (d.xato) holatYoz(d.ketdi + " ta yuborildi, " + d.xato + " ta chiqmadi:", true);
         else holatYoz(d.ketdi + " ta printerga yuborildi.");
-        if (!d.qoldi) { xatolar(d.xatolar); return; }
+        if (!d.qoldi) {
+          xatolar(d.xatolar);
+          chiqmadi = d.xato;
+          qoldiqTugma.querySelector("span").textContent = "Chiqmaganini qayta chiqarish (" + chiqmadi + " ta)";
+          qoldiqTugma.hidden = !chiqmadi;
+          return;
+        }
       }
       await kut(2000);
     }
@@ -124,16 +139,17 @@
   async function yubor(tanlov, tasdiq) {
     if (band) return;
     band = true;
-    tugma.disabled = yuborTugma.disabled = brauzerTugma.disabled = true;
+    var faqat = qoldiq;
+    tugma.disabled = qoldiqTugma.disabled = yuborTugma.disabled = brauzerTugma.disabled = true;
     holatYoz("Yuborilmoqda…");
-    xatolarEl.textContent = "";
-    if (chiqqan && !qaytaId) qaytaId = yangiId();
+    if (chiqqan && !faqat && !qaytaId) qaytaId = yangiId();
     var d = null, xato = null;
     try {
       d = await sorov(panel.dataset.chop, {
-        id: qaytaId, printer: tanlov.printer, brauzer: !!tanlov.brauzer, olcham: olcham(), tasdiq: !!tasdiq });
+        id: faqat ? null : qaytaId, qoldiq: faqat, printer: tanlov.printer, brauzer: !!tanlov.brauzer,
+        olcham: olcham(), tasdiq: !!tasdiq });
     } catch (e) { xato = e; }
-    band = tugma.disabled = brauzerTugma.disabled = false;
+    band = tugma.disabled = qoldiqTugma.disabled = brauzerTugma.disabled = false;
     yuborTugma.disabled = !printerEl.value;
     if (xato) {
       if (xato.javob && (xato.javob.tanlash || xato.javob.tasdiq)) {
@@ -147,9 +163,13 @@
     }
     if (oyna.open) oyna.close();
     var birinchi = !chiqqan;
-    chiqqan = true; qaytaId = null;
+    chiqqan = true;
+    if (!faqat) qaytaId = null;
     tugma.querySelector("span").textContent = "Shtrixlarni qayta chiqarish";
-    if (tanlov.brauzer && !(birinchi && d.takror)) { location.href = d.bosma + "?chop=1"; return; }
+    if (tanlov.brauzer && (faqat ? d.brauzer : !(birinchi && d.takror))) {
+      location.href = d.bosma + (faqat ? "&" : "?") + "chop=1";
+      return;
+    }
     kuzat(d.id);
   }
 
@@ -162,6 +182,10 @@
 
   /* Printer va o'lcham tanlash oynasi; 500 dan ko'p shtrixga tasdiq ham shu yerda olinadi. */
   async function och(xabar, d) {
+    var soni = qoldiq ? chiqmadi : jami;
+    document.getElementById("shtrix-sarlavha").textContent =
+      String(soni).replace(/\B(?=(\d{3})+$)/g, " ") + (qoldiq ? " ta chiqmagan shtrix qayta chiqadi" : " ta shtrix chiqadi");
+    document.getElementById("shtrix-eslatma").hidden = !qoldiq;
     olchamEl.value = olcham();
     printerEl.replaceChildren();
     yuborTugma.disabled = true;
@@ -172,7 +196,7 @@
       printerlarni_qoy(d.printerlar);
       yuborTugma.disabled = band || !d.printerlar.length;
       izoh.textContent = d.brauzer ? d.sabab : xabar || (!d.printerlar.length ? "Printer topilmadi." :
-        kop ? "Shtrix ko'p — printerda qog'oz yetishini tekshiring." : "");
+        soni > +panel.dataset.chegara ? "Shtrix ko'p — printerda qog'oz yetishini tekshiring." : "");
     } catch (e) { izoh.textContent = e.message; }
   }
 
@@ -188,7 +212,8 @@
     och("", d);
   }
 
-  tugma.addEventListener("click", function () { och(""); });
+  tugma.addEventListener("click", function () { qoldiq = null; och(""); });
+  qoldiqTugma.addEventListener("click", function () { qoldiq = kuzatilgan; och(""); });
   document.getElementById("shtrix-bekor").addEventListener("click", function () { oyna.close(); });
   olchamEl.addEventListener("change", function () { E.yoz(olchamEl.value); });
   brauzerTugma.addEventListener("click", function () {
