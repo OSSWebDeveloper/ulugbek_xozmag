@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.41.1 — 2026-12-29
+
+Savat: − / + bosilganda pastdagi Jami darhol o'zgaradi
+
 ## 3.41.0 — 2026-12-28
 
 PDF kirim: printer to'xtab qolsa, faqat chiqmagan shtrixlar qayta chiqariladi
