@@ -195,3 +195,8 @@ class ChekVazifa(models.Model):
     claim = models.CharField(max_length=64, blank=True)
     xato = models.CharField(max_length=300, blank=True)
     yaratilgan = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        # Yordamchi har soniyada «kutilmoqda» vazifani so'raydi: indekssiz har safar barcha eski
+        # vazifalar (katta JSON'i bilan) o'qilardi va hostda butun kassani sekinlashtirardi.
+        indexes = [models.Index(fields=["terminal", "holat"], name="chekvazifa_terminal_holat")]
