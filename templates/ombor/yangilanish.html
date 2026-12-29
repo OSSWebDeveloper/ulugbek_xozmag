@@ -48,12 +48,33 @@
             to'g'rilang yoki chiqarib tashlang.</span>
         </div>
       {% endif %}
+      {% if eskirgan.0 or eskirgan.1 %}
+        <div class="xabar warning" style="margin-top:var(--oraliq)">
+          <svg class="ikon"><use href="#i-ogoh"></use></svg>
+          <span><b>Bu fayl eskirgan:</b> u saytdan olingandan keyin
+            {% if eskirgan.0 %}{{ eskirgan.0 }} ta tovar qoldig'i{% endif %}{% if eskirgan.0 and eskirgan.1 %} va {% endif %}{% if eskirgan.1 %}{{ eskirgan.1 }} ta qarzdorning qarzi{% endif %}
+            o'zgargan (sotuv, kirim yoki to'lov). Faylda ular eskicha turibdi.</span>
+        </div>
+      {% endif %}
       <div class="qator tor" style="margin-top:var(--oraliq)">
-        <form method="post" action="{% url 'ombor:yangilanish_amal' y.pk %}" data-tasdiq="Ombor yangilansinmi? Keyin bekor qilish mumkin.">
+        {% if eskirgan.0 or eskirgan.1 %}
+        <form method="post" action="{% url 'ombor:yangilanish_amal' y.pk %}" data-bir-marta>
+          {% csrf_token %}<input type="hidden" name="amal" value="qollash"><input type="hidden" name="saqla" value="1">
+          <button class="tugma yashil" type="submit" {% if not qollasa_boladi %}disabled{% endif %}>
+            <svg class="ikon"><use href="#i-belgi"></use></svg> Qo'llash, sotuv va to'lovlar qolsin</button>
+        </form>
+        <form method="post" action="{% url 'ombor:yangilanish_amal' y.pk %}" data-bir-marta
+              data-tasdiq="Fayl olingandan keyingi sotuv va to'lovlar hisobdan chiqib, qoldiq va qarz fayldagidek bo'ladi. Davom etilsinmi?">
+          {% csrf_token %}<input type="hidden" name="amal" value="qollash"><input type="hidden" name="saqla" value="0">
+          <button class="tugma tinch" type="submit">Hammasi fayldagidek bo'lsin</button>
+        </form>
+        {% else %}
+        <form method="post" action="{% url 'ombor:yangilanish_amal' y.pk %}" data-bir-marta data-tasdiq="Ombor yangilansinmi? Keyin bekor qilish mumkin.">
           {% csrf_token %}<input type="hidden" name="amal" value="qollash">
           <button class="tugma yashil" type="submit" {% if not qollasa_boladi %}disabled{% endif %}>
             <svg class="ikon"><use href="#i-belgi"></use></svg> Qo'llash</button>
         </form>
+        {% endif %}
         {% if sanoq.xato %}
         <form method="post" action="{% url 'ombor:yangilanish_amal' y.pk %}">
           {% csrf_token %}<input type="hidden" name="amal" value="xatolarni_chiqar">

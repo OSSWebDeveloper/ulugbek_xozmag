@@ -27,13 +27,13 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
 from django.utils import timezone
 
 from . import nakladnoy_pdf
 from .excel import birlikni_ani
 from .models import (Birlik, HarakatTuri, Mahsulot, Nakladnoy, NakladnoyQator, OmborHarakati,
                      OmborJurnal, keyingi_kod, tekis_matn)
+from .xizmat import qoldiqni_ozgartir
 
 Qator = NakladnoyQator
 NOL = Decimal("0")
@@ -322,23 +322,21 @@ def _ozgartir(m, farq, tur, izoh, **kw):
     if farq < 0 and m.qoldiq + farq < 0:
         return None
     qoshimcha = {"faol": True} if farq > 0 and tur == HarakatTuri.KIRIM else {}
-    Mahsulot.objects.filter(pk=m.pk).update(qoldiq=F("qoldiq") + farq, **qoshimcha)
+    qoldiqni_ozgartir(m, farq, **qoshimcha)
     OmborHarakati.objects.create(mahsulot=m, tur=tur, miqdor=farq, izoh=izoh[:200], **kw)
-    return m.qoldiq + farq
+    return m.qoldiq
 
 
 @transaction.atomic
-def qollash(n, takrorga_rozi=False, kim=""):
+def qollash(n, kim=""):
     """Tayyor qatorlarni omborga kiritadi -> (kirgan, tashlangan) tovarlar soni.
 
-    `takrorga_rozi` — xodim takror haqidagi ogohlantirishni ko'rib, baribir qo'sh dedi.
+    Takror kirim to'xtatilmaydi — sahifa faqat ogohlantiradi (`takrorlar`).
     """
     n = _qulfla(n, Nakladnoy.QORALAMA, "Bu hujjat allaqachon kirim qilingan yoki bekor qilingan.")
     qatorlar = list(n.qatorlar.filter(chiqarilgan=False).select_related("mahsulot"))
     if all(_muammosi(q) for q in qatorlar):
         raise NakladnoyXatosi("Kirim qilinadigan tayyor qator yo'q.")
-    if not takrorga_rozi and takrorlar(n):
-        raise NakladnoyXatosi("Takror kirim bo'lishi mumkin — ogohlantirishni ko'rib, qayta saqlang.")
 
     izoh = f"{IZOH_BOSHI}{n.pk}: {n.nomi}"
     yozuvlar, guruh = [], defaultdict(list)

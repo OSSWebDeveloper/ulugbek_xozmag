@@ -9,11 +9,19 @@
   </form>
   {% if sotuv %}
     <div class="quti">Chek #{{ sotuv.pk }} · {{ sotuv.sana|date:'d.m.Y H:i' }} <a class="tugma tinch kichik" href="{% url 'sotuv:chek' sotuv.pk %}">Chekni ko‘rish</a></div>
+    {% if qaytgan %}
+      <div class="xabar warning">
+        <svg class="ikon"><use href="#i-ogoh"></use></svg>
+        <span><b>Bu chekdan oldin tovar qaytgan.</b>
+          {% for q in qaytgan %}<br>{{ q.mahsulot_nomi }}: {{ q|qaytish }}{% endfor %}</span>
+      </div>
+    {% endif %}
     <div class="jadval-quti"><table class="jadval">
-      <thead><tr><th>Mahsulot</th><th class="son">Sotilgan</th><th class="son">Qaytarilgan</th><th></th></tr></thead>
+      <thead><tr><th>Mahsulot</th><th class="son">Sotilgan</th><th class="son">Qaytgan</th><th class="son">Mijozda qoldi</th><th></th></tr></thead>
       <tbody>{% for q in qatorlar %}<tr>
         <td>{{ q.mahsulot_nomi }}</td><td class="son">{{ q.miqdor|tekis }} {{ q.birlik }}</td>
         <td class="son">{{ q.qaytarilgan|tekis }} {{ q.birlik }}</td>
+        <td class="son"><b>{{ q.qolgan_miqdor|tekis }}</b> {{ q.birlik }}</td>
         <td>{% if q.qolgan_miqdor > 0 %}<a class="tugma" href="{% url 'sotuv:qaytarish' q.pk %}?keyin={{ request.path|urlencode }}">Qaytarish</a>{% else %}<span class="sust">To‘liq qaytarilgan</span>{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>

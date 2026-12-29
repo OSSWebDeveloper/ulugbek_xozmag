@@ -124,7 +124,12 @@ def amal(request, pk):
             if n.holat == n.QORALAMA and _sonlarni_saqla(request, n):
                 return redirect("ombor:nakladnoy", pk)
             # Tashlab ketilganlari haqida xabar alohida chiqadi (base.html, ombor_ogohlar)
-            kirgan, _ = nk.qollash(n, takrorga_rozi=request.POST.get("takror") == "1", kim=kim)
+            # Sahifa ochilgandan keyin paydo bo'lgan takror: kirim to'xtamaydi, xodimga aytiladi
+            takror = 0 if request.POST.get("takror") == "1" or n.holat != n.QORALAMA else len(nk.takrorlar(n))
+            kirgan, _ = nk.qollash(n, kim=kim)
+            if takror:
+                messages.warning(request, f"{n.nomi}: {takror} ta tovar oldin ham kirim qilinganga o'xshaydi. "
+                                          "Ortiqcha bo'lsa, shu kirimni bekor qiling.")
             messages.success(request, f"{n.nomi}: {kirgan} ta tovar omborga qo'shildi.")
             n.refresh_from_db()
             if request.POST.get("shtrix") == "1" and yorliqlar(n):

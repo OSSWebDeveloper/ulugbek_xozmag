@@ -3,6 +3,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django import template
 
+from ombor.hisob import qator_puli
+
 register = template.Library()
 
 
@@ -42,6 +44,17 @@ def _qator_pul(summa, valyuta):
 
 
 @register.filter
+def qaytish(qator):
+    """Qisman qaytgan qator holati: «10 qop qaytdi, mijozda 10 qop qoldi»."""
+    if not qator.qaytarilgan:
+        return ""
+    b = qator.birlik
+    if qator.qolgan_miqdor <= 0:
+        return f"hammasi qaytdi ({tekis(qator.qaytarilgan)} {b})"
+    return f"{tekis(qator.qaytarilgan)} {b} qaytdi, mijozda {tekis(qator.qolgan_miqdor)} {b} qoldi"
+
+
+@register.filter
 def qator_narxi(qator):
     """Savat qatoridagi bitta tovar narxi (qatorga yozilgan narx, o'z valyutasida)."""
     if qator.narx is None:
@@ -51,13 +64,10 @@ def qator_narxi(qator):
 
 @register.filter
 def qator_summasi(qator):
-    """Narx × miqdor; dollar 2 xonagacha yaxlitlanadi (ombor/hisob.py dagidek)."""
+    """Narx × miqdor, yaxlitlangan (ombor/hisob.py)."""
     if qator.narx is None:
         return ""
-    summa = qator.narx * qator.miqdor
-    if qator.valyuta == "dollar":
-        summa = summa.quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
-    return _qator_pul(summa, qator.valyuta)
+    return _qator_pul(qator_puli(qator), qator.valyuta)
 
 
 @register.filter

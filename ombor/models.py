@@ -368,6 +368,8 @@ class OmborHarakati(models.Model):
     kiritilgan_birlik = models.CharField("Kiritilgan birlik", max_length=10, blank=True)
     izoh = models.CharField("Izoh", max_length=200, blank=True)
     sana = models.DateTimeField(auto_now_add=True)
+    # Kirim formasi ochilganda beriladi: tugma ikki bosilsa ham kirim bir marta yoziladi
+    kalit = models.UUIDField("Yuborish kaliti", null=True, blank=True, unique=True, editable=False)
 
     class Meta:
         verbose_name = "Ombor harakati"
@@ -462,6 +464,9 @@ class OmborYangilanish(models.Model):
     # qo'llangandan keyin bekor qilish uchun nima yaratilgani/o'zgargani
     qarzdor_reja = models.JSONField("Qarzdorlar rejasi", null=True, blank=True)
     qarzdor_natija = models.JSONField("Qarzdorlar natijasi", null=True, blank=True)
+    # Fayl saytdan olingandan keyin sotilgan/kirim qilingan, faylda esa eskicha turgan tovarlar:
+    # {mahsulot_id: fayldagi eski qoldiq} (excel.eskirganini_belgila)
+    eskirgan = models.JSONField("Fayl olingandan keyin o'zgargan qoldiqlar", default=dict, blank=True)
     yaratilgan = models.DateTimeField("Yuklangan", auto_now_add=True)
     qollangan = models.DateTimeField("Qo'llangan", null=True, blank=True)
     bekor_qilingan = models.DateTimeField("Bekor qilingan", null=True, blank=True)

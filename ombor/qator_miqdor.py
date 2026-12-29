@@ -36,7 +36,7 @@ def _json_javob(hujjat, qator, xato=None, status=200):
     qator.refresh_from_db(fields=['miqdor'])
     h = hisobla(list(hujjat.qatorlar.all()))
     data = {'ok': xato is None, 'miqdor': f'{qator.miqdor.normalize():f}', 'matn': tekis(qator.miqdor),
-            'summa': qator_summasi(qator) or '—',
+            'summa': qator_summasi(qator) or '—', 'qoldiq': f'{qator.mahsulot.qoldiq:f}',
             'jami': {'toliq': h['toliq'], 'som': tekis(h['som']), 'dollar': tekis(h['dollar'])}}
     if xato:
         data['xato'] = xato

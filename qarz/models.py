@@ -174,6 +174,26 @@ class Qarz(models.Model):
         return (self.qaytarilgan_summa > 0 or self.qaytarilgan_summa_dollar > 0
                 or any(q.qaytarilgan for q in self.qatorlar.all()))
 
+    def pulni_qaytar(self, summa, summa_dollar):
+        """Qaytgan tovar pulini hujjatdan ayiradi. (qo'lga so'm, qo'lga dollar) qaytaradi.
+
+        Qarzdor bu pulni to'lab bo'lgan bo'lsa ortig'i uning qo'liga qaytadi va manfiy `Tolov`
+        bo'lib yoziladi. Aks holda balans manfiyga ketib, qo'lga berilgan pul keyingi qarzidan
+        yana bir marta ayrilardi. Tranzaksiya ichida chaqiriladi.
+        """
+        nol = Decimal("0")
+        qolga = max(summa - max(self.qarzdor.balans, nol), nol)
+        qolga_dollar = max(summa_dollar - max(self.qarzdor.balans_dollar, nol), nol)
+        self.qaytarilgan_summa += summa
+        self.qaytarilgan_summa_dollar += summa_dollar
+        self.save(update_fields=["qaytarilgan_summa", "qaytarilgan_summa_dollar"])
+        for pul, valyuta in ((qolga, Valyuta.SOM), (qolga_dollar, Valyuta.DOLLAR)):
+            if pul > 0:
+                # `qarz` bo'sh: bog'langan to'lov hujjatning «oldindan» summasiga kirib ketardi
+                Tolov.objects.create(qarzdor=self.qarzdor, summa=-pul, valyuta=valyuta,
+                                     izoh=f"Hujjat #{self.pk}: tovar qaytdi, pul qo'lga berildi")
+        return qolga, qolga_dollar
+
 
 class QarzQator(models.Model):
     """Qarz hujjatidagi bitta tovar qatori."""
@@ -221,6 +241,9 @@ class Tolov(models.Model):
     `qarz` to'ldirilgan bo'lsa bu **oldindan to'lov** — qarz yozilayotgan
     payt mijoz bir qismini darrov bergani. Balans uchun farqi yo'q, faqat
     kartochkada qaysi hujjatga tushgani ko'rinadi.
+
+    Manfiy summa — to'lab bo'lingan tovar qaytganda qo'lga berilgan pul
+    (`Qarz.pulni_qaytar`).
     """
 
     qarzdor = models.ForeignKey(Qarzdor, on_delete=models.CASCADE, related_name="tolovlar")
@@ -233,6 +256,8 @@ class Tolov(models.Model):
     valyuta = models.CharField("Valyuta", max_length=10, choices=Valyuta, default=Valyuta.SOM)
     sana = models.DateTimeField("Sana", auto_now_add=True)
     izoh = models.CharField("Izoh", max_length=200, blank=True)
+    # Forma ochilganda beriladi: tugma ikki bosilsa yoki so'rov qayta ketsa to'lov bir marta yoziladi
+    kalit = models.UUIDField("Yuborish kaliti", null=True, blank=True, unique=True, editable=False)
 
     class Meta:
         verbose_name = "To'lov"
@@ -245,6 +270,11 @@ class Tolov(models.Model):
     @property
     def dollarmi(self):
         return self.valyuta == Valyuta.DOLLAR
+
+    @property
+    def qaytarilganmi(self):
+        """To'lov emas, qaytgan tovar uchun qo'lga berilgan pul."""
+        return self.summa < 0
 
 
 class SmsTelefon(models.Model):

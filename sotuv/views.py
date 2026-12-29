@@ -11,12 +11,13 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from ombor.models import HarakatTuri, Mahsulot
-from ombor.xizmat import (OmborXatosi, hujjatga_qosh, oxirgi_kurs, oyna_tovarlari, pulga,
-                          qaytar, qaytarishni_oqi, songa, summalarni_oqi)
+from ombor.xizmat import (DOLLAR_CHEGARA, OmborXatosi, hujjatga_qosh, oxirgi_kurs, oyna_tovarlari,
+                          pulga, qaytar, qaytarish_ogohi, qaytarish_takrormi, qaytarishni_oqi, songa,
+                          summalarni_oqi)
 
 from qarz.forms import QarzdorForm
 from qarz.models import Qarz, Qarzdor
-from qarz.templatetags.xozmag import pul, tekis
+from qarz.templatetags.xozmag import pul, qaytish, tekis
 
 from .models import Sotuv, SotuvQator
 from config.kassa import hujjat
@@ -163,7 +164,7 @@ def qarzni_oqi(post, jami, jami_dollar):
     tolandi, xato = pulga(post.get("tolandi"), "To'langan pul (so'm)")
     if xato:
         return None, None, None, xato
-    tolandi_dollar, xato = pulga(post.get("tolandi_dollar"), "To'langan pul (dollar)")
+    tolandi_dollar, xato = pulga(post.get("tolandi_dollar"), "To'langan pul (dollar)", DOLLAR_CHEGARA)
     if xato:
         return None, None, None, xato
 
@@ -286,7 +287,10 @@ def qaytarishni_taqsimla(sotuv, summa, summa_dollar):
     ayriladi: mijoz to'lamagan mol uchun unga pul qaytarilmaydi. Qarzdan
     ko'pi bilan qarzdorning hozirgi qarzicha ayriladi — u qarzini allaqachon
     to'lagan bo'lsa balansi manfiyga ketmasin. Qolgani qo'lga qaytariladi va
-    chekning naqd summasidan (kunlik tushumdan) ayriladi.
+    chekning naqd summasidan (kunlik tushumdan) ayriladi. Naqd qismi ham
+    yetmasa — mijoz chekning qarzini keyin to'lagan: ortig'i yana qarz
+    hujjatiga tushadi va u yerda qo'lga berilgan pul bo'lib yoziladi
+    (`Qarz.pulni_qaytar`).
 
     (qarzdan, qarzdan_dollar, naqddan, naqddan_dollar, xato) qaytaradi.
     """
@@ -297,8 +301,11 @@ def qaytarishni_taqsimla(sotuv, summa, summa_dollar):
         chegara_dollar = max(min(qarz.sof_jami_dollar, qarz.qarzdor.balans_dollar), NOL)
 
     qarzdan, qarzdan_dollar = min(summa, chegara), min(summa_dollar, chegara_dollar)
-    naqddan, naqddan_dollar = summa - qarzdan, summa_dollar - qarzdan_dollar
-    if naqddan > sotuv.sof_jami or naqddan_dollar > sotuv.sof_jami_dollar:
+    naqddan = min(summa - qarzdan, sotuv.sof_jami)
+    naqddan_dollar = min(summa_dollar - qarzdan_dollar, sotuv.sof_jami_dollar)
+    qarzdan, qarzdan_dollar = summa - naqddan, summa_dollar - naqddan_dollar
+    if (qarzdan > (qarz.sof_jami if qarz else NOL)
+            or qarzdan_dollar > (qarz.sof_jami_dollar if qarz else NOL)):
         return None, None, None, None, "Qaytarilgan pul chek summasidan ko'p bo'lmasin."
     return qarzdan, qarzdan_dollar, naqddan, naqddan_dollar, None
 
@@ -326,7 +333,7 @@ def qaytarish(request, pk):
         messages.error(request, "Faqat yakunlangan chekdan tovar qaytarish mumkin.")
         return redirect(orqaga)
 
-    if request.method != "POST":
+    def sahifa(**qoshimcha):
         return render(request, "qaytarish.html", {
             "qator": qator,
             "hujjat": f"chek #{sotuv.pk}",
@@ -335,7 +342,16 @@ def qaytarish(request, pk):
             "jami_dollar": sotuv.umumiy_jami_dollar,
             "qarz": qarz,
             "orqaga": orqaga,
+            **qoshimcha,
         })
+
+    if request.method != "POST":
+        return sahifa()
+
+    takror = qaytarish_takrormi(request.POST, qator)
+    if takror:
+        messages.warning(request, takror)
+        return redirect(request.get_full_path() if qator.qolgan_miqdor > 0 else orqaga)
 
     miqdor, summa, summa_dollar, xato = qaytarishni_oqi(request.POST, qator)
     if xato:
@@ -348,6 +364,12 @@ def qaytarish(request, pk):
         messages.error(request, xato)
         return redirect(request.get_full_path())
 
+    ogoh = qaytarish_ogohi(qator, miqdor, summa, summa_dollar, sotuv.kurs,
+                           puli_bor=sotuv.umumiy_jami > 0 or sotuv.umumiy_jami_dollar > 0)
+    tasdiq = f"{miqdor}|{summa}|{summa_dollar}"
+    if ogoh and request.POST.get("tasdiq") != tasdiq:
+        return sahifa(ogoh=ogoh, tasdiq=tasdiq, yozilgan=request.POST)
+
     with transaction.atomic():
         qaytar(qator.mahsulot_id, miqdor, f"Chek #{sotuv.pk} dan qaytarildi",
                HarakatTuri.QAYTARISH)
@@ -359,11 +381,11 @@ def qaytarish(request, pk):
         sotuv.save(update_fields=["qaytarilgan_summa", "qaytarilgan_summa_dollar"])
 
         if qarzdan > 0 or qarzdan_dollar > 0:
-            qarz.qaytarilgan_summa += qarzdan
-            qarz.qaytarilgan_summa_dollar += qarzdan_dollar
-            qarz.save(update_fields=["qaytarilgan_summa", "qaytarilgan_summa_dollar"])
+            qolga, qolga_dollar = qarz.pulni_qaytar(qarzdan, qarzdan_dollar)
+            qarzdan, qarzdan_dollar = qarzdan - qolga, qarzdan_dollar - qolga_dollar
+            naqddan, naqddan_dollar = naqddan + qolga, naqddan_dollar + qolga_dollar
 
-    xabar = "Qaytarish yozildi, tovar omborga qaytdi."
+    xabar = f"Qaytarish yozildi, tovar omborga qaytdi. {qator.mahsulot_nomi}: {qaytish(qator)}."
     if qarzdan > 0 or qarzdan_dollar > 0:
         xabar += (f" {qarz_matn(qarzdan, qarzdan_dollar)} {qarz.qarzdor.toliq_ism} ning "
                   f"qarzidan ayrildi.")

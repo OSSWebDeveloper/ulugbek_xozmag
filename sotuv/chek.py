@@ -8,6 +8,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
+from ombor.hisob import qator_puli
 from ombor.kod import nazorat_raqami, tozala
 from ombor.shtrix import chiziqlar, svg
 from qarz.templatetags.xozmag import pul, tekis
@@ -59,7 +60,10 @@ def malumot(s):
             fmt = tekis if row.valyuta == 'dollar' else pul
             currency = '$' if row.valyuta == 'dollar' else "so'm"
             blocks.append(dict(kind='detail', text=f'{qty} x {fmt(row.narx)}',
-                               right=f'{fmt(row.narx * row.miqdor)} {currency}'))
+                               right=f'{fmt(qator_puli(row))} {currency}'))
+        if row.qaytarilgan:
+            blocks.append(dict(kind='detail', text=f'Qaytdi: {tekis(row.qaytarilgan)} {row.birlik}',
+                               right=f'Mijozda: {tekis(row.qolgan_miqdor)} {row.birlik}'))
     blocks.extend([dict(kind='rule'), dict(kind='total', text='JAMI', right=pul(total) + " so'm")])
     if dollars:
         blocks.append(dict(kind='total', text='JAMI ($)', right=tekis(dollars) + ' $'))
@@ -70,6 +74,12 @@ def malumot(s):
         blocks.append(dict(kind='detail', text='Qarz', right=pul(debt.jami) + " so'm"))
         if debt.jami_dollar:
             blocks.append(dict(kind='detail', text='Qarz ($)', right=tekis(debt.jami_dollar) + ' $'))
+    qaytgan = s.qaytarilgan_summa + (debt.qaytarilgan_summa if debt else 0)
+    qaytgan_dollar = s.qaytarilgan_summa_dollar + (debt.qaytarilgan_summa_dollar if debt else 0)
+    if qaytgan:
+        blocks.append(dict(kind='detail', text='Qaytarilgan pul', right=pul(qaytgan) + " so'm"))
+    if qaytgan_dollar:
+        blocks.append(dict(kind='detail', text='Qaytarilgan pul ($)', right=tekis(qaytgan_dollar) + ' $'))
     if s.qaytarilganmi:
         blocks.append(dict(kind='meta', text='Qaytarishlar mavjud; tarix bazada saqlanadi.'))
     blocks.extend([dict(kind='rule'), dict(kind='footer', text='Xaridingiz uchun rahmat!')])

@@ -25,8 +25,9 @@ ombor ro'yxatidagi ichki oyna (`?oyna=1` bilan shu fayl yolg'iz qaytariladi).
       data-olish-birligi="{{ mahsulot.olish_birligi }}"
       data-olish-miqdori="{{ mahsulot.olish_miqdori_son }}"
       data-qoldiq="{{ mahsulot.qoldiq_son }}"
-      id="kirim-forma">
+      id="kirim-forma" data-bir-marta>
   {% csrf_token %}
+  {{ form.kalit }}
 
   <div class="kirim-setka">
     <div class="kirim-chap">

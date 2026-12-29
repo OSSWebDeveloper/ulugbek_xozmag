@@ -16,6 +16,7 @@
   <form method="post" class="mahsulot-forma" id="mahsulot-forma"
         data-yangi="{{ yangi|yesno:'1,0' }}" autocomplete="off">
     {% csrf_token %}
+    {{ form.eski_qoldiq }}
     {% if form.non_field_errors %}
       <div class="xabar error" role="alert">{{ form.non_field_errors|striptags }}</div>
     {% endif %}

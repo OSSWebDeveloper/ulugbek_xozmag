@@ -116,7 +116,7 @@ def yangilanish(request, pk):
         "qidiruv_satri": urlencode(soralgan),
         "qollasa_boladi": any(sanoq[k] for k in (Qator.YANGI, Qator.OZGARDI, Qator.YASHIRILDI))
                           or bool(qsanoq and (qsanoq["yangi"] or qsanoq["ozgardi"])),
-        "qsanoq": qsanoq,
+        "qsanoq": qsanoq, "eskirgan": excel.eskirgan_soni(y),
         "qarzdor_xatolar": [r for r in (y.qarzdor_reja or []) if r["amal"] == "xato"][:50],
     })
 
@@ -127,12 +127,20 @@ def yangilanish_amal(request, pk):
     amal = request.POST.get("amal")
     try:
         if amal == "qollash":
-            excel.qollash(y)
+            saqla = request.POST.get("saqla")
+            if saqla is None and any(excel.eskirgan_soni(y)):
+                raise excel.ExcelXatosi("Fayl olingandan keyin saytda sotuv yoki to'lov bo'lgan — "
+                                        "ular qolsinmi yoki yo'qmi, tugmalardan birini tanlang.")
+            excel.qollash(y, saqla=saqla == "1")
             s = y.sanoq()
             messages.success(request, f"Ombor yangilandi: {s['yangi']} ta yangi, "
                                       f"{s['ozgardi']} ta o'zgargan, {s['yashirildi']} ta yashirilgan.")
         elif amal == "bekor":
-            excel.bekor_qil(y)
+            qoldi = excel.bekor_qil(y).qarzi_qoldi
+            if qoldi:
+                messages.warning(request, "Bu qarzdorlar fayldan keyin to'lov qilgan, qarzi o'zgartirilmadi — "
+                                          "kartochkasidan tekshiring: " + ", ".join(qoldi[:10])
+                                          + (f" va yana {len(qoldi) - 10} ta." if len(qoldi) > 10 else "."))
             messages.success(request, "Yangilanish bekor qilindi — ombor avvalgi holatiga qaytdi.")
         elif amal == "ochirish":
             if y.holat != y.QORALAMA:

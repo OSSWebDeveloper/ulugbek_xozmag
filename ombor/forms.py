@@ -1,4 +1,5 @@
 """Ombor formalari."""
+import uuid
 from decimal import Decimal
 
 from django import forms
@@ -121,6 +122,10 @@ class MahsulotForm(forms.ModelForm):
             # Mavjud tovarda "necha qadoq keldi" ma'nosiz — qoldiq allaqachon bor,
             # yangi partiya Kirim ekranidan kiritiladi.
             del self.fields["qadoq_soni"]
+            # Sahifa ochilgandagi qoldiq: saqlaguncha sotuv bo'lganini shundan bilamiz
+            self.fields["eski_qoldiq"] = forms.DecimalField(
+                max_digits=12, decimal_places=3, required=False, widget=forms.HiddenInput,
+                initial=self.instance.qoldiq)
         self.fields["qoldiq"].required = False
         self.fields["olish_miqdori"].required = False
         self.fields["narx"].required = False
@@ -171,6 +176,14 @@ class MahsulotForm(forms.ModelForm):
         else:
             t["kelish_valyutasi"] = ""
 
+        eski, hozir = t.get("eski_qoldiq"), self.instance.qoldiq
+        if eski is not None and eski != hozir:
+            if t.get("qoldiq") == eski:
+                t["qoldiq"] = hozir     # qoldiqqa tegilmagan — oradagi sotuv yo'qolmasin
+            else:
+                self.add_error("qoldiq", f"Qoldiq bu orada o'zgardi: hozir {tekis_matn(hozir)}. "
+                                         "Sahifani yangilab, qayta kiriting.")
+
         if not ozgaradi:
             # Oddiy tovar: qanday olinsa shunday sotiladi.
             t["olish_birligi"] = ""
@@ -208,6 +221,7 @@ class KirimForm(forms.Form):
     kiritilayotgani so'raladi; sotuv birligiga o'tkazish `sotuv_miqdori()` da.
     """
 
+    kalit = forms.UUIDField(required=False, initial=uuid.uuid4, widget=forms.HiddenInput)
     # Maydon kassadagidek matn maydoni — yonidagi raqamlar klaviaturasi unga yozadi.
     miqdor = VergulliDecimal(
         label="Kirim miqdori", max_digits=12, decimal_places=3, min_value=0,

@@ -501,15 +501,81 @@ def fayldan_qoralama(fayl, yoqlarini_yashir=False, izoh=""):
             fayl_nomi=(getattr(fayl, "name", "") or "")[:255],
             yoqlarini_yashir=yoqlarini_yashir, izoh=izoh[:200])
         tahlil_qil(y, xom)
+        asl = eksport_holati(fayl)
+        eskirganini_belgila(y, asl["tovar"])
         from . import excel_qarzdor
         try:
             qarzdorlar = excel_qarzdor.fayldan_oqi(fayl)
         except Exception:
             raise ExcelXatosi("«Qarzdorlar» varag'ini o'qib bo'lmadi.")
         if qarzdorlar:
-            y.qarzdor_reja = excel_qarzdor.tahlil(qarzdorlar)
+            y.qarzdor_reja = excel_qarzdor.tahlil(qarzdorlar, asl["qarzdor"])
             y.save(update_fields=["qarzdor_reja"])
         return y
+
+
+# ---------- Fayl olingandan keyingi sotuv va to'lovlar ----------
+# Eksport faylining yashirin varag'ida o'sha paytdagi qoldiq va qarzlar turadi. Fayl keyinroq
+# yuklansa shundan bilinadi: qaysi sonni odam o'zgartirgan, qaysi biri shunchaki eskirgan.
+
+ASL_VARAQ = "_eksport"
+
+
+def _asl_yoz(wb, tovarlar_, qarzdorlar):
+    from .excel_qarzdor import _balans, kalit
+    ws = wb.create_sheet(ASL_VARAQ)
+    ws.sheet_state = "hidden"
+    ws.append(["BizaroPOS: fayl olingan paytdagi holat, o'zgartirmang", timezone.now().isoformat()])
+    for kod, qoldiq in tovarlar_:
+        ws.append(["tovar", kod, qoldiq])
+    for q in qarzdorlar:
+        som, dollar = _balans(q)
+        ws.append(["qarzdor", "|".join(kalit(q.familiya, q.ism, q.telefon)), str(som), str(dollar)])
+
+
+def eksport_holati(fayl):
+    """{"tovar": {kod: qoldiq}, "qarzdor": {kalit: (so'm, dollar)}}; boshqa dastur fayli bo'lsa bo'sh."""
+    natija = {"tovar": {}, "qarzdor": {}}
+    if hasattr(fayl, "seek"):
+        fayl.seek(0)
+    wb = load_workbook(fayl, read_only=True, data_only=True)
+    try:
+        if ASL_VARAQ not in wb.sheetnames:
+            return natija
+        for satr in wb[ASL_VARAQ].iter_rows(min_row=2, values_only=True):
+            tur, kalit, *sonlar = [str(k) if k is not None else "" for k in satr]
+            if tur == "tovar" and sonlar:
+                natija["tovar"][kalit] = sonlar[0]
+            elif tur == "qarzdor" and len(sonlar) > 1:
+                natija["qarzdor"][kalit] = (sonlar[0], sonlar[1])
+    except (ValueError, KeyError):
+        return {"tovar": {}, "qarzdor": {}}
+    finally:
+        wb.close()
+    return natija
+
+
+def eskirganini_belgila(yangilanish, asl):
+    """Fayl olingandan keyin saytda qoldig'i o'zgargan qatorlarga ogohlantirish yozadi."""
+    eskirgan, belgilangan = {}, []
+    for q in yangilanish.qatorlar.filter(amal=Qator.OZGARDI):
+        olingan, saytda, faylda = asl.get(q.eski["kod"]), q.eski["qoldiq"], q.yangi["qoldiq"]
+        if olingan is None or olingan == saytda or faylda == saytda:
+            continue
+        gap = f"fayl olingandan keyin saytda qoldiq o'zgargan: {olingan} → {saytda}"
+        if faylda == olingan:
+            eskirgan[str(q.mahsulot_id)] = olingan
+        q.ogohlantirish = "; ".join(x for x in (q.ogohlantirish, gap) if x)[:300]
+        belgilangan.append(q)
+    Qator.objects.bulk_update(belgilangan, ["ogohlantirish"], batch_size=500)
+    yangilanish.eskirgan = eskirgan
+    yangilanish.save(update_fields=["eskirgan"])
+
+
+def eskirgan_soni(yangilanish):
+    """(tovarlar, qarzdorlar) — eski fayl orqaga qaytarib yuboradigan yozuvlar soni."""
+    return (len(yangilanish.eskirgan or {}),
+            sum(bool(r.get("eskirgan")) for r in yangilanish.qarzdor_reja or []))
 
 
 # ---------- Qoralama qatorini tuzatish ----------
@@ -647,7 +713,9 @@ def _holatlarni_yoz(juftlar, izoh):
     OmborHarakati.objects.bulk_create(harakatlar, batch_size=500)
 
 
-def qollash(yangilanish):
+def qollash(yangilanish, saqla=False):
+    """`saqla` — fayl olingandan keyin saytda o'zgargan qoldiq va qarzlar joyida qoladi;
+    aks holda hammasi fayldagidek bo'ladi (zaxirani tiklash)."""
     if yangilanish.holat != OmborYangilanish.QORALAMA:
         raise ExcelXatosi("Faqat qoralamani qo'llash mumkin.")
     izoh = f"Excel #{yangilanish.pk}: {yangilanish.nomi}"
@@ -667,6 +735,8 @@ def qollash(yangilanish):
             # Qoralamadan keyin sotuv/kirim bo'lgan bo'lishi mumkin: faqat fayl
             # o'zgartirgan maydonlar yoziladi, qolgani tovarning hozirgi holatidan
             farq = {k: v for k, v in q.yangi.items() if (q.eski or {}).get(k) != v}
+            if saqla and "qoldiq" in farq and farq["qoldiq"] == yangilanish.eskirgan.get(str(q.mahsulot_id)):
+                del farq["qoldiq"]
             q.eski = mahsulot_holati(q.mahsulot)
             q.yangi = q.eski | farq
         _holatlarni_yoz([(q.mahsulot, q.yangi) for q in mavjud], izoh)
@@ -691,7 +761,7 @@ def qollash(yangilanish):
         Qator.objects.bulk_update(mavjud, ["eski", "yangi"], batch_size=500)
         if yangilanish.qarzdor_reja:
             from . import excel_qarzdor
-            yangilanish.qarzdor_natija = excel_qarzdor.qollash(yangilanish.qarzdor_reja, izoh)
+            yangilanish.qarzdor_natija = excel_qarzdor.qollash(yangilanish.qarzdor_reja, izoh, saqla)
         yangilanish.holat = OmborYangilanish.QOLLANDI
         yangilanish.qollangan = timezone.now()
         yangilanish.save(update_fields=["holat", "qollangan", "qarzdor_natija"])
@@ -749,10 +819,11 @@ def bekor_qil(yangilanish):
             raise ExcelXatosi("Yangi qo'shilgan tovarlarning ba'zisi allaqachon sotuv yoki "
                               "qarzga yozilgan — bekor qilib bo'lmaydi.")
         _holatlarni_yoz([(q.mahsulot, q.eski) for q in qatorlar if q.amal != Qator.YANGI], izoh)
+        yangilanish.qarzi_qoldi = []
         if yangilanish.qarzdor_natija:
             from . import excel_qarzdor
             try:
-                excel_qarzdor.bekor_qil(yangilanish.qarzdor_natija)
+                yangilanish.qarzi_qoldi = excel_qarzdor.bekor_qil(yangilanish.qarzdor_natija)
             except excel_qarzdor.BekorQilinmaydi as e:
                 raise ExcelXatosi(str(e))
         yangilanish.holat = OmborYangilanish.BEKOR
@@ -824,7 +895,9 @@ def excel_yoz(mahsulotlar, qarzdorlar=(), sotuvlar=False, cheklar=0):
     ws.row_dimensions[1].height = 24
     ws.freeze_panes = "C2"
     n = 1
+    asl, qarzdorlar = [], list(qarzdorlar)
     for m in mahsulotlar:
+        asl.append((m.kod, tekis_son(m.qoldiq)))
         ikki = bool(m.olish_birligi) and m.olish_birligi != m.birlik
         ws.append([m.kod, m.nom, m.birlik, m.qoldiq, m.narx, valyuta_yozuvi(m.valyuta),
                    m.kelish_narxi,
@@ -858,6 +931,8 @@ def excel_yoz(mahsulotlar, qarzdorlar=(), sotuvlar=False, cheklar=0):
         from .excel_sotuv import varaq_yoz as sotuv_varaq
         sotuv_varaq(wb, soni=cheklar)
     _yoriqnoma(wb, cheklar)
+    if asl or qarzdorlar:
+        _asl_yoz(wb, asl, qarzdorlar)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -903,7 +978,8 @@ def _yoriqnoma(wb, cheklar=0):
         ("Qarzdorlar varag'i", "Familiya, ism, telefon, hudud, izoh va qolgan qarz (so'm, $ alohida). "
                                "Qarzdor familiya + ism + telefon bo'yicha topiladi, bo'lmasa yangisi "
                                "qo'shiladi; qolgan qarz fayldagidek bo'ladi (farq «Boshlang'ich qarz» "
-                               "yoki to'lov bo'lib yoziladi). Faylda yo'q qarzdorlarga tegilmaydi."),
+                               "yoki to'lov bo'lib yoziladi). Qarz katagi bo'sh bo'lsa yoki faylda yo'q "
+                               "qarzdorga tegilmaydi; qarz tugagan bo'lsa 0 yozing."),
         ("Sotuvlar varag'i", (f"Oxirgi {cheklar} ta chek" if cheklar else "Oxirgi 30 kunlik sotuv tarixi") +
                              ": har qator — chekdagi bitta tovar. Chekning "
                              "puli (to'landi / qarzga) chekning birinchi qatorida. Faqat ma'lumot uchun — "

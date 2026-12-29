@@ -56,7 +56,7 @@ class Asos(KirganTest):
 
     def kirim(self, *qatorlar, **kw):
         n = self.hujjat(*qatorlar, **kw)
-        nk.qollash(n, takrorga_rozi=True)
+        nk.qollash(n)
         n.refresh_from_db()
         return n
 

@@ -49,3 +49,16 @@ class KassaHisobTests(KirganTest):
         self.client.post(reverse('sotuv:yakunlash', args=[self.s.pk]), {'jami':'190000'})
         self.s.refresh_from_db()
         self.assertEqual(self.s.jami, 190000)
+
+    def test_jami_yaxlitlangan_qatorlar_yigindisi(self):
+        """Ekrandagi qatorlar (3,77 + 0,22) yig'indisi «Jami» ga (3,99) teng; bosma chekda ham shu."""
+        from sotuv.chek import malumot
+        for nom, narx, miqdor in (('Mix', '3', '1.255'), ('Sim', '1.5', '.145')):
+            m = Mahsulot.objects.create(nom=nom, narx=Decimal(narx), valyuta='dollar', birlik='kg', qoldiq=100)
+            hujjatga_qosh(self.s.qatorlar, m, Decimal(miqdor), 'Sinov')
+        self.assertEqual(hisobla(self.s.qatorlar.all())['dollar'], Decimal('3.99'))
+        page = self.client.get(reverse('sotuv:tahrir', args=[self.s.pk]))
+        for matn in ('<b>3,77 $</b>', '<b>0,22 $</b>', 'value="3,99"'):
+            self.assertContains(page, matn)
+        self.assertEqual([b['right'] for b in malumot(self.s)['blocks'] if ' x ' in b.get('text', '')],
+                         ['3,77 $', '0,22 $'])

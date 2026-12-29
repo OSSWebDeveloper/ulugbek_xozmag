@@ -10,9 +10,10 @@ omborning o'zi bilan birga qoralamaga o'qiladi va «Qo'llash» bilan qo'llanadi:
     (Qarz, qatorsiz), kam bo'lsa to'lov (Tolov). Hech narsa o'chirilmaydi;
   * faylda yo'q qarzdorlarga tegilmaydi;
   * «Bekor qilish» yaratilgan hujjat/to'lov/qarzdorlarni olib tashlaydi va o'zgargan
-    ma'lumotlarni qaytaradi.
+    ma'lumotlarni qaytaradi; fayldagi qarzini keyin to'lagan qarzdorning qarziga tegilmaydi.
 """
 import re
+from collections import defaultdict
 from decimal import Decimal
 
 from django.db import transaction
@@ -145,7 +146,8 @@ def fayldan_oqi(fayl):
                 except ValueError as e:
                     xato = xato or f"{USTUN_NOMI[m]}: {e}"
                     d = None
-                holat[m] = str(d if d is not None else Decimal("0.00"))
+                # Ustun yo'q yoki katak bo'sh — «aytilmagan», qarzni 0 qilish emas
+                holat[m] = None if d is None else str(d)
             natija.append((i, holat, xato))
         return natija
     finally:
@@ -154,8 +156,12 @@ def fayldan_oqi(fayl):
 
 # ---------- Tahlil (qoralama) ----------
 
-def tahlil(qatorlar):
-    """Fayl qatorlarini hozirgi qarzdorlar bilan solishtiradi -> JSON'ga yoziladigan reja."""
+def tahlil(qatorlar, asl=None):
+    """Fayl qatorlarini hozirgi qarzdorlar bilan solishtiradi -> JSON'ga yoziladigan reja.
+
+    `asl` — fayl saytdan olingan paytdagi qarzlar (excel.eksport_holati): {kalit: (so'm, dollar)}.
+    Faylda o'shandan beri tegilmagan, saytda esa o'zgargan qarz `eskirgan` deb belgilanadi.
+    """
     from qarz.models import Qarzdor
     mavjud = list(balansli(Qarzdor.objects.select_related("hudud")))
     toliq = {kalit(q.familiya, q.ism, q.telefon): q for q in mavjud}
@@ -179,6 +185,7 @@ def tahlil(qatorlar):
         if q is not None and q.pk in band:
             q = None
         if q is None:
+            holat = {**holat, "qarz": holat["qarz"] or "0.00", "qarz_dollar": holat["qarz_dollar"] or "0.00"}
             reja.append({"qator": excel_qator, "amal": "yangi", "yangi": holat,
                          "farq": holat["qarz"], "farq_dollar": holat["qarz_dollar"]})
             continue
@@ -188,13 +195,18 @@ def tahlil(qatorlar):
                 "hudud": q.hudud.nom if q.hudud_id else "", "izoh": q.izoh,
                 "qarz": str(som), "qarz_dollar": str(dollar)}
         maydon_farq = any(holat[m] and holat[m] != eski[m] for m in ("telefon", "hudud", "izoh"))
+        holat = {**holat, "qarz": holat["qarz"] or eski["qarz"],
+                 "qarz_dollar": holat["qarz_dollar"] or eski["qarz_dollar"]}
         farq = Decimal(holat["qarz"]) - Decimal(eski["qarz"])
         farq_d = Decimal(holat["qarz_dollar"]) - Decimal(eski["qarz_dollar"])
         if not maydon_farq and not farq and not farq_d:
             reja.append({"qator": excel_qator, "amal": "bir_xil", "qarzdor": q.pk})
             continue
+        olingan = (asl or {}).get("|".join(k)) or (None, None)
+        eskirgan = [m for m, a, f in (("qarz", olingan[0], farq), ("qarz_dollar", olingan[1], farq_d))
+                    if f and a is not None and Decimal(holat[m]) == Decimal(a)]
         reja.append({"qator": excel_qator, "amal": "ozgardi", "qarzdor": q.pk, "eski": eski,
-                     "yangi": holat, "farq": str(farq), "farq_dollar": str(farq_d)})
+                     "yangi": holat, "farq": str(farq), "farq_dollar": str(farq_d), "eskirgan": eskirgan})
     return reja
 
 
@@ -230,8 +242,9 @@ def _balans_yoz(qarzdor, farq, farq_dollar, izoh, natija):
             natija["tolovlar"].append(t.pk)
 
 
-def qollash(reja, izoh):
-    """Rejani qo'llaydi (chaqiruvchi transaksiyasi ichida). Bekor qilish uchun natija qaytaradi."""
+def qollash(reja, izoh, saqla=False):
+    """Rejani qo'llaydi (chaqiruvchi transaksiyasi ichida). Bekor qilish uchun natija qaytaradi.
+    `saqla` — fayl olingandan keyin saytda o'zgargan qarzlarga (`eskirgan`) tegilmaydi."""
     from qarz.models import Qarzdor
     natija = {"yangi_qarzdorlar": [], "qarzlar": [], "tolovlar": [], "ozgargan": []}
     for r in reja or []:
@@ -256,8 +269,13 @@ def qollash(reja, izoh):
                 q.hudud = _hudud(h["hudud"])
             q.save()
             # Qoralamadan keyin qarz/to'lov bo'lgan bo'lishi mumkin: farq hozirgi balansdan qayta hisoblanadi
-            farq = Decimal(h["qarz"]) - q.balans
-            farq_d = Decimal(h["qarz_dollar"]) - q.balans_dollar
+            # Fayl o'zgartirmagan valyutaga tegilmaydi: oradagi to'lov bekor bo'lib ketmasin
+            tegma = {m for m, f in (("qarz", r["farq"]), ("qarz_dollar", r["farq_dollar"])) if not Decimal(f)}
+            if saqla:
+                tegma |= set(r.get("eskirgan", []))
+            nol = Decimal("0")
+            farq = nol if "qarz" in tegma else Decimal(h["qarz"]) - q.balans
+            farq_d = nol if "qarz_dollar" in tegma else Decimal(h["qarz_dollar"]) - q.balans_dollar
             _balans_yoz(q, farq, farq_d, izoh, natija)
     return natija
 
@@ -268,11 +286,23 @@ class BekorQilinmaydi(Exception):
 
 @transaction.atomic
 def bekor_qil(natija):
+    """Fayl yozgan qarz va to'lovlarni qaytaradi -> qarziga tegilmagan qarzdorlar ismlari."""
     from qarz.models import Qarz, Qarzdor, Tolov
     if not natija:
-        return
-    Tolov.objects.filter(pk__in=natija.get("tolovlar", [])).delete()
-    Qarz.objects.filter(pk__in=natija.get("qarzlar", [])).delete()
+        return []
+    tolovlar = Tolov.objects.filter(pk__in=natija.get("tolovlar", []))
+    qarzlar = Qarz.objects.filter(pk__in=natija.get("qarzlar", []))
+    # Fayl yozgan qarz keyin to'langan bo'lsa u o'chirilmaydi — aks holda balans manfiy bo'lib qolardi
+    orqaga = defaultdict(lambda: [Decimal("0"), Decimal("0")])
+    for q in qarzlar:
+        orqaga[q.qarzdor_id][0] -= q.sof_jami
+        orqaga[q.qarzdor_id][1] -= q.sof_jami_dollar
+    for t in tolovlar:
+        orqaga[t.qarzdor_id][int(t.dollarmi)] += t.summa
+    qoldi = [q for q in Qarzdor.objects.filter(pk__in=orqaga)
+             if any(f < 0 and b + f < 0 for b, f in zip((q.balans, q.balans_dollar), orqaga[q.pk]))]
+    tolovlar.exclude(qarzdor__in=qoldi).delete()
+    qarzlar.exclude(qarzdor__in=qoldi).delete()
     for o in natija.get("ozgargan", []):
         Qarzdor.objects.filter(pk=o["id"]).update(telefon=o["telefon"], hudud_id=o["hudud"], izoh=o["izoh"])
     yangilar = Qarzdor.objects.filter(pk__in=natija.get("yangi_qarzdorlar", []))
@@ -281,3 +311,4 @@ def bekor_qil(natija):
         raise BekorQilinmaydi("Yangi qo'shilgan qarzdorlarga keyin qarz yoki to'lov yozilgan: "
                               + ", ".join(band[:10]))
     yangilar.delete()
+    return [q.toliq_ism for q in qoldi]

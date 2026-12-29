@@ -164,3 +164,19 @@ class QatorMiqdorTests(KirganTest):
             r = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
         self.assertContains(r, '<td class="son qator-narx">—</td>')
         self.assertContains(r, '<td class="son qator-summa" ><b>—</b></td>')
+
+    def test_kamaytirish_omborda_kam_qolsa_ham_mumkin(self):
+        """Savat turganda tovarni boshqa kassa sotib qo'ydi: kamaytirsa bo'ladi, oshirsa bo'lmaydi."""
+        self.row.miqdor = 5; self.row.save()
+        Mahsulot.objects.filter(pk=self.m.pk).update(qoldiq=2)
+        h = {'HTTP_X_REQUESTED_WITH': 'fetch'}
+        r = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '4', 'eski_miqdor': '5'}, **h)
+        self.assertEqual((r.status_code, r.json()['miqdor'], r.json()['qoldiq']), (200, '4', '2.000'))
+        r = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '5', 'eski_miqdor': '4'}, **h)
+        self.assertEqual((r.status_code, r.json()['miqdor']), (409, '4'))
+        self.assertIn('2 dona bor', r.json()['xato'])
+
+    def test_sahifada_ombordagi_qoldiq_bor(self):
+        """− / + skripti ombordan ko'p qo'shmasligi uchun qoldiqni shu yerdan oladi."""
+        response = self.client.get(reverse('sotuv:tahrir', args=[self.sale.pk]))
+        self.assertContains(response, 'data-qoldiq="100.000" data-birlik="dona"')

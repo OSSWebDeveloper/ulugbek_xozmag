@@ -261,7 +261,7 @@
      Bir xil tovar qayta skanerlansa server yangi qator ochmaydi, mavjudining
      miqdorini oshiradi (ombor/xizmat.py, hujjatga_qosh). */
   function skanerdanQosh(karta, javob) {
-    if (forma.hasAttribute("data-yuborildi")) {
+    if (forma.hasAttribute("data-yuborildi") || forma.hasAttribute("data-navbatda")) {
       // Oldingi tovar hali yozilyapti (sahifa yangilanmoqda) — bu skaner yo'qolmasin
       return window.xabarBer("Oldingi tovar qo'shilyapti — " + javob.nom +
                              " ni qayta skanerlang.", "warning");

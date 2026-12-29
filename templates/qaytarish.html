@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load xozmag %}
+{% load xozmag l10n %}
 
 {% comment %}
 Qaytarib berish (vozvrat) — naqd sotuvda ham, qarzda ham bir xil sahifa.
@@ -32,7 +32,7 @@ hech qayerda saqlanmaydi.
         <div class="nomi">Qaytarish mumkin</div>
         <div class="qiymati">{{ qator.qolgan_miqdor|tekis }} <span class="kichik">{{ qator.birlik }}</span></div>
         {% if qator.qaytarilgan %}
-          <div class="qiymat-izoh">{{ qator.qaytarilgan|tekis }} {{ qator.birlik }} avval qaytarilgan</div>
+          <div class="qiymat-izoh">{{ qator|qaytish }}</div>
         {% endif %}
       </div>
     </div>
@@ -40,11 +40,20 @@ hech qayerda saqlanmaydi.
 
   <form method="post" class="quti forma-setka" data-bir-marta>
     {% csrf_token %}
+    <input type="hidden" name="eski_qaytarilgan" value="{{ qator.qaytarilgan|unlocalize }}">
+
+    {% if ogoh %}
+      <input type="hidden" name="tasdiq" value="{{ tasdiq }}">
+      <div class="xabar warning keng" role="alert">
+        <svg class="ikon"><use href="#i-ogoh"></use></svg>
+        <span><b>{{ ogoh }}</b> Summani tekshiring. To'g'ri bo'lsa pastdagi tugmani yana bosing.</span>
+      </div>
+    {% endif %}
 
     <div class="maydon keng">
       <label for="miqdor">Qancha qaytarildi ({{ qator.birlik }})</label>
       <input type="text" class="kirish raqam-maydon" name="miqdor" id="miqdor"
-             inputmode="decimal" autocomplete="off" placeholder="0" autofocus>
+             inputmode="decimal" autocomplete="off" placeholder="0" value="{{ yozilgan.miqdor }}" autofocus>
       <div class="maydon-izoh">
         Hammasi emas, bir qismi qaytsa ham bo'ladi — masalan 20 qopdan 5 tasi
       </div>
@@ -53,14 +62,14 @@ hech qayerda saqlanmaydi.
     <div class="maydon">
       <label for="summa">Qaytarilgan pul (so'm)</label>
       <input type="text" class="kirish raqam-maydon pul-maydon" name="summa" id="summa"
-             inputmode="decimal" autocomplete="off" placeholder="0" data-kasr="0">
+             inputmode="decimal" autocomplete="off" placeholder="0" data-kasr="0" value="{{ yozilgan.summa }}">
       <div class="maydon-izoh">Hujjatda qolgani: {{ jami|pul }} so'm</div>
     </div>
 
     <div class="maydon">
       <label for="summa_dollar">Qaytarilgan pul ($)</label>
       <input type="text" class="kirish raqam-maydon pul-maydon" name="summa_dollar" id="summa_dollar"
-             inputmode="decimal" autocomplete="off" placeholder="0">
+             inputmode="decimal" autocomplete="off" placeholder="0" value="{{ yozilgan.summa_dollar }}">
       <div class="maydon-izoh">Hujjatda qolgani: {{ jami_dollar|tekis }} $</div>
     </div>
 
@@ -78,7 +87,7 @@ hech qayerda saqlanmaydi.
         <svg class="ikon"><use href="#i-chap"></use></svg> Bekor qilish
       </a>
       <button type="submit" class="tugma yashil" style="flex:2">
-        <svg class="ikon"><use href="#i-kirim"></use></svg> Qaytarishni yozish
+        <svg class="ikon"><use href="#i-kirim"></use></svg> {% if ogoh %}Summa to'g'ri, yozilsin{% else %}Qaytarishni yozish{% endif %}
       </button>
     </div>
   </form>

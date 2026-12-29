@@ -610,8 +610,8 @@ def fayldan_qoralama(fayl, izoh="", foydalanuvchi=None, qoldiqdan_ayir=False):
 def _ombordan_ayir(hujjat, qatorlar, sana, imp, natija):
     """Sotilgan tovarni qoldiqdan ayiradi. Sotuv bo'lib o'tgan — qoldiq yetmasa rad etilmaydi,
     0 gacha tushadi (yetmagani natijaga yoziladi). Har qator chek sanasi bilan tarixga tushadi."""
-    from django.db.models import F
     from ombor.models import HarakatTuri, Mahsulot, OmborHarakati
+    from ombor.xizmat import qoldiqni_ozgartir
     for q in qatorlar:
         m = Mahsulot.objects.select_for_update().get(pk=q.mahsulot_id)
         miqdor = min(q.miqdor, max(m.qoldiq, NOL))
@@ -619,7 +619,7 @@ def _ombordan_ayir(hujjat, qatorlar, sana, imp, natija):
             natija["yetmadi"].append({"nom": m.nom, "kerak": str(q.miqdor), "ayirildi": str(miqdor)})
         if miqdor <= 0:
             continue
-        Mahsulot.objects.filter(pk=m.pk).update(qoldiq=F("qoldiq") - miqdor)
+        qoldiqni_ozgartir(m, -miqdor)
         h = OmborHarakati.objects.create(
             mahsulot=m, tur=HarakatTuri.CHIQIM, miqdor=miqdor,
             izoh=f"{hujjat._meta.verbose_name} #{hujjat.pk}: cheklar importi #{imp.pk}"[:200])
@@ -798,10 +798,10 @@ def bekor_qil(imp):
             raise ImportXatosi(["Bekor qilib bo'lmaydi — keyin qaytarish bo'lgan:"] + toqnash[:10])
         n = imp.natija or {}
         # Ombordan ayirilgani qaytadi; import yozgan chiqim yozuvlari tarixdan o'chadi
-        from django.db.models import F
         from ombor.models import OmborHarakati
+        from ombor.xizmat import qoldiqni_ozgartir
         for h in OmborHarakati.objects.filter(pk__in=n.get("harakatlar", [])):
-            Mahsulot.objects.filter(pk=h.mahsulot_id).update(qoldiq=F("qoldiq") + h.miqdor)
+            qoldiqni_ozgartir(Mahsulot.objects.select_for_update().get(pk=h.mahsulot_id), h.miqdor)
             h.delete()
         Tolov.objects.filter(pk__in=n.get("tolovlar", [])).delete()
         Qarz.objects.filter(pk__in=n.get("qarzlar", [])).delete()

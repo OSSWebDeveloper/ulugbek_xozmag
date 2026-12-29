@@ -4,7 +4,7 @@ Qarz ham, naqd sotuv ham shu funksiyalardan foydalanadi — qoldiq bir joyda
 o'zgaradi va har bir o'zgarish tarixga yoziladi.
 """
 from collections import Counter, namedtuple
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
 
@@ -28,18 +28,33 @@ def tozala(qiymat):
     return matn.replace(",", ".").strip()
 
 
-def songa(qiymat, nom):
-    """Matnni Decimal ga aylantiradi. (son, xato_matni) qaytaradi."""
+# Bazadagi maydonlarga sig'adigan chegaralar (max_digits): undan kattasi server xatosi berardi
+MIQDOR_CHEGARA, SOM_CHEGARA, DOLLAR_CHEGARA = Decimal(10) ** 9, Decimal(10) ** 12, Decimal(10) ** 10
+
+
+def _oqi(matn, nom, aniqlik, chegara):
     try:
-        son = Decimal(tozala(qiymat))
+        son = Decimal(matn)
     except (InvalidOperation, AttributeError, TypeError):
         return None, f"{nom} xato kiritildi."
+    if not son.is_finite():         # «NaN», «Infinity»
+        return None, f"{nom} xato kiritildi."
+    if abs(son) >= chegara:
+        return None, f"{nom} juda katta."
+    return son.quantize(Decimal(aniqlik), rounding=ROUND_HALF_UP), None
+
+
+def songa(qiymat, nom):
+    """Matnni miqdorga (3 kasr xona) aylantiradi. (son, xato_matni) qaytaradi."""
+    son, xato = _oqi(tozala(qiymat), nom, "0.001", MIQDOR_CHEGARA)
+    if xato:
+        return None, xato
     if son <= 0:
         return None, f"{nom} noldan katta bo'lishi kerak."
     return son, None
 
 
-def pulga(qiymat, nom):
+def pulga(qiymat, nom, chegara=SOM_CHEGARA):
     """Pul maydonini o'qiydi. Bo'sh bo'lsa 0, manfiy bo'lsa xato.
 
     `songa()` dan farqi: bu yerda bo'sh qoldirish mumkin — chekda faqat so'm
@@ -48,10 +63,9 @@ def pulga(qiymat, nom):
     matn = tozala(qiymat)
     if not matn:
         return Decimal("0"), None
-    try:
-        son = Decimal(matn)
-    except (InvalidOperation, AttributeError, TypeError):
-        return None, f"{nom} xato kiritildi."
+    son, xato = _oqi(matn, nom, "0.01", chegara)
+    if xato:
+        return None, xato
     if son < 0:
         return None, f"{nom} manfiy bo'lmaydi."
     return son, None
@@ -122,11 +136,55 @@ def qaytarishni_oqi(post, qator):
     if xato:
         return None, None, None, xato
 
-    summa_dollar, xato = pulga(post.get("summa_dollar"), "Qaytarilgan pul (dollar)")
+    summa_dollar, xato = pulga(post.get("summa_dollar"), "Qaytarilgan pul (dollar)", DOLLAR_CHEGARA)
     if xato:
         return None, None, None, xato
 
     return miqdor, summa, summa_dollar, None
+
+
+def qaytarish_takrormi(post, qator):
+    """Sahifa ochilgandan beri shu qatordan qaytarish yozilgan bo'lsa — aytiladigan gap, bo'lmasa "".
+
+    Tugma ikki bosilsa yoki so'rov qayta ketsa tovar va pul ikki marta qaytmasin. Eski
+    sahifalarda maydon yo'q — ular avvalgidek o'tadi.
+    """
+    from qarz.templatetags.xozmag import qaytish
+
+    eski = post.get("eski_qaytarilgan")
+    if eski is None or eski == f"{qator.qaytarilgan:f}":
+        return ""
+    return (f"Bu qaytarish allaqachon yozilgan — {qator.mahsulot_nomi}: {qaytish(qator)}."
+            + (" Yana qaytsa, miqdorini qaytadan yozing." if qator.qolgan_miqdor > 0 else ""))
+
+
+def qaytarish_ogohi(qator, miqdor, summa, summa_dollar, kurs, puli_bor=True):
+    """Pul yozilmagan yoki tovar narxidan ko'p bo'lsa — ogohlantirish matni, bo'lmasa "".
+
+    `puli_bor` — hujjatda qaytarsa bo'ladigan pul qolgan.
+
+    Taqiq emas: savdolashib ro'yxatdagidan qimmatroq sotilgan bo'lishi mumkin. Narxi yozilmagan
+    qator va kursi noma'lum aralash pul solishtirilmaydi.
+    """
+    from qarz.templatetags.xozmag import pul, tekis
+
+    if summa <= 0 and summa_dollar <= 0:
+        return ("Qaytariladigan pul yozilmagan: tovar omborga qaytadi, lekin mijozning puli ham, "
+                "qarzi ham o'zgarmaydi.") if puli_bor else ""
+    if not qator.narx:
+        return ""
+    dollarmi = qator.valyuta == "dollar"
+    pul_shu, pul_boshqa = (summa_dollar, summa) if dollarmi else (summa, summa_dollar)
+    if pul_boshqa > 0:
+        if not kurs:
+            return ""
+        pul_shu += pul_boshqa / kurs if dollarmi else pul_boshqa * kurs
+    narxi = qator.narx * miqdor
+    if pul_shu <= narxi + (Decimal("0.01") if dollarmi else 1):
+        return ""
+    yoz = (lambda s: f"{tekis(s.quantize(Decimal('0.01')))} $") if dollarmi else (lambda s: f"{pul(s)} so'm")
+    return (f"Pul tovar narxidan ko'p: {tekis(miqdor)} {qator.birlik} narxi {yoz(narxi)}, "
+            f"siz {yoz(pul_shu)} qaytaryapsiz.")
 
 
 def summalarni_oqi(post, nomi="Jami", majburiy=True):
@@ -146,11 +204,11 @@ def summalarni_oqi(post, nomi="Jami", majburiy=True):
     if xato:
         return None, None, None, xato
 
-    jami_dollar, xato = pulga(post.get("jami_dollar"), f"{nomi} (dollar)")
+    jami_dollar, xato = pulga(post.get("jami_dollar"), f"{nomi} (dollar)", DOLLAR_CHEGARA)
     if xato:
         return None, None, None, xato
 
-    kurs, xato = pulga(post.get("kurs"), "Dollar kursi")
+    kurs, xato = pulga(post.get("kurs"), "Dollar kursi", DOLLAR_CHEGARA)
     if xato:
         return None, None, None, xato
 
@@ -159,6 +217,19 @@ def summalarni_oqi(post, nomi="Jami", majburiy=True):
     if jami_dollar > 0 and kurs <= 0:
         return None, None, None, "Dollar summasi yozildi — o'sha kungi kursni ham yozing."
     return jami, jami_dollar, kurs, None
+
+
+def qoldiqni_ozgartir(mahsulot, farq, **maydonlar):
+    """Qoldiqqa `farq` ni qo'shadi va bazaga aniq (3 xonali) son yozadi.
+
+    `F("qoldiq") - miqdor` ishlatilmaydi: SQLite uni suzuvchi nuqtada hisoblaydi va 0,3 − 0,1 dan
+    0,2 emas, 0,19999999999999998 qoladi — ekranda 0,2 turadi, lekin uni sotib bo'lmaydi.
+    `mahsulot` shu tranzaksiyaning o'zida o'qilgan bo'lsin.
+    """
+    mahsulot.qoldiq = (mahsulot.qoldiq + farq).quantize(Decimal("0.001"))
+    for maydon, qiymat in maydonlar.items():
+        setattr(mahsulot, maydon, qiymat)
+    mahsulot.save(update_fields=["qoldiq", *maydonlar])
 
 
 @transaction.atomic
@@ -170,10 +241,7 @@ def ayir(mahsulot_id, miqdor, izoh):
             f"Omborda yetarli emas. {mahsulot.nom}: "
             f"{mahsulot.qoldiq_son} {mahsulot.birlik} qoldi."
         )
-    from django.db.models import F
-    if not Mahsulot.objects.filter(pk=mahsulot_id, qoldiq__gte=miqdor).update(qoldiq=F('qoldiq') - miqdor):
-        raise OmborXatosi(f'Omborda yetarli emas: {mahsulot.nom}. Sahifani yangilang.')
-    mahsulot.refresh_from_db()
+    qoldiqni_ozgartir(mahsulot, -miqdor)
     OmborHarakati.objects.create(
         mahsulot=mahsulot, tur=HarakatTuri.CHIQIM, miqdor=miqdor, izoh=izoh,
     )
@@ -194,6 +262,8 @@ def hujjatga_qosh(qatorlar, mahsulot, miqdor, izoh):
     if document.yakunlangan or getattr(document, 'bekor_qilingan', False):
         raise OmborXatosi('Hujjat allaqachon yopilgan.')
     mahsulot.refresh_from_db()
+    if not mahsulot.faol:
+        raise OmborXatosi(f"{mahsulot.nom} ombordan yashirilgan — avval faollashtiring.")
     qator = qatorlar.filter(mahsulot=mahsulot).first()
     yangi = miqdor + (qator.miqdor if qator else 0)
     if yangi > mahsulot.qoldiq:
@@ -214,8 +284,7 @@ def qaytar(mahsulot_id, miqdor, izoh, tur=HarakatTuri.KIRIM):
     ajralib tursin, do'kon nima qaytganini ko'rishi kerak.
     """
     mahsulot = Mahsulot.objects.select_for_update().get(pk=mahsulot_id)
-    mahsulot.qoldiq += miqdor
-    mahsulot.save(update_fields=["qoldiq"])
+    qoldiqni_ozgartir(mahsulot, miqdor)
     OmborHarakati.objects.create(
         mahsulot=mahsulot, tur=tur, miqdor=miqdor, izoh=izoh,
     )
@@ -234,8 +303,9 @@ def qator_miqdorini_qoy(qator, yangi, eski, izoh):
     if qator.miqdor != eski:
         raise OmborXatosi("Qator miqdori o‘zgargan. Sahifani yangilab qayta kiriting.")
     mahsulot = Mahsulot.objects.get(pk=qator.mahsulot_id)
-    if yangi > mahsulot.qoldiq:
-        raise OmborXatosi(f'Omborda yetarli emas: {mahsulot.nom}.')
+    # Kamaytirish doim mumkin: savat turganda tovarni boshqa kassa sotib qo'ygan bo'lishi mumkin
+    if yangi > mahsulot.qoldiq and yangi > qator.miqdor:
+        raise OmborXatosi(f'Omborda yetarli emas: {mahsulot.nom} — {mahsulot.qoldiq_son} {mahsulot.birlik} bor.')
     qator.miqdor = yangi
     qator.save(update_fields=['miqdor'])
     return qator

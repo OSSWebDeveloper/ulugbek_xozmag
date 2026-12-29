@@ -110,7 +110,7 @@
                     <td class="son">
                       {{ qator.qolgan_miqdor|tekis }} <span class="sust">{{ qator.birlik }}</span>
                       {% if qator.qaytarilgan %}
-                        <div class="kichkina">{{ qator.qaytarilgan|tekis }} {{ qator.birlik }} qaytarilgan</div>
+                        <div class="kichkina">{{ qator|qaytish }}</div>
                       {% endif %}
                     </td>
                     <td>
@@ -134,7 +134,7 @@
                       <td class="son">
                         {{ qator.qolgan_miqdor|tekis }} <span class="sust">{{ qator.birlik }}</span>
                         {% if qator.qaytarilgan %}
-                          <div class="kichkina">{{ qator.qaytarilgan|tekis }} {{ qator.birlik }} qaytarilgan</div>
+                          <div class="kichkina">{{ qator|qaytish }}</div>
                         {% endif %}
                       </td>
                       <td>
@@ -173,9 +173,10 @@
     <div style="flex:1;min-width:300px">
       <div class="quti">
         <h2>To'lov qabul qilish</h2>
-        <form method="post" action="{% url 'qarz:tolov_qoshish' qarzdor.pk %}">
+        <form method="post" action="{% url 'qarz:tolov_qoshish' qarzdor.pk %}" data-bir-marta>
           {% csrf_token %}
-          {% for maydon in tolov_form %}
+          {{ tolov_form.kalit }}
+          {% for maydon in tolov_form.visible_fields %}
             <div class="maydon">
               <label for="{{ maydon.id_for_label }}">{{ maydon.label }}</label>
               {{ maydon }}
@@ -195,10 +196,12 @@
                   <tr>
                     <td>{{ t.sana|date:"d.m.Y" }}</td>
                     <td class="son">
-                      <b>{{ t.summa|pul }}</b>
+                      <b>{% if t.dollarmi %}{{ t.summa|tekis }}{% else %}{{ t.summa|pul }}{% endif %}</b>
                       <span class="sust">{% if t.dollarmi %}$ {% else %}so'm{% endif %}</span>
+                      {% if t.qaytarilganmi %}<div class="sust">tovar qaytdi, qo'lga berildi</div>{% endif %}
                     </td>
                     <td>
+                      {% if not t.qaytarilganmi %}
                       <form method="post" action="{% url 'qarz:tolov_ochirish' t.pk %}" data-bir-marta
                             data-tasdiq="Bu to'lov o'chirilsinmi? Qarz summasi ortga qaytadi.">
                         {% csrf_token %}
@@ -206,6 +209,7 @@
                           <svg class="ikon"><use href="#i-chiqar"></use></svg>
                         </button>
                       </form>
+                      {% endif %}
                     </td>
                   </tr>
                 {% endfor %}

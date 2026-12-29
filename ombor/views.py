@@ -7,6 +7,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from . import ai_qidiruv, chegara, excel
 from .excel_views import filtrlar
@@ -163,9 +164,14 @@ def mahsulot_yangi(request):
     return render(request, "ombor/mahsulot_form.html", {"form": form, "yangi": True})
 
 
+@transaction.atomic
 def mahsulot_tahrir(request, pk):
-    """Tovar ma'lumotlarini tahrirlash."""
-    mahsulot = get_object_or_404(Mahsulot, pk=pk)
+    """Tovar ma'lumotlarini tahrirlash.
+
+    Sahifa ochiq turganda tovar sotilgan bo'lishi mumkin: qoldiqqa tegilmagan bo'lsa bazadagi
+    hozirgi son qoladi, tegilgan bo'lsa saqlanmaydi va aytiladi (`MahsulotForm.clean`).
+    """
+    mahsulot = get_object_or_404(Mahsulot.objects.select_for_update(), pk=pk)
     eski_qoldiq = mahsulot.qoldiq
     if request.method == "POST":
         form = MahsulotForm(request.POST, instance=mahsulot, yangi=False)
@@ -200,6 +206,15 @@ def kirim(request, pk):
             miqdor = form.sotuv_miqdori()
 
             mahsulot = Mahsulot.objects.select_for_update().get(pk=pk)
+            kalit = form.cleaned_data["kalit"]
+            if kalit and OmborHarakati.objects.filter(kalit=kalit).exists():
+                messages.info(request, f"{mahsulot.nom}: bu kirim allaqachon yozilgan, qoldiq "
+                                       f"{tekis_matn(mahsulot.qoldiq)} {mahsulot.birlik}. Yana mol kelgan "
+                                       "bo'lsa, kirimni qaytadan oching.")
+                return redirect("ombor:royxat")
+            bugun = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+            oldingi = mahsulot.harakatlar.filter(tur=HarakatTuri.KIRIM, miqdor=miqdor,
+                                                 sana__gte=bugun).order_by("-sana").first()
             mahsulot.qoldiq += miqdor
             # Bo'sh qoldirilgan chiziq eskisini o'chirmaydi — o'chirish tovar tahririda
             if form.cleaned_data["chegara"] is not None:
@@ -208,8 +223,12 @@ def kirim(request, pk):
             OmborHarakati.objects.create(
                 mahsulot=mahsulot, tur=HarakatTuri.KIRIM, miqdor=miqdor,
                 kiritilgan_miqdor=kiritilgan, kiritilgan_birlik=kiritilgan_birlik,
-                izoh=form.cleaned_data["izoh"],
+                izoh=form.cleaned_data["izoh"], kalit=kalit,
             )
+            if oldingi:
+                messages.warning(request, f"{mahsulot.nom}: bugun {timezone.localtime(oldingi.sana):%H:%M} da ham "
+                                          f"+{tekis_matn(miqdor)} {mahsulot.birlik} kirim qilingan. Takror "
+                                          "bo'lsa, qoldiqni tuzating.")
             xabar = f"{mahsulot.nom}: +{tekis_matn(miqdor)} {mahsulot.birlik}"
             if kiritilgan_birlik != mahsulot.birlik:
                 xabar += f" ({tekis_matn(kiritilgan)} {kiritilgan_birlik})"
@@ -232,7 +251,7 @@ def kirim(request, pk):
 @transaction.atomic
 def qoldiq_tuzatish(request, pk):
     """Sinish, yaroqsizlik yoki sanoq sababli qoldiqni tarix bilan tuzatish."""
-    mahsulot = get_object_or_404(Mahsulot, pk=pk)
+    mahsulot = get_object_or_404(Mahsulot.objects.select_for_update(), pk=pk)
     form = QoldiqTuzatishForm(
         request.POST if request.method == 'POST' else None,
         initial={'eski_qoldiq': mahsulot.qoldiq, 'qoldiq': mahsulot.qoldiq_son},
@@ -241,10 +260,11 @@ def qoldiq_tuzatish(request, pk):
         old = form.cleaned_data['eski_qoldiq']
         new = form.cleaned_data['qoldiq']
         # Kirim/sotuv shu orada qoldiqni o'zgartirgan bo'lsa uni bosib ketmaymiz.
-        updated = Mahsulot.objects.filter(pk=pk, qoldiq=old).update(qoldiq=new)
-        if not updated:
+        # Solishtirish shu yerda, SQL'da emas: u yerda 0,2 o'rniga 0,19999999999999998 turgan bo'lishi mumkin.
+        if mahsulot.qoldiq != old:
             form.add_error(None, "Qoldiq bu orada o‘zgardi. Sahifani yangilab, qayta kiriting.")
         else:
+            Mahsulot.objects.filter(pk=pk).update(qoldiq=new)
             izoh = f"Qoldiq: {tekis_matn(old)} → {tekis_matn(new)} {mahsulot.birlik}"
             if form.cleaned_data['sabab']:
                 izoh += '. ' + form.cleaned_data['sabab']

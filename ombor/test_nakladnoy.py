@@ -248,10 +248,6 @@ class KirimTest(KirganTest):
                                      qollangan=n.yaratilgan)
         b.qatorlar.create(tartib=1, nom="x", miqdor=5, birlik="шт", qoshiladi=5, mahsulot=self.m)
         self.assertIn("23.12.2026 sanali Megamir №99 bilan 5 dona", nk.takrorlar(n)[q.pk])
-        # Ogohlantirishni ko'rmagan (eski ochiq sahifa) — qo'shilmaydi; rozi bo'lsa qo'shiladi
-        url = reverse("ombor:nakladnoy_amal", args=[n.pk])
-        self.assertRedirects(self.client.post(url, {"amal": "qollash"}), reverse("ombor:nakladnoy", args=[n.pk]))
-        self.assertEqual(self.qoldiq(), 3)
         # Boshqa kungi hujjat — odatiy hol
         Nakladnoy.objects.filter(pk=b.pk).update(hujjat_sanasi=n.hujjat_sanasi - timedelta(days=1))
         self.assertEqual(nk.takrorlar(n), {})
@@ -262,6 +258,14 @@ class KirimTest(KirganTest):
         OmborHarakati.objects.filter(pk=h.pk).update(sana=n.hujjat_sanasi + timedelta(days=1))
         self.assertIn("24.12.2026 da qo'lda 20 dona", nk.takrorlar(n)[q.pk])
         self.assertContains(self.client.get(reverse("ombor:nakladnoy", args=[n.pk])), "Takror?")
+
+    def test_takror_kirim_tosilmaydi_faqat_ogohlantiriladi(self):
+        n, _ = self.bitta()
+        # Sahifa ochilgandan keyin xodim shu tovarni qo'lda ham kirim qildi
+        OmborHarakati.objects.create(mahsulot=self.m, tur=HarakatTuri.KIRIM, miqdor=20)
+        r = self.client.post(reverse("ombor:nakladnoy_amal", args=[n.pk]), {"amal": "qollash"}, follow=True)
+        self.assertContains(r, "1 ta tovar oldin ham kirim qilinganga o&#x27;xshaydi")
+        self.assertEqual(self.qoldiq(), 23)
 
     def test_bitta_pdfda_ikki_marta(self):
         n, _ = self.yukla([qator(1, "Zaglushka kanal Best 100", "20", "0.314", "6.28"),
@@ -310,7 +314,7 @@ class KirimTest(KirganTest):
             n, q = self.bitta(nom=nom, soni=soni)
             q.qoshiladi, q.tasdiqlangan = tuzatilgan, True      # kam keldi
             q.save()
-            nk.qollash(n, takrorga_rozi=True)
+            nk.qollash(n)
             yana, q = self.bitta(nom=nom, soni=soni)
             self.assertEqual((q.moslik, q.qoshiladi, q.tasdiqlangan), ("eslangan", *keyin))
             yana.delete()                                   # keyingi yuklash shu qoralamani ochmasin

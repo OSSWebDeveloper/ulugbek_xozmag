@@ -1,4 +1,6 @@
 """Qarz daftari formalari."""
+import uuid
+
 from django import forms
 
 from ombor.forms import VergulliDecimal
@@ -34,6 +36,8 @@ class TolovForm(forms.ModelForm):
     Valyuta so'raladi, chunki so'm qarzi va dollar qarzi alohida yuradi —
     to'lov qaysi hisobga tushishini tizim o'zi topolmaydi.
     """
+
+    kalit = forms.UUIDField(required=False, initial=uuid.uuid4, widget=forms.HiddenInput)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -53,5 +53,6 @@ def qaytarish_cheki(request, pk=None):
         else:
             return redirect('sotuv:chek_qaytarish', pk=pk)
     sale = yopilgan(pk) if pk is not None else None
-    return render(request, 'sotuv/chek_qaytarish.html', {'sotuv': sale,
-                                                       'qatorlar': sale.qatorlar.all() if sale else []})
+    qatorlar = list(sale.qatorlar.all()) if sale else []
+    return render(request, 'sotuv/chek_qaytarish.html', {
+        'sotuv': sale, 'qatorlar': qatorlar, 'qaytgan': [q for q in qatorlar if q.qaytarilgan]})

@@ -5,16 +5,19 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 
 from ombor.models import Mahsulot
 from ombor.models import HarakatTuri, Valyuta
-from ombor.xizmat import (OmborXatosi, hujjatga_qosh, oxirgi_kurs, oyna_tovarlari, pulga,
-                          qaytar, qaytarishni_oqi, songa, summalarni_oqi)
+from ombor.xizmat import (DOLLAR_CHEGARA, OmborXatosi, hujjatga_qosh, oxirgi_kurs, oyna_tovarlari,
+                          pulga, qaytar, qaytarish_ogohi, qaytarish_takrormi, qaytarishni_oqi, songa,
+                          summalarni_oqi)
 
 from . import yangi_yil
 from .forms import QarzdorForm, TolovForm
 from .models import Hudud, Qarz, QarzQator, Qarzdor, Tolov
+from .templatetags.xozmag import qaytish, tekis
 from config.kassa import hujjat
 from ombor.xizmat import hujjatni_ayir
 from django.db import transaction
@@ -22,9 +25,17 @@ from django.db.models import Max
 
 
 
+SOM = "so'm"
+
+
 def pul_matn(son):
     """550000 -> '550 000'. Xabarlarda o'qishga qulay bo'lsin."""
     return f"{son:,.0f}".replace(",", " ")
+
+
+def valyuta_matni(son, dollarmi):
+    """Dollar sentigacha yoziladi: 5,5 $ qarz «6» bo'lib ko'rinmasin."""
+    return tekis(son) if dollarmi else pul_matn(son)
 
 
 def yopiq_hujjat(request, qarz):
@@ -257,7 +268,8 @@ def qator_qaytarish(request, pk):
     """Qarzga olingan tovarni qaytarib berish — qisman ham bo'ladi.
 
     Qaytarilgan pul qarz summasidan ayriladi: mijoz olmagan mol uchun
-    qarzdor bo'lib qolmaydi.
+    qarzdor bo'lib qolmaydi. To'lab bo'lgan bo'lsa pul qo'liga qaytadi
+    (`Qarz.pulni_qaytar`).
     """
     qator = get_object_or_404(QarzQator.objects.select_related("qarz__qarzdor", "mahsulot"),
                               pk=pk)
@@ -267,7 +279,7 @@ def qator_qaytarish(request, pk):
         messages.error(request, 'Faqat yakunlangan hujjatdan tovar qaytariladi. Ochiq savatdagi qatorni o‘chiring.')
         return redirect('qarz:qarz_tahrir', pk=qarz.pk)
 
-    if request.method != "POST":
+    def sahifa(**qoshimcha):
         return render(request, "qaytarish.html", {
             "qator": qator,
             "hujjat": f"hujjat #{qarz.pk} · {qarz.qarzdor.toliq_ism}",
@@ -275,7 +287,17 @@ def qator_qaytarish(request, pk):
             "jami": qarz.sof_jami,
             "jami_dollar": qarz.sof_jami_dollar,
             "orqaga": reverse("qarz:qarzdor_karta", args=[qarz.qarzdor_id]),
+            **qoshimcha,
         })
+
+    if request.method != "POST":
+        return sahifa()
+
+    takror = qaytarish_takrormi(request.POST, qator)
+    if takror:
+        messages.warning(request, takror)
+        return (redirect("qarz:qator_qaytarish", pk=qator.pk) if qator.qolgan_miqdor > 0
+                else redirect("qarz:qarzdor_karta", pk=qarz.qarzdor_id))
 
     miqdor, summa, summa_dollar, xato = qaytarishni_oqi(request.POST, qator)
     if xato:
@@ -286,17 +308,23 @@ def qator_qaytarish(request, pk):
         messages.error(request, "Qaytarilgan pul qarz summasidan ko'p bo'lmasin.")
         return redirect("qarz:qator_qaytarish", pk=qator.pk)
 
+    ogoh = qaytarish_ogohi(qator, miqdor, summa, summa_dollar, qarz.kurs,
+                           puli_bor=qarz.sof_jami > 0 or qarz.sof_jami_dollar > 0)
+    tasdiq = f"{miqdor}|{summa}|{summa_dollar}"
+    if ogoh and request.POST.get("tasdiq") != tasdiq:
+        return sahifa(ogoh=ogoh, tasdiq=tasdiq, yozilgan=request.POST)
+
     qaytar(qator.mahsulot_id, miqdor,
            f"Qarz #{qarz.pk} dan qaytarildi — {qarz.qarzdor.toliq_ism}",
            HarakatTuri.QAYTARISH)
     qator.qaytarilgan += miqdor
     qator.save(update_fields=["qaytarilgan"])
 
-    qarz.qaytarilgan_summa += summa
-    qarz.qaytarilgan_summa_dollar += summa_dollar
-    qarz.save(update_fields=["qaytarilgan_summa", "qaytarilgan_summa_dollar"])
-
-    messages.success(request, "Qaytarish yozildi, tovar omborga qaytdi.")
+    qolga = [f"{valyuta_matni(p, belgi == '$')} {belgi}"
+             for p, belgi in zip(qarz.pulni_qaytar(summa, summa_dollar), ("so'm", "$")) if p > 0]
+    messages.success(request, "Qaytarish yozildi, tovar omborga qaytdi. "
+                     f"{qator.mahsulot_nomi}: {qaytish(qator)}." + (
+        f" Qarzi to'langan, qo'lga qaytarildi: {' va '.join(qolga)}." if qolga else ""))
     return redirect("qarz:qarzdor_karta", pk=qarz.qarzdor_id)
 
 
@@ -312,7 +340,7 @@ def oldindanni_oqi(post, jami, jami_dollar):
     if xato:
         return None, None, xato
 
-    oldindan_dollar, xato = pulga(post.get("oldindan_dollar"), "Oldindan to'lov (dollar)")
+    oldindan_dollar, xato = pulga(post.get("oldindan_dollar"), "Oldindan to'lov (dollar)", DOLLAR_CHEGARA)
     if xato:
         return None, None, xato
 
@@ -321,7 +349,7 @@ def oldindanni_oqi(post, jami, jami_dollar):
                             f"{pul_matn(jami)} so'm.")
     if oldindan_dollar > jami_dollar:
         return None, None, (f"Oldindan to'lov dollarlik summadan ko'p: "
-                            f"{pul_matn(oldindan_dollar)} > {pul_matn(jami_dollar)} $.")
+                            f"{tekis(oldindan_dollar)} > {tekis(jami_dollar)} $.")
     return oldindan, oldindan_dollar, None
 
 
@@ -340,7 +368,7 @@ def oldindan_yoz(qarz, oldindan, oldindan_dollar):
         if summa > 0:
             Tolov.objects.create(qarzdor=qarz.qarzdor, qarz=qarz, summa=summa,
                                  valyuta=valyuta, izoh=f"Hujjat #{qarz.pk} — oldindan")
-            yozilgan.append(f"{pul_matn(summa)} {belgi}")
+            yozilgan.append(f"{valyuta_matni(summa, belgi == '$')} {belgi}")
     return " va ".join(yozilgan)
 
 
@@ -374,8 +402,9 @@ def qarz_yakunlash(request, pk):
 
         try:
             with transaction.atomic():
+                # Sana — yopilgan payt (chekdagidek): kecha ochilgan qarz bugungi savdoga tushadi
                 yopildi = Qarz.objects.filter(pk=qarz.pk, yakunlangan=False).update(
-                    jami=jami, jami_dollar=jami_dollar, kurs=kurs,
+                    jami=jami, jami_dollar=jami_dollar, kurs=kurs, sana=timezone.now(),
                     izoh=request.POST.get('izoh', '')[:200], yakunlangan=True)
                 if not yopildi:
                     return redirect('qarz:qarzdor_karta', pk=qarz.qarzdor_id)
@@ -389,6 +418,7 @@ def qarz_yakunlash(request, pk):
     return redirect("qarz:qarzdor_karta", pk=qarz.qarzdor_id)
 
 
+@transaction.atomic
 def tolov_qoshish(request, qarzdor_pk):
     """Qarzdor to'lov qildi.
 
@@ -406,6 +436,12 @@ def tolov_qoshish(request, qarzdor_pk):
         summa = form.cleaned_data["summa"]
         dollarmi = form.cleaned_data["valyuta"] == Valyuta.DOLLAR
         pul = "dollar" if dollarmi else "so'm"
+        kalit = form.cleaned_data["kalit"]
+        avvalgi = Tolov.objects.filter(kalit=kalit).first() if kalit else None
+        if avvalgi:
+            messages.info(request, f"Bu to'lov allaqachon yozilgan: {valyuta_matni(avvalgi.summa, avvalgi.dollarmi)} "
+                                   f"{'$' if avvalgi.dollarmi else SOM}. Yana to'lov bo'lsa, qaytadan yozing.")
+            return redirect("qarz:qarzdor_karta", pk=qarzdor.pk)
         qoldiq = qarzdor.balans_dollar if dollarmi else qarzdor.balans
 
         if summa <= 0:
@@ -414,16 +450,16 @@ def tolov_qoshish(request, qarzdor_pk):
             messages.error(request, f"{qarzdor.toliq_ism} ning {pul} qarzi yo'q — "
                                     f"to'lov yozishning hojati yo'q.")
         elif summa > qoldiq:
-            messages.error(request, f"Qolgan {pul} qarzi {pul_matn(qoldiq)}. "
+            messages.error(request, f"Qolgan {pul} qarzi {valyuta_matni(qoldiq, dollarmi)}. "
                                     f"Bundan ortiq to'lov yozib bo'lmaydi.")
         else:
             tolov = form.save(commit=False)
-            tolov.qarzdor = qarzdor
+            tolov.qarzdor, tolov.kalit = qarzdor, kalit
             tolov.save()
             qolgan = qarzdor.balans_dollar if dollarmi else qarzdor.balans
             if qolgan > 0:
                 messages.success(request, f"To'lov qabul qilindi. "
-                                          f"Qolgan {pul} qarzi {pul_matn(qolgan)}.")
+                                          f"Qolgan {pul} qarzi {valyuta_matni(qolgan, dollarmi)}.")
             else:
                 messages.success(request, f"To'lov qabul qilindi. {pul.capitalize()} "
                                           f"qarzi to'liq yopildi.")
@@ -434,7 +470,9 @@ def tolov_ochirish(request, pk):
     """To'lovni bekor qiladi."""
     tolov = get_object_or_404(Tolov, pk=pk)
     qarzdor_pk = tolov.qarzdor_id
-    if request.method == "POST":
+    if request.method == "POST" and tolov.qaytarilganmi:
+        messages.error(request, "Bu — qaytgan tovar uchun qo'lga berilgan pul, uni o'chirib bo'lmaydi.")
+    elif request.method == "POST":
         tolov.delete()
         messages.success(request, "To'lov o'chirildi.")
     return redirect("qarz:qarzdor_karta", pk=qarzdor_pk)
