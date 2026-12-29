@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.42.2 — 2026-12-29
+
+Markaziy bank javob bermasa rasmiy dollar kursi zaxira manbadan olinadi
+
 ## 3.42.1 — 2026-12-29
 
 Dollar kursi har kuni soat 9:00 da bir marta orqa fonda olinadi, kassir kutmaydi
