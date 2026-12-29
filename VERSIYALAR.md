@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.45.1 — 2026-12-29
+
+FAQ videosini istalgan joyiga surib ko'rish mumkin
+
 ## 3.45.0 — 2026-12-29
 
 FAQ bo'limi: tez-tez beriladigan savollarga qisqa videolar. Mobil «Sof foyda» kartasi soddalashdi
