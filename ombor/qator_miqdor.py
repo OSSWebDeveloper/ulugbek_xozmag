@@ -52,6 +52,8 @@ def yangila(request, pk, model, hujjat_turi, sahifa, yopiqni_tekshir):
     tez = request.headers.get('X-Requested-With') == 'fetch'
     if request.method != 'POST':
         return redirect(sahifa, pk=hujjat.pk)
+    if tez:
+        request.fon_sorovi = True   # seans bazaga yozilmaydi (xabar/middleware.py): har bosishda ortiqcha yozuv edi
     closed = yopiqni_tekshir(request, hujjat)
     if closed:
         return JsonResponse({'ok': False, 'qayta_yukla': True}, status=409) if tez else closed
@@ -65,7 +67,8 @@ def yangila(request, pk, model, hujjat_turi, sahifa, yopiqni_tekshir):
     try:
         qator_miqdorini_qoy(qator, form.cleaned_data['yangi_miqdor'], form.cleaned_data['eski_miqdor'],
                             f'{hujjat_turi.capitalize()} #{hujjat.pk}: qator miqdori o‘zgartirildi')
-        request.session[hujjat_turi + '_yangi_qator'] = qator.pk
+        if not tez:
+            request.session[hujjat_turi + '_yangi_qator'] = qator.pk
     except OmborXatosi as exc:
         if tez:
             return _json_javob(hujjat, qator, str(exc), 409)

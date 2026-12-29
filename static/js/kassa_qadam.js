@@ -2,13 +2,15 @@
 
    Bosilganda miqdor, qator summasi va pastdagi «Jami» darhol o'zgaradi, saqlash orqada ketadi (fetch, X-Requested-With: fetch —
    server JSON qaytaradi: qator miqdori va «Jami»). Har qator uchun bir vaqtda bitta so'rov:
-   u yo'lda bo'lganda qilingan bosishlar yig'iladi va keyingi so'rovda birga yuboriladi.
+   ketma-ket bosishlar yig'iladi va oxirgisidan KUTISH ms keyin birga yuboriladi (har bosishga
+   alohida so'rov ketsa hostda navbat bo'lib qolardi).
    Server oxirgi tasdiqlagan miqdor `eski_miqdor` bo'lib boradi — eskirgan so'rov o'tmaydi.
    Saqlash tugamagan paytda boshqa forma (masalan «Sotuvni yakunlash») yuborilsa, avval
    saqlash tugashi kutiladi. */
 (function () {
   "use strict";
 
+  var KUTISH = 350;
   var holatlar = new Map();
   // Bir nechta qator bir vaqtda saqlansa javoblar aralash kelishi mumkin — eskirgan «Jami» yozilmasin:
   // ustma-ust so'rovlar bo'lsa, hammasi tugagach «Jami» bir marta qayta so'raladi.
@@ -121,7 +123,13 @@
     yubor(td, holat(td), true);
   }
 
+  function keyinYubor(td, h) {
+    clearTimeout(h.taymer);
+    h.taymer = setTimeout(function () { yubor(td, h); }, KUTISH);
+  }
+
   function yubor(td, h, faqatJami) {
+    clearTimeout(h.taymer);
     if (h.band) return;
     if (h.maqsad === h.server && !faqatJami) {
       if (kutganlar.length) tekshirKutganlar(); else jaminiYangila();   // sahifa ketayotgan bo'lsa so'ramaymiz
@@ -180,7 +188,7 @@
       h.maqsad = yangi;
       korsat(td, h);
       jamiHisobla();
-      yubor(td, h);
+      keyinYubor(td, h);
       return;
     }
     if (!tinchmi()) {
@@ -192,6 +200,7 @@
         if (f.requestSubmit) f.requestSubmit(tugma && tugma.form === f ? tugma : undefined);
         else f.submit();
       });
+      holatlar.forEach(function (h, td) { yubor(td, h); });   // endi yig'ib o'tirmaymiz
     }
   }, true);
 

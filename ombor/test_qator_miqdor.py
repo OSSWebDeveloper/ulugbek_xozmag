@@ -116,6 +116,7 @@ class QatorMiqdorTests(KirganTest):
         self.row.refresh_from_db(); self.m.refresh_from_db()
         self.assertEqual(self.row.miqdor, 4)
         self.assertEqual(self.m.qoldiq, 100)
+        self.assertNotIn('sessionid', r.cookies)   # seans har bosishda bazaga yozilmaydi
         # eskirgan so'rov: 409 va serverdagi haqiqiy miqdor
         r = self.client.post(self.url, {'amal': 'almashtirish', 'miqdor': '9', 'eski_miqdor': '1'}, **h)
         self.assertEqual(r.status_code, 409)

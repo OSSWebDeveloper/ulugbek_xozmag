@@ -217,6 +217,45 @@ def printer_yozuvi(p):
     return p
 
 
+ALOQA_YOZISH = 15   # s: ish yo'q paytda «oxirgi aloqa» shuncha vaqtda bir yoziladi (onlayn chegarasi — 60 s)
+
+
+def terminal_maydonlari(data):
+    """Yordamchi so'rovidagi kompyuter va printer holati — KassaTerminal maydonlari."""
+    yangi = {'nom': str(data.get('nom', ''))[:100], 'printer': str(data.get('printer', ''))[:200]}
+    if isinstance(data.get('qurilmalar'), list):
+        yangi['qurilmalar'] = data['qurilmalar'][:100]
+    if isinstance(data.get('printerlar'), list):
+        yangi['printerlar'] = [printer_yozuvi(p) for p in data['printerlar'][:50]
+                               if isinstance(p, dict) and isinstance(p.get('nom'), str)]
+        yangi['etiketka_tayyor'] = data.get('etiketka') is True
+    return yangi
+
+
+def tinch_javob(terminal, data):
+    """Hech narsa o'zgarmagan va navbat bo'sh bo'lsa javob, aks holda None.
+
+    Yordamchi har soniyada so'raydi. Har safar bazaga yozilsa (SQLite'da yozuv bitta) kassaning
+    o'z so'rovlari, masalan savatdagi − / +, shu yozuvni kutib qolardi.
+    """
+    if data.get('ack') or not terminal.oxirgi_aloqa:
+        return None
+    if not 0 <= (timezone.now() - terminal.oxirgi_aloqa).total_seconds() < ALOQA_YOZISH:
+        return None
+    if any(getattr(terminal, nom) != qiymat for nom, qiymat in terminal_maydonlari(data).items()):
+        return None
+    if terminal.cheklar.filter(holat='kutilmoqda').exists():
+        return None
+    result = {'ok': True, 'vazifa': None}
+    if brend.TAROZI and isinstance(data.get('tarozi'), dict):
+        from . import rongta
+        tarozi = rongta.agent_tinch(data['tarozi'])
+        if tarozi is None:
+            return None
+        result['tarozi'] = tarozi
+    return result
+
+
 @csrf_exempt
 @login_not_required
 @require_POST
@@ -239,20 +278,17 @@ def almashish(request):
             raise ValueError
     except (ValueError, UnicodeError):
         return JsonResponse({'xato': 'JSON kerak.'}, status=400)
+    tinch = tinch_javob(terminal, data)
+    if tinch is not None:
+        return JsonResponse(tinch)
     with transaction.atomic():
         terminal = KassaTerminal.objects.select_for_update().get(pk=terminal.pk)
         # A package download may revoke a token during an outstanding request.
         if not hmac.compare_digest(terminal.kalit_hash, value):
             return JsonResponse({'xato': 'Kalit bekor qilingan.'}, status=401)
         terminal.oxirgi_aloqa = timezone.now()
-        terminal.nom = str(data.get('nom', ''))[:100]
-        terminal.printer = str(data.get('printer', ''))[:200]
-        if isinstance(data.get('qurilmalar'), list):
-            terminal.qurilmalar = data['qurilmalar'][:100]
-        if isinstance(data.get('printerlar'), list):
-            terminal.printerlar = [printer_yozuvi(p) for p in data['printerlar'][:50]
-                                   if isinstance(p, dict) and isinstance(p.get('nom'), str)]
-            terminal.etiketka_tayyor = data.get('etiketka') is True
+        for nom, qiymat in terminal_maydonlari(data).items():
+            setattr(terminal, nom, qiymat)
         terminal.save()
         if data.get('ack'):
             ack = data['ack']

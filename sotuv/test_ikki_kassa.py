@@ -145,6 +145,50 @@ class UsbAgentTests(KirganTest):
             'tayyor': True, **data}), content_type='application/json',
             HTTP_AUTHORIZATION='Bearer ' + self.token)
 
+    def yozuvlar(self, **data):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as q:
+            self.javob = self.poll(**data)
+        self.assertEqual(self.javob.status_code, 200)
+        return [x['sql'] for x in q if x['sql'].split()[0] in ('INSERT', 'UPDATE', 'DELETE', 'BEGIN', 'SAVEPOINT')]
+
+    def test_idle_poll_does_not_touch_database_lock(self):
+        """Yordamchi har soniyada so'raydi: o'zgarish bo'lmasa baza qulflanmaydi (− / + shuni kutardi)."""
+        from datetime import timedelta
+        from django.utils import timezone
+        self.assertTrue(self.yozuvlar(printerlar=[{'nom': 'USB POS'}], qurilmalar=[]))
+        self.assertEqual(self.yozuvlar(printerlar=[{'nom': 'USB POS'}], qurilmalar=[]), [])
+        self.assertEqual(self.javob.json(), {'ok': True, 'vazifa': None})
+        # printer o'zgardi — darhol yoziladi
+        self.assertTrue(self.yozuvlar(printerlar=[{'nom': 'Yangi'}], qurilmalar=[]))
+        self.terminal.refresh_from_db()
+        self.assertEqual(self.terminal.printerlar, [{'nom': 'Yangi'}])
+        # «oxirgi aloqa» eskirdi — yangilanadi (onlayn chegarasi 60 s)
+        eski = timezone.now() - timedelta(seconds=20)
+        KassaTerminal.objects.update(oxirgi_aloqa=eski)
+        self.assertTrue(self.yozuvlar(printerlar=[{'nom': 'Yangi'}], qurilmalar=[]))
+        self.terminal.refresh_from_db()
+        self.assertGreater(self.terminal.oxirgi_aloqa, eski)
+        # navbatga chek tushsa keyingi so'rovdayoq beriladi
+        job = ChekVazifa.objects.create(terminal=self.terminal, malumot={'blocks': []})
+        self.poll(printerlar=[{'nom': 'Yangi'}], qurilmalar=[])
+        job.refresh_from_db()
+        self.assertEqual(job.holat, 'yuborildi')
+
+    @tarozili
+    def test_idle_poll_with_scale(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as papka, \
+                patch('config.rongta.folders', return_value=(Path(papka), Path(papka))):
+            self.yozuvlar(tarozi={})
+            self.assertEqual(self.yozuvlar(tarozi={}), [])
+            self.assertIn('ip', self.javob.json()['tarozi'])
+            self.assertTrue(self.yozuvlar(tarozi={'holat': {'ok': True, 'drayver': True}}))
+            (Path(papka) / 'rongta_vazifa.json').write_text('{}', encoding='ascii')
+            self.assertTrue(self.yozuvlar(tarozi={}))
+
     @override_settings(CHEK_AUTO_PRINT=True)
     @patch('sotuv.chek.chop_et')
     def test_remote_sale_queues_only_its_own_printer_and_never_server_printer(self, printer):

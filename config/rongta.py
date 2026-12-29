@@ -327,6 +327,16 @@ def agent_tekshir(kutish=TEKSHIR_KUTISH):
     return {'ok': True, 'protocol': h.get('protocol', ''), 'address': ip, 'orqali': h.get('nom', '')}
 
 
+def agent_tinch(kelgan):
+    """Tarozida ish yo'q (yangi holat, natija, vazifa) bo'lsa tayyor javob, bo'lsa None."""
+    if kelgan.get('holat') or kelgan.get('natija') or kelgan.get('band'):
+        return None
+    data, _ = folders()
+    if (data / 'rongta_vazifa.json').exists():
+        return None
+    return {'ip': tarozi_ip(), 'tekshir': (_oqi(data / 'rongta_tekshir.json') or {}).get('t', 0)}
+
+
 def agent_almashish(terminal, kelgan):
     """Yordamchining tarozi bo'limini qabul qiladi va javobini qaytaradi."""
     data, _ = folders()
