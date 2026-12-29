@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.42.1 — 2026-12-29
+
+Dollar kursi har kuni soat 9:00 da bir marta orqa fonda olinadi, kassir kutmaydi
+
 ## 3.42.0 — 2026-12-29
 
 Pul va qoldiq hisobi tuzatildi: savat − / +, qisman qaytarish (mijozda qolgani ko'rinadi), takror to'lov va kirim, eskirgan Excel
