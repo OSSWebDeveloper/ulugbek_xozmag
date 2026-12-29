@@ -333,6 +333,38 @@ class TovarOynasiTest(KirganTest):
         self.assertEqual(len(javob.context["mahsulotlar"]), OYNA_SONI)
         self.assertContains(javob, 'data-qidir-manzil="/ombor/tovar-qidir/"')
 
+    def test_oynada_kop_sotilgani_birinchi(self):
+        from django.contrib.auth import get_user_model
+        from sotuv.models import Sotuv, SotuvQator
+        from .xizmat import OYNA_SONI, oyna_tovarlari
+        # Hali hech narsa sotilmagan: nomi bo'yicha
+        self.assertEqual([m.kod for m in oyna_tovarlari()][:2], ["0001", "0002"])
+        kassir = get_user_model().objects.create_user("oyna-kassir", password="x")
+        tovarlar = list(Mahsulot.objects.order_by("-nom"))
+        qatorlar = []
+        for i, m in enumerate(tovarlar[:90]):         # 60-o'rinda bir xil songa sotilganlar ko'p
+            for _ in range(3 if i < 10 else 2 if i < 40 else 1):
+                s = Sotuv.objects.create(kassir=kassir)
+                qatorlar.append(SotuvQator(sotuv=s, mahsulot=m, mahsulot_nomi=m.nom, miqdor=1, narx=1))
+        SotuvQator.objects.bulk_create(qatorlar)
+        soni = {m.pk: 3 if i < 10 else 2 if i < 40 else 1 for i, m in enumerate(tovarlar[:90])}
+        kutilgan = sorted(tovarlar[:90], key=lambda m: (-soni[m.pk], m.nom))[:OYNA_SONI]
+        with self.assertNumQueries(3):                # butun ombor o'qilmaydi
+            self.assertEqual([m.pk for m in oyna_tovarlari()], [m.pk for m in kutilgan])
+        # Faol bo'lmagani chiqmaydi, oyna baribir to'la
+        Mahsulot.objects.filter(pk=kutilgan[0].pk).update(faol=False)
+        natija = [m.pk for m in oyna_tovarlari()]
+        self.assertEqual(len(natija), OYNA_SONI)
+        self.assertNotIn(kutilgan[0].pk, natija)
+
+    def test_kod_va_qidiruv_bazaga_yozmaydi(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        for url, q in ((reverse("ombor:tovar_qidir"), {"q": "Tovar 14"}), (reverse("ombor:kod_qidir"), {"k": "0137"})):
+            with CaptureQueriesContext(connection) as sorovlar:
+                self.assertEqual(self.client.get(url, q).status_code, 200)
+            self.assertFalse([s["sql"] for s in sorovlar if s["sql"].startswith(("UPDATE", "INSERT", "DELETE"))])
+
     def test_qidiruv_ong_panelda_kod_ustida(self):
         html = self.client.get(reverse("sotuv:boshlash"), follow=True).content.decode("utf-8")
         self.assertEqual(html.count('id="tovar-qidiruv"'), 1)

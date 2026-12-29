@@ -11,7 +11,9 @@
 (function () {
   "use strict";
 
-  var KECHIKISH = 180;   // ms — har harfda so'ramaslik uchun
+  var KECHIKISH = 250;   // ms — har harfda so'ramaslik uchun
+  var yolda = false;     // bir vaqtda bitta qidiruv: server sekinlashsa so'rovlar ustma-ust yig'ilmasin
+  var navbatdagi = null; // javob kutilayotganda yozilgan oxirgi so'z (oradagilari so'ralmaydi)
   var taymer = null;
   var oxirgiSorov = 0;
   var tanish = {};       // id -> serverdan kelgan ma'lumot
@@ -73,13 +75,16 @@
      tashlab yuboriladi. */
   function izla(soz, chiz) {
     clearTimeout(taymer);
+    navbatdagi = null;
     soz = (soz || "").trim();
     var raqam = ++oxirgiSorov;
     if (!soz) return chiz(null);
     var oyna = document.getElementById("tovar-oyna");
     var manzil = oyna && oyna.dataset.qidirManzil;
     if (!manzil) return chiz([]);
-    taymer = setTimeout(function () {
+    function sora() {
+      if (yolda) { navbatdagi = sora; return; }
+      yolda = true;
       fetch(manzil + "?q=" + encodeURIComponent(soz), { credentials: "same-origin" })
         .then(function (j) { return j.json(); })
         .then(function (javob) {
@@ -92,8 +97,15 @@
           if (raqam === oxirgiSorov && window.xabarBer) {
             window.xabarBer("Qidiruv ishlamadi — server bilan aloqa yo'q.", "error");
           }
+        })
+        .then(function () {
+          yolda = false;
+          var keyingi = navbatdagi;
+          navbatdagi = null;
+          if (keyingi) keyingi();
         });
-    }, KECHIKISH);
+    }
+    taymer = setTimeout(sora, KECHIKISH);
   }
 
   window.TovarOyna = { izla: izla, karta: karta, koddanKarta: koddanKarta };

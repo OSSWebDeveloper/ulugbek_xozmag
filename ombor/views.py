@@ -67,6 +67,7 @@ def kod_qidir(request):
     Kassa, qarz ekrani va ombor ro'yxati shu manzilga so'raydi. Qidirish
     qoidalari `ombor/kod.py` da — JS ularni takrorlamaydi.
     """
+    request.fon_sorovi = True       # seans yozilmaydi (xabar/middleware.py): har skanerda bazani band qilardi
     kiritilgan = request.GET.get("k", "")
     from sotuv.chek import och as chekni_och
     from sotuv.models import Sotuv
@@ -110,6 +111,7 @@ def tovar_qidir(request):
     Oynaga hamma tovar chizilmaydi (`xizmat.oyna_tovarlari`), shuning uchun
     qidiruv brauzerda emas, shu yerda bo'ladi.
     """
+    request.fon_sorovi = True       # seans yozilmaydi: har harfda bazani band qilardi
     matn = request.GET.get("q", "").strip()
     if not matn:
         return JsonResponse({"tovarlar": []})

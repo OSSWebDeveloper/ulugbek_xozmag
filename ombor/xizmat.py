@@ -3,7 +3,7 @@
 Qarz ham, naqd sotuv ham shu funksiyalardan foydalanadi — qoldiq bir joyda
 o'zgaradi va har bir o'zgarish tarixga yoziladi.
 """
-from collections import namedtuple
+from collections import Counter, namedtuple
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -261,6 +261,19 @@ def oyna_tovarlari():
     keladi (`/ombor/tovar-qidir/`), kod va skaner esa avvalgidek `/ombor/kod/`.
     """
     from django.db.models import Count
+    # Avval faqat sotuv/qarz qatorlari sanaladi (indeksdan), keyin kerakli tovarlargina o'qiladi:
+    # pastdagi so'rov har safar butun omborni diskdan o'qiydi va hostda kassani sekinlashtirardi.
+    sonlar = Counter()
+    for nom in ("sotuv_qatorlari", "qarz_qatorlari"):
+        qator = Mahsulot._meta.get_field(nom).related_model
+        sonlar.update(dict(qator.objects.order_by().values_list("mahsulot_id").annotate(n=Count("pk"))))
+    if len(sonlar) >= OYNA_SONI:
+        chegara = sonlar.most_common(OYNA_SONI)[-1][1]
+        topilgan = list(Mahsulot.objects.filter(
+            faol=True, pk__in=[pk for pk, n in sonlar.items() if n >= chegara]))
+        if len(topilgan) >= OYNA_SONI:
+            return sorted(topilgan, key=lambda m: (-sonlar[m.pk], m.nom))[:OYNA_SONI]
+    # Sotilgan tovar hali kam (yangi do'kon) — qolgani nomi bo'yicha to'ldiriladi
     return list(Mahsulot.objects.filter(faol=True)
                 .annotate(sotilgan=Count("sotuv_qatorlari", distinct=True)
                           + Count("qarz_qatorlari", distinct=True))
