@@ -1,6 +1,6 @@
 /* Savatdagi − / + tugmalari: sahifa qayta yuklanmaydi.
 
-   Bosilganda raqam darhol o'zgaradi, saqlash orqada ketadi (fetch, X-Requested-With: fetch —
+   Bosilganda miqdor, qator summasi va pastdagi «Jami» darhol o'zgaradi, saqlash orqada ketadi (fetch, X-Requested-With: fetch —
    server JSON qaytaradi: qator miqdori va «Jami»). Har qator uchun bir vaqtda bitta so'rov:
    u yo'lda bo'lganda qilingan bosishlar yig'iladi va keyingi so'rovda birga yuboriladi.
    Server oxirgi tasdiqlagan miqdor `eski_miqdor` bo'lib boradi — eskirgan so'rov o'tmaydi.
@@ -86,6 +86,19 @@
     });
   }
 
+  // Pastdagi «Jami» server javobini kutmaydi: ekrandagi qatorlardan darhol hisoblanadi
+  // (ombor/hisob.py bilan bir xil). Narxsiz qator bo'lsa tegilmaydi — uni kassir qo'lda yozadi.
+  function jamiHisobla() {
+    var som = 0, dollar = 0, toliq = true;
+    document.querySelectorAll(".qator-summa").forEach(function (el) {
+      var f = el.closest("tr").querySelector(".miqdor-qadam-forma");
+      if (!f || !el.hasAttribute("data-narx")) { toliq = false; return; }
+      var summa = son(el.getAttribute("data-narx")) * holat(f.closest("td")).maqsad;
+      if (el.getAttribute("data-valyuta") === "dollar") dollar += summa; else som += summa;
+    });
+    jamiYoz({ toliq: toliq, som: matn(Math.round(som)), dollar: matn(Math.round(dollar * 100) / 100) });
+  }
+
   function tinchmi() {
     var ok = true;
     holatlar.forEach(function (h) { if (h.band || h.maqsad !== h.server) ok = false; });
@@ -133,10 +146,13 @@
         if (!r.ok) {
           xabar(d.xato || "Miqdor o‘zgarmadi.");
           h.maqsad = h.server;
+          korsat(td, h, d.summa);
+          jamiHisobla();
+        } else {
+          korsat(td, h, d.summa);
         }
-        korsat(td, h, d.summa);
         if (yolda > 1 || jamiEskirgan) jamiEskirgan = true;
-        else jamiYoz(d.jami);
+        else if (h.maqsad === h.server) jamiYoz(d.jami);   // yana bosilgan bo'lsa bu «Jami» eskirgan
       })
       .catch(function () {
         xabar("Aloqa uzildi — sahifa yangilanadi.");
@@ -163,6 +179,7 @@
       if (yangi < 0.001) return;
       h.maqsad = yangi;
       korsat(td, h);
+      jamiHisobla();
       yubor(td, h);
       return;
     }
