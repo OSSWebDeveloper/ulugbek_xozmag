@@ -1,10 +1,13 @@
 """Pul va qoldiq hisobi: oxirgi qoldiq, takror to'lov, qaytarish, eskirgan forma."""
+import json
 import re
 import uuid
 from datetime import timedelta
 from decimal import Decimal as D
 from importlib import import_module
+from unittest.mock import patch
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.db import connection
@@ -304,3 +307,31 @@ class KirimTakroriTest(Asos):
         self.assertEqual(m.qoldiq, 120)
         self.post("ombor:kirim", m.pk, miqdor="7", kalit=uuid.uuid4())     # boshqa son — odatiy hol
         self.assertEqual(self.xabar.count("da ham"), 1)
+
+    def test_kirimda_standart_tanlov_sotuv_birligi(self):
+        """«10» yozib yuborilsa 10 kg tushadi, 10 pachka (270 kg) emas; pachkani xodim o'zi tanlaydi."""
+        m = self.tovar(birlik="kg", olish_birligi="pachka", olish_miqdori=D("27"), qoldiq="0")
+        forma = self.client.get(reverse("ombor:kirim", args=[m.pk]), {"oyna": "1"}).context["form"]
+        self.assertEqual(forma["birlik"].value(), "kg")
+        for birlik, qoldiq in (("kg", 10), ("pachka", 280)):
+            self.post("ombor:kirim", m.pk, miqdor="10", birlik=birlik, kalit=uuid.uuid4())
+            m.refresh_from_db()
+            self.assertEqual(m.qoldiq, qoldiq)
+
+
+class OlishBirligiMigratsiyaTest(Asos):
+    def test_faqat_mos_va_bosh_tovarga_yoziladi(self):
+        mig = import_module("ombor.migrations.0027_olish_birligi")
+        k = {"birlik": "kg", "qoldiq": "5", "narx": "32000"}
+        mos, nomi, birligi, bor = (self.tovar(nom, kod=kod, **{**k, **b}) for nom, kod, b in (
+            ("shefir  Shurub 40", "0001", {}), ("Boshqa tovar", "0002", {}), ("Mix", "0003", {"birlik": "dona"}),
+            ("Sim", "0004", {"olish_birligi": "rulon", "olish_miqdori": D("100")})))
+        royxat = [["0001", mig.izi("shefir shurub 40", "kg"), "pachka", "27"], ["0002", mig.izi("Mix", "kg"), "pachka", "9"],
+                  ["0003", mig.izi("Mix", "kg"), "pachka", "9"], ["0004", mig.izi("Sim", "kg"), "pachka", "9"]]
+        with patch.object(mig, "ROYXAT") as fayl:
+            fayl.read_text.return_value = json.dumps(royxat)
+            mig.yoz(apps, None)
+        for m, kutilgan in ((mos, ("pachka", 27)), (nomi, ("", 1)), (birligi, ("", 1)), (bor, ("rulon", 100))):
+            m.refresh_from_db()
+            self.assertEqual((m.olish_birligi, m.olish_miqdori), kutilgan, m.nom)
+            self.assertEqual((m.qoldiq, m.narx), (5, 32000))

@@ -252,7 +252,9 @@ class KirimForm(forms.Form):
                 (mahsulot.olish_birligi, mahsulot.olish_birligi),
                 (mahsulot.birlik, mahsulot.birlik),
             ]
-            self.fields["birlik"].initial = mahsulot.olish_birligi
+            # Standart — sotuv birligi: odatdagidek «10» (kg) yozilganda 10 pachka tushib ketmasin,
+            # pachkani xodim o'zi bosadi
+            self.fields["birlik"].initial = mahsulot.birlik
             self.fields["birlik"].required = True
         else:
             del self.fields["birlik"]
