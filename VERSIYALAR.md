@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.45.0 — 2026-12-29
+
+FAQ bo'limi: tez-tez beriladigan savollarga qisqa videolar. Mobil «Sof foyda» kartasi soddalashdi
+
 ## 3.44.0 — 2026-12-29
 
 1204 tovarga olish birligi qaytarildi (1 pachka = 27 kg), kirimda standart tanlov — kg/dona
