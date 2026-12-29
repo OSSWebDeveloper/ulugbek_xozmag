@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.43.0 — 2026-12-29
+
+Yakuniy summa tovarlar yig'indisidan kam bo'lsa «chegirmami?» deb so'raladi, chegirma chekka yoziladi
+
 ## 3.42.2 — 2026-12-29
 
 Markaziy bank javob bermasa rasmiy dollar kursi zaxira manbadan olinadi
