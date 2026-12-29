@@ -46,7 +46,10 @@ class KassaHisobTests(KirganTest):
         hujjatga_qosh(self.s.qatorlar, self.m, Decimal(20), 'Sinov')
         page = self.client.get(reverse('sotuv:tahrir', args=[self.s.pk]))
         self.assertContains(page, 'value="200 000"')
-        self.client.post(reverse('sotuv:yakunlash', args=[self.s.pk]), {'jami':'190000'})
+        manzil = reverse('sotuv:yakunlash', args=[self.s.pk])
+        savol = self.client.post(manzil, {'jami': '190000'})        # arzoniga — avval tasdiq so'raladi
+        self.assertContains(savol, '10 000 so&#x27;m kam')
+        self.client.post(manzil, {'jami': '190000', 'chegirma': savol.context['tasdiq']})
         self.s.refresh_from_db()
         self.assertEqual(self.s.jami, 190000)
 

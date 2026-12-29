@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 
+from ombor import chegirma
 from ombor.models import Mahsulot
 from ombor.models import HarakatTuri, Valyuta
 from ombor.xizmat import (DOLLAR_CHEGARA, OmborXatosi, hujjatga_qosh, oxirgi_kurs, oyna_tovarlari,
@@ -402,10 +403,15 @@ def qarz_yakunlash(request, pk):
 
         try:
             with transaction.atomic():
+                savol, chegirma_izohi = chegirma.tekshir(request, qarz, jami, jami_dollar, kurs,
+                                                         reverse("qarz:qarz_tahrir", args=[qarz.pk]))
+                if savol:
+                    return savol
+                izoh = " · ".join(filter(None, (chegirma_izohi, request.POST.get("izoh", "").strip())))
                 # Sana — yopilgan payt (chekdagidek): kecha ochilgan qarz bugungi savdoga tushadi
                 yopildi = Qarz.objects.filter(pk=qarz.pk, yakunlangan=False).update(
                     jami=jami, jami_dollar=jami_dollar, kurs=kurs, sana=timezone.now(),
-                    izoh=request.POST.get('izoh', '')[:200], yakunlangan=True)
+                    izoh=izoh[:200], yakunlangan=True)
                 if not yopildi:
                     return redirect('qarz:qarzdor_karta', pk=qarz.qarzdor_id)
                 hujjatni_ayir(qarz)

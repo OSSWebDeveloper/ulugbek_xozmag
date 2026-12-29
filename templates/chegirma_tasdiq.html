@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load xozmag %}
+{% comment %}
+Yakuniy summa tovarlar yig'indisidan kam (ombor/chegirma.py). Hali hech narsa yozilmagan.
+Fokus «Savatga qaytish» da: skaner yoki Enter bexosdan chegirmani tasdiqlab yubormasin.
+{% endcomment %}
+{% block sarlavha %}Summa kam — tekshiring{% endblock %}
+{% block tana %}
+<div class="sahifa-keng" style="max-width:720px">
+  <div class="sarlavha">Yakunlanmadi <span class="kichik">— {{ hujjat }}</span></div>
+  <div class="xabar warning" role="alert" style="margin-bottom:12px">
+    <svg class="ikon"><use href="#i-ogoh"></use></svg>
+    <span><b>{{ kam }} kam. Chegirmami?</b> Savatdagi tovarlar {{ tovarlar }}, yozilgan summa {{ yozilgan }}.</span>
+  </div>
+  <div class="jadval-quti" style="margin-bottom:12px"><table class="jadval">
+    <thead><tr><th>Tovar</th><th class="son">Miqdor</th><th class="son">Summa</th></tr></thead>
+    <tbody>{% for q in qatorlar %}<tr>
+      <td>{{ q.mahsulot_nomi }}</td><td class="son">{{ q.miqdor|tekis }} {{ q.birlik }}</td>
+      <td class="son">{{ q.puli|default:"narxi yo'q" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <form method="post" class="qator" data-bir-marta>
+    {% csrf_token %}
+    {% for nom, qiymat in maydonlar %}<input type="hidden" name="{{ nom }}" value="{{ qiymat }}">{% endfor %}
+    <input type="hidden" name="chegirma" value="{{ tasdiq }}">
+    <a class="tugma yashil" href="{{ orqaga }}" autofocus>Savatga qaytish — «Jami» {{ tovarlar }}</a>
+    <button type="submit" class="tugma">Ha, {{ kam }} chegirma berildi</button>
+  </form>
+</div>
+{% endblock %}

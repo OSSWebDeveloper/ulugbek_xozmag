@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from ombor import chegirma
 from ombor.models import HarakatTuri, Mahsulot
 from ombor.xizmat import (DOLLAR_CHEGARA, OmborXatosi, hujjatga_qosh, oxirgi_kurs, oyna_tovarlari,
                           pulga, qaytar, qaytarish_ogohi, qaytarish_takrormi, qaytarishni_oqi, songa,
@@ -185,7 +186,8 @@ def qarzni_oqi(post, jami, jami_dollar):
 def yakunlash(request, pk):
     """Sotuvni yopadi va omborni bitta tranzaksiyada ayiradi.
 
-    Avtomatik hisoblangan summani kassir savdolashib o'zgartirishi mumkin.
+    Avtomatik hisoblangan summani kassir savdolashib o'zgartirishi mumkin;
+    tovarlar yig'indisidan kam bo'lsa tasdiq so'raladi (ombor/chegirma.py).
     So'mlik va dollarlik qism alohida yoziladi, qo'shilmaydi.
 
     «Jami» — chekning **to'liq** summasi. Mijozda pul yetmasa u ikkiga
@@ -218,11 +220,15 @@ def yakunlash(request, pk):
     naqd, naqd_dollar = jami - qarz_jami, jami_dollar - qarz_jami_dollar
     try:
         with transaction.atomic():
+            savol, izoh = chegirma.tekshir(request, sotuv, jami, jami_dollar, kurs,
+                                           reverse("sotuv:tahrir", args=[sotuv.pk]))
+            if savol:
+                return savol
             # Faqat ochiq chek yopiladi: ikkinchi so'rov (tugma ikki bosilsa)
             # hech narsani o'zgartirmaydi va qarz ikkinchi marta yozilmaydi.
             yopildi = Sotuv.objects.filter(pk=sotuv.pk, yakunlangan=False,
                                            bekor_qilingan=False).update(
-                jami=naqd, jami_dollar=naqd_dollar, kurs=kurs,
+                jami=naqd, jami_dollar=naqd_dollar, kurs=kurs, izoh=izoh or sotuv.izoh,
                 yakunlangan=True, sana=timezone.now(),
             )
             if not yopildi:
