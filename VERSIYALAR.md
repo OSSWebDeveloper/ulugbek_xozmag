@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.44.0 — 2026-12-29
+
+1204 tovarga olish birligi qaytarildi (1 pachka = 27 kg), kirimda standart tanlov — kg/dona
+
 ## 3.43.0 — 2026-12-29
 
 Yakuniy summa tovarlar yig'indisidan kam bo'lsa «chegirmami?» deb so'raladi, chegirma chekka yoziladi
