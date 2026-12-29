@@ -704,3 +704,32 @@ class AiSorov(models.Model):
 
     def __str__(self):
         return self.matn
+
+
+class YordamSavol(models.Model):
+    """FAQ sahifasidagi AI yordamchiga berilgan savol va javobi (config/yordamchi.py)."""
+
+    KUTILMOQDA, TAYYOR, XATO = "kutilmoqda", "tayyor", "xato"
+    HOLATLAR = [(KUTILMOQDA, "Javob kutilmoqda"), (TAYYOR, "Javob berildi"), (XATO, "Javobsiz qoldi")]
+
+    vaqt = models.DateTimeField("Vaqti", default=timezone.now, db_index=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    suhbat = models.CharField("Suhbat raqami", max_length=100, blank=True, db_index=True)
+    hodisa = models.CharField("Xabar raqami", max_length=100, blank=True)
+    savol = models.TextField("Savol")
+    javob = models.TextField("Javob", blank=True)
+    video = models.CharField("Tavsiya qilingan video", max_length=80, blank=True)
+    holat = models.CharField("Holat", max_length=12, choices=HOLATLAR, default=KUTILMOQDA)
+    dastur_xatosi = models.BooleanField("Dasturning xatosi", default=False)
+    model = models.CharField("Model", max_length=60, blank=True)
+    kirish = models.PositiveIntegerField("Kirish tokenlari", default=0)
+    chiqish = models.PositiveIntegerField("Chiqish tokenlari", default=0)
+    narx = models.DecimalField("Narxi, $", max_digits=12, decimal_places=8, null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Yordamchiga savol"
+        verbose_name_plural = "Yordamchiga savollar"
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.savol[:60]

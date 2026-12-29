@@ -185,14 +185,12 @@ def foyda(request):
         return render(request, "mobil/_foyda.html", {"xato": "Sana noto'g'ri."}, status=400)
     dan, gacha = _tartibla(dan, gacha, timezone.localdate())
     kurs = kursni_oqi(request.GET.get("kurs"))
-    manba = "siz yozgan kurs" if request.GET.get("ozi") else "Markaziy bank kursi"
     if kurs is None:
         oxirgi = oxirgi_kurs()
         if oxirgi is None:
             return render(request, "mobil/_foyda.html", {"kurssiz": True})
-        kurs, manba = oxirgi.qiymat, oxirgi.manba
-    return render(request, "mobil/_foyda.html",
-                  {"kurs": kurs, "manba": manba, **hisobla(dan, gacha, kurs)})
+        kurs = oxirgi.qiymat
+    return render(request, "mobil/_foyda.html", hisobla(dan, gacha, kurs))
 
 
 @require_GET

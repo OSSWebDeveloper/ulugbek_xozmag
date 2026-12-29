@@ -52,6 +52,8 @@
     {% endif %}
 
     <a class="menyu-tugma {% if bolim == 'akkaunt_sozlamalar' %}faol{% endif %}" href="{% url 'akkaunt_sozlamalar' %}"><svg class="ikon"><use href="#i-odamlar"></use></svg> Login / Parol</a>
+    <a class="menyu-tugma {% if bolim == 'faq' %}faol{% endif %}" href="{% url 'faq' %}"
+       title="Tez-tez beriladigan savollar"><svg class="ikon"><use href="#i-savol"></use></svg> FAQ</a>
     {% include "xabar/_qongiroq.html" with menyu=1 %}
     <div class="menyu-pastki">
       <button type="button" class="richag" id="mavzu-richag" role="switch" aria-pressed="true"

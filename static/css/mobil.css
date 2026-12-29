@@ -195,3 +195,9 @@ body.mobil:not(.kunduzgi) #mavzu-richag path { fill: currentColor; }
 .m-jadval :is(th, td):first-child { text-align: left; white-space: normal; }
 .m-jadval :is(th, td) + :is(th, td) { padding-left: 12px; }
 .m-jadval small { display: block; font-size: 12px; color: var(--matn-2); }
+
+/* AI yordamchiga savollar */
+.m-yordam { border-top: 1px solid var(--chegara); }
+.m-yordam summary { padding: 11px 0; cursor: pointer; overflow-wrap: anywhere; }
+.m-yordam summary small { display: block; font-size: 12px; color: var(--matn-2); }
+.m-yordam p { padding: 0 0 12px; color: var(--matn-2); white-space: pre-line; overflow-wrap: anywhere; }

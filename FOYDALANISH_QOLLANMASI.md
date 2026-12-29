@@ -67,7 +67,10 @@ Kirgan har bir foydalanuvchiga ochiq (Wi-Fi va ngrok orqali ham). Yon menyudagi 
 - Jo'natish sahifasida xabarni qaysi loginlar o'qigani ko'rinadi, `O'chirish` uni hammadan olib tashlaydi.
 - Bir login bilan bir nechta qurilma ishlasa, bittasida o'qilgani hammasida o'qilgan hisoblanadi.
 
-## 12. Texnik ishga tushirish (dasturchi uchun)
+## 12. FAQ
+Yon menyu → `FAQ`: tez-tez beriladigan savollar. Savolni bossangiz, ostida qisqa videosi ochiladi.
+
+## 13. Texnik ishga tushirish (dasturchi uchun)
 Virtual muhit va loyiha kutubxonalarini o'rnating. So'ng:
 ```bash
 python manage.py check

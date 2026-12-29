@@ -1,0 +1,76 @@
+{% extends "base.html" %}{% load statik_versiya %}
+{% block sarlavha %}FAQ — tez-tez beriladigan savollar{% endblock %}
+{% block uslub %}<link rel="stylesheet" href="{% statik 'css/faq.css' %}">{% if yordamchi %}<link rel="stylesheet" href="{% statik 'css/yordamchi.css' %}">{% endif %}{% endblock %}
+{% block tana %}
+<div class="faq-sahifa">
+  <div class="faq-chap">
+    <h1 class="faq-bosh">Tez-tez beriladigan savollar</h1>
+    <nav class="faq-bolimlar" aria-label="Savol bo'limlari">
+      <span class="faq-surgich" aria-hidden="true"></span>
+      {% for b in bolimlar %}
+      <a class="faq-otish faq-rang-{{ forloop.counter }}" href="#faq-b{{ forloop.counter }}">
+        <svg class="ikon" aria-hidden="true"><use href="#{{ b.ikon }}"></use></svg>
+        <span class="faq-nom">{{ b.nom }}</span>
+        <span class="faq-soni" aria-label="{{ b.savollar|length }} ta savol">{{ b.savollar|length }}</span>
+      </a>
+      {% endfor %}
+      {% if yordamchi %}
+      <button type="button" class="yor-otish" aria-pressed="false" aria-controls="yor">
+        <svg class="ikon" aria-hidden="true"><use href="#i-ai"></use></svg>AI yordamchi
+      </button>
+      {% endif %}
+    </nav>
+  </div>
+
+  <div class="faq-ong">
+    {% for b in bolimlar %}
+    <section class="faq-bolim faq-rang-{{ forloop.counter }}" id="faq-b{{ forloop.counter }}" aria-labelledby="faq-n{{ forloop.counter }}">
+      <h2 class="faq-bolim-nomi" id="faq-n{{ forloop.counter }}" tabindex="-1">
+        <svg class="ikon" aria-hidden="true"><use href="#{{ b.ikon }}"></use></svg>{{ b.nom }}
+      </h2>
+      {% for s in b.savollar %}
+      <div class="faq-qator" data-fayl="{{ s.fayl }}">
+        <h3 class="faq-h">
+          <button type="button" class="faq-savol" id="faq-s{{ s.raqam }}" aria-expanded="false" aria-controls="faq-j{{ s.raqam }}">
+            <svg class="ikon faq-strelka" aria-hidden="true"><use href="#i-pastga"></use></svg>
+            <span class="faq-matn">{{ s.savol }}</span>
+            <span class="faq-davom"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1.2v9.6L9.2 6z"/></svg><span class="faq-yashirin">Video, </span>{{ s.davomi }}</span>
+          </button>
+        </h3>
+        <div class="faq-javob" id="faq-j{{ s.raqam }}" role="region" aria-labelledby="faq-s{{ s.raqam }}">
+          <div class="faq-ichi">
+            <div class="faq-ekran">
+              <video controls preload="none" playsinline data-muqova="{% statik s.muqova %}" src="{% url 'faq_video' s.fayl %}"></video>
+              <p class="faq-xato" role="alert" hidden>Video ochilmadi. Internetni tekshiring va savolni qayta bosing.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </section>
+    {% empty %}
+    <div class="quti bosh-holat"><b>Videolar hali yuklanmagan</b>Yuklangach, savollar shu yerda ko'rinadi.</div>
+    {% endfor %}
+  </div>
+
+  {% if yordamchi %}
+  <section class="yor" id="yor" aria-label="AI yordamchi" data-manzil="{% url 'yordamchi_savol' %}" data-yoqilgan="{% if yordamchi.yoqilgan %}1{% endif %}" hidden>
+    <div class="yor-tepa">
+      <h2>AI yordamchi</h2>
+      <button type="button" class="tugma kichik tinch yor-yangi">Yangi suhbat</button>
+    </div>
+    <div class="yor-suhbat" aria-live="polite">
+      <p class="yor-izoh">Nima bo'lganini yozing: qaysi sahifada va ekranda qanday yozuv chiqdi. Parol, mijoz ismi va telefonini yozmang.</p>
+    </div>
+    <form class="yor-forma">
+      {% csrf_token %}
+      <textarea class="yor-matn" name="matn" rows="1" maxlength="1000" aria-label="Yordamchiga savol" {% if yordamchi.yoqilgan %}placeholder="Nosozlik yoki savolingizni yozing"{% else %}placeholder="AI yordamchi hali ulanmagan" disabled{% endif %}></textarea>
+      <button type="submit" class="tugma asosiy yor-yubor" {% if not yordamchi.yoqilgan %}disabled{% endif %}>Yuborish</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% if yordamchi %}{{ yordamchi.suhbat|json_script:"yor-yozuvlar" }}
+{% endif %}
+{% endblock %}
+{% block skript %}<script src="{% statik 'js/faq.js' %}"></script>{% if yordamchi %}<script src="{% statik 'js/yordamchi.js' %}"></script>{% endif %}{% endblock %}

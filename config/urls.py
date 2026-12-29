@@ -9,8 +9,10 @@ from . import kassa_agent
 from . import etiketka_print
 from . import printer_sinov
 from . import akkaunt
+from . import faq
 from . import jurnal
 from . import statik
+from . import yordamchi
 from . import zaxira
 
 urlpatterns = [
@@ -32,6 +34,10 @@ urlpatterns = [
     path('qurilmalar/kassa-agent/zaxira/excel/', zaxira.zaxira_excel, name='kassa_agent_zaxira_excel'),
     path("qurilmalar/", qurilmalar.sahifa, name="qurilmalar"),
     path("qurilmalar/royxat/", qurilmalar.royxat, name="qurilmalar_royxat"),
+    path("faq/", faq.sahifa, name="faq"),
+    path("faq/video/<str:nom>", faq.video, name="faq_video"),
+    path("faq/yordamchi/", yordamchi.savol, name="yordamchi_savol"),
+    path("faq/yordamchi/<int:pk>/", yordamchi.javob, name="yordamchi_javob"),
     path("kirish/", akkaunt.Kirish.as_view(), name="kirish"),
     path("chiqish/", auth_views.LogoutView.as_view(), name="chiqish"),
     path("admin/", admin.site.urls),

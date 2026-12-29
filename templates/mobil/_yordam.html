@@ -1,0 +1,4 @@
+<details class="m-yordam">
+  <summary>{{ s.savol }}<small>{{ s.vaqt|date:"d.m H:i" }}{% if s.user %}, {{ s.user.username }}{% endif %}{% if s.holat != "tayyor" %}, javobsiz{% endif %}</small></summary>
+  <p>{{ s.javob|default:"Javob kelmagan." }}</p>
+</details>

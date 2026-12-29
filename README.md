@@ -724,6 +724,32 @@ Kim yubora olishi faqat `xabar/xizmat.py` dagi `xabar_yubora_oladi` da belgilana
 so'raydi (sahifa ko'rinib turgandagina), bu so'rov seansni uzaytirmaydi. Kassada oynacha chek ro'yxatining
 pastki burchagida chiqadi va fokusni olmaydi — skaner ishlayveradi.
 
+## FAQ: savol va video
+
+Yon menyudagi **«FAQ»** (`/faq/`): savollar bo'limlarga bo'lingan, bosilsa ostida qisqa videosi ochiladi, bir
+vaqtda bittasi. Ro'yxat `config/faq.py` dagi `BOLIMLAR` da, fayli yo'q savol ko'rinmaydi.
+
+Videolar git'ga tushmaydi (`faq_video/`), kodni joylash ularni yuklamaydi. Yangi video qo'shish: faylni
+`faq_video/` ga, muqovasini (640×360, shu nomli `.jpg`) `static/rasm/faq/` ga qo'ying, `BOLIMLAR` ga qator qo'shing, kodni joylang, keyin `py faq_yukla.py`
+(almashtirilgan video uchun `--hammasi`, faqat ko'rish uchun `--holat`).
+
+### AI yordamchi
+
+FAQ sahifasining chap menyusida, «Nosozlik» ostida. Do'kon egasi nosozlikni shunga yozadi, javob savollar
+o'rnida chiqadi. Kodi `config/yordamchi.py`, bilimi `config/yordamchi_bilim.md`.
+
+- Yoqish: `py ai_ulash.py --yordamchi` (AI qidiruvning Claude kaliti serverdan olinadi). O'chirish:
+  `--yordamchi --ochir`. Ulanmagan bo'lsa saytda ko'rinmaydi.
+- **Dasturda biror narsa o'zgarsa `yordamchi_bilim.md` ni ham yangilang** va o'sha buyruqni qayta bering, aks holda
+  yordamchi eski tugmalarni aytadi. `py ai_ulash.py --holat` bilim eskirganini ko'rsatadi.
+- Suhbat Claude Managed Agents'da yuradi: hostda bitta jarayon bor, javobni shu yerda kutsak kassa qotardi.
+  Yozishmalar Anthropic hisobida o'chirilguncha saqlanadi.
+- AI ga savol, bilim matni va qurilmalar holati (printer, tarozi, SMS telefon) ketadi. Savdo, qarz, mijoz va
+  narxlar ketmaydi. U hech narsani o'zgartira olmaydi.
+- `[DASTUR XATOSI]` deb belgilangan savollar mobil «AI» bo'limida alohida turadi, sarfi ham o'sha yerda.
+- `ai_qidiruv.json` dagi ixtiyoriy sozlamalar: `yordamchi_model` (o'zgarsa `--yordamchi` qayta beriladi),
+  `yordamchi_chegara` (kuniga savol, standart 50).
+
 ## Ish tartibi: sotuv
 
 Bosh sahifadagi **Sotuv** — do'kondagi savdo cheki:

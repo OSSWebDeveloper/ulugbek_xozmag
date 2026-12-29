@@ -41,6 +41,9 @@ ai_qidiruv*.json
 # Telefonga beriladigan SMS ilovasi (qarz/sms_ilova.py)
 /sms_apk/
 
+# FAQ videolari (config/faq.py): saytga faq_yukla.py yuklaydi
+/faq_video/
+
 # SMS sozlamalari: tanlangan telefon va do'kon egasining raqami
 .sms_telefon*
 .sms_egasi*

@@ -79,5 +79,23 @@
 </section>
 {% endif %}
 
+{% if yordam.soni %}
+<section class="m-quti">
+  <h2>AI yordamchi</h2>
+  <dl class="m-juft">
+    <div><dt>FAQ sahifasida savollar</dt><dd>{{ yordam.soni|pul }} ta</dd></div>
+    <div><dt>Sarflangan pul</dt><dd>{{ yordam.pul|ai_pul:kurs }}</dd></div>
+  </dl>
+  {% if dastur_xatolari %}
+  <p class="m-ogoh">Dastur xatosi deb belgilangan: {{ yordam.xato }} ta</p>
+  {% for s in dastur_xatolari %}{% include "mobil/_yordam.html" %}{% endfor %}
+  {% endif %}
+  {% if yordam_oxirgi %}
+  <h2>Boshqa savollar</h2>
+  {% for s in yordam_oxirgi %}{% include "mobil/_yordam.html" %}{% endfor %}
+  {% endif %}
+</section>
+{% endif %}
+
 {% if yoqilgan %}<p class="m-izoh m-tashqi">Bugun {{ bugungi }} ta, kunlik chegara {{ chegara }} ta. Hisobdagi qoldiq platform.claude.com saytining Billing bo'limida ko'rinadi.</p>{% endif %}
 {% endblock %}

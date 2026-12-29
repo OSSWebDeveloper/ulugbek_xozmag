@@ -1,4 +1,4 @@
-"""Mobil «AI» bo'limi: pullik AI qidiruvning tokenlari, puli, o'rtachasi va prognozi.
+"""Mobil «AI» bo'limi: pullik AI qidiruvning tokenlari, puli, o'rtachasi va prognozi; AI yordamchiga savollar.
 
 Hammasi `AiSorov` yozuvlaridan (ombor/ai_qidiruv.py). Pul dollarda yechiladi, so'mi saytdagi
 oxirgi kurs bilan ko'rsatiladi. Hisobdagi qoldiqni oddiy API kalit bilan bilib bo'lmaydi.
@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from ombor import ai_qidiruv
-from ombor.models import AiSorov
+from ombor.models import AiSorov, YordamSavol
 from ombor.xizmat import oxirgi_kurs
 
 from .views import davr_oqi, grafiklar
@@ -78,6 +78,7 @@ def sahifa(request):
         "kuniga": Decimal(jami["soni"]) / ((gacha - max(dan, birinchi)).days + 1),      # AI yo'q kunlar kirmaydi
         "soniya": Decimal(jami["ortacha_muddat"] or 0) / 1000, "topdi": round(jami["topgan"] * 100 / javob),
     }
+    yordam = YordamSavol.objects.filter(vaqt__date__gte=dan, vaqt__date__lte=gacha)
     sozlama = ai_qidiruv.sozlama()
     return render(request, "mobil/ai.html", {
         **d, "yoqilgan": sozlama is not None, "kurs": kurs.qiymat if kurs else None,
@@ -86,4 +87,8 @@ def sahifa(request):
         "grafiklar": grafiklar({q["kun"]: {"som": q["pul"] * kurs.qiymat, "dollar": NOL} for q in kunlar},
                                dan, gacha) if kurs and dan != gacha else [],
         "kunlar": kunlar if dan != gacha else [], "oxirgilar": sorovlar[:OXIRGILAR],
+        "yordam": yordam.aggregate(soni=Count("pk"), pul=Sum("narx", default=NOL),
+                                   xato=Count("pk", filter=Q(dastur_xatosi=True))),
+        "dastur_xatolari": yordam.filter(dastur_xatosi=True)[:OXIRGILAR],
+        "yordam_oxirgi": yordam.filter(dastur_xatosi=False)[:OXIRGILAR],
     })

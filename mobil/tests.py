@@ -144,12 +144,14 @@ class FoydaTests(Asos):
         r = self.ol("foyda", **self.shart(kurs="12000"))
         self.assertEqual(r.context["foyda"], h["foyda"])
         self.assertContains(r, "1 xil tovar hisobga kirmadi")
+        self.assertNotContains(r, "foizi")
 
     def test_kurssiz(self):
         self.assertContains(self.ol("foyda", **self.shart()), "Dollar kursi noma'lum")
-        self.sotuv(1000, kurs=11500)            # oxirgi qo'lda yozilgan kurs
+        tovar = self.tovar("Dollarda olingan", kelish_narxi=1, kelish_valyutasi="dollar")
+        self.sotuv(30000, kurs=11500, qatorlar=[(tovar, 1)])        # oxirgi qo'lda yozilgan kurs
         r = self.ol("foyda", **self.shart(kurs="NaN"))
-        self.assertEqual(r.context["kurs"], 11500)
+        self.assertEqual(r.context["foyda"], 30000 - 11500)
 
     def test_sahifa_bankni_kutmaydi(self):
         with patch("ombor.markaziy_bank.bankdan_sora") as bank:
@@ -277,7 +279,6 @@ class OmborPuliTests(Asos):
         r = self.ol("ombor_puli", kurs="12500.5", ozi="1")
         self.assertEqual(r.context["kelish_jami"], 75003)
         self.assertContains(r, "Siz yozgan kurs")
-        self.assertContains(self.ol("foyda", dan="2026-12-01", gacha="2026-12-26", kurs="12500", ozi="1"), "siz yozgan kurs")
 
 
 class AiTests(Asos):

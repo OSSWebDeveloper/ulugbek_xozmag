@@ -46,7 +46,7 @@
   function foydaOl(joy) {
     var n = joy.sorov = (joy.sorov || 0) + 1, ozi = ozKurs();
     (ozi ? Promise.resolve(ozi) : kursOl(joy.dataset.bugun)).then(function (kurs) {
-      return ol(joy.dataset.foyda + (kurs ? "&kurs=" + encodeURIComponent(kurs) : "") + (ozi ? "&ozi=1" : ""));
+      return ol(joy.dataset.foyda + (kurs ? "&kurs=" + encodeURIComponent(kurs) : ""));
     }).then(function (html) {
       if (n === joy.sorov) joy.innerHTML = html;      // orada kurs yana o'zgargan bo'lsa, eskisi kerak emas
     }).catch(function () {

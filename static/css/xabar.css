@@ -22,8 +22,9 @@
 .bx-tepa .ikon { width: 24px; height: 24px; }
 
 /* Past ekranda menyu «Chiqish» gacha sig'sin: qo'ng'iroqning o'zi qoladi */
-@media (max-height: 650px) {
-  .yon-menyu { gap: 2px; }
+@media (max-height: 670px) {
+  .yon-menyu { gap: 1px; padding-top: 4px; padding-bottom: 3px; }
+  .yon-menyu .menyu-tugma { padding: 4px 4px 3px; gap: 1px; }
   .yon-menyu .bx-yozuv { display: none; }
 }
 

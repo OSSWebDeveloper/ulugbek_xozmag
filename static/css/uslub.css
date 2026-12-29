@@ -1652,7 +1652,7 @@ body.kunduzgi .bosh-sahifa .tanlov.qarz .belgi { color: #196b8e; background: #de
 @media (max-width: 684px) { .foyda-forma, .foyda-korsatkichlar { grid-template-columns: 1fr; } }
 
 /* Past ekranda (1366x768 noutbuk) yon menyu «Chiqish» gacha sig'sin */
-@media (max-height: 740px) {
+@media (max-height: 850px) {
   .yon-menyu { padding: 6px 8px; gap: 3px; }
   .yon-menyu .logo { width: 38px; height: 38px; margin-bottom: 2px; }
   .yon-menyu .menyu-tugma { padding: 5px 4px 4px; gap: 2px; }
