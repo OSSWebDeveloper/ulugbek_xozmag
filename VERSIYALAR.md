@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.41.2 — 2026-12-29
+
+Savat − / + tezroq: bosishlar birga saqlanadi, kassa yordamchisi bazani band qilmaydi
+
 ## 3.41.1 — 2026-12-29
 
 Savat: − / + bosilganda pastdagi Jami darhol o'zgaradi
