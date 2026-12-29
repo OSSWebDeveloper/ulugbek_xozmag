@@ -149,14 +149,22 @@
 }
 .faq-ochiq .faq-javob { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
 .faq-ochiq .faq-ekran { opacity: 1; transition: opacity 260ms ease 60ms; }
+.faq-kadr { position: relative; width: min(100%, (100vh / var(--kolam) - var(--faq-band)) * 16 / 9); }
 .faq-ekran video {
   display: block;
-  width: min(100%, (100vh / var(--kolam) - var(--faq-band)) * 16 / 9);
+  width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 10px;
   background: #000;
 }
 .faq-ekran video:focus-visible { outline: 2px solid var(--urgu); outline-offset: 2px; }
+.faq-yuklash {
+  position: absolute; left: 12px; bottom: 12px;
+  padding: 6px 12px; border-radius: 8px;
+  background: rgba(0, 0, 0, .75); color: #fff;
+  font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.faq-yuklash[hidden] { display: none; }
 .faq-xato { margin-top: 12px; color: var(--xato); }
 
 /* ---- Tor ekran: bo'limlar yuqoridagi yo'lakka aylanadi ---- */

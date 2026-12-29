@@ -40,7 +40,10 @@
         <div class="faq-javob" id="faq-j{{ s.raqam }}" role="region" aria-labelledby="faq-s{{ s.raqam }}">
           <div class="faq-ichi">
             <div class="faq-ekran">
-              <video controls preload="none" playsinline data-muqova="{% statik s.muqova %}" src="{% url 'faq_video' s.fayl %}"></video>
+              <div class="faq-kadr">
+                <video playsinline data-muqova="{% statik s.muqova %}" data-manba="{% url 'faq_video' s.fayl %}"></video>
+                <span class="faq-yuklash" role="status" hidden></span>
+              </div>
               <p class="faq-xato" role="alert" hidden>Video ochilmadi. Internetni tekshiring va savolni qayta bosing.</p>
             </div>
           </div>

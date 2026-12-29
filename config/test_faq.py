@@ -36,7 +36,7 @@ class FaqTest(TestCase):
         j = self.client.get("/faq/")
         self.assertContains(j, "<video", count=1)
         self.assertContains(j, 'class="faq-bolim ', count=1)        # bo'sh bo'lim chiqmaydi
-        self.assertContains(j, f'src="/faq/video/{NOM}"')
+        self.assertContains(j, f'data-manba="/faq/video/{NOM}"')
 
     def test_yoq_bolimning_savoli_chiqmaydi(self):
         def fayllar():

@@ -87,6 +87,35 @@
     if (/^(Page(Up|Down)|Home|End|Arrow(Up|Down)|Tab)$/.test(e.key)) { toxta(); qulf = false; }
   });
 
+  /* ---- Video: host uni bo'lib bermaydi (Range yo'q), oqim holida surilsa boshiga qaytib ketardi.
+     Shuning uchun butunlay yuklab olinadi, keyin istalgan joyiga suriladi ---- */
+  function oyna(q) {
+    if (q !== ochiq || ildiz.classList.contains("yor-ochiq")) return;
+    var p = q.querySelector("video").play();
+    if (p) p.catch(function () { /* brauzer o'zi boshlamasa, videoning tugmasi bor */ });
+  }
+  function yukla(q) {
+    var video = q.querySelector("video"), foiz = q.querySelector(".faq-yuklash"), xato = q.querySelector(".faq-xato");
+    if (video.src) { oyna(q); return; }
+    if (!foiz.hidden) return;               /* yuklanyapti */
+    foiz.textContent = "Video yuklanyapti";
+    foiz.hidden = false;
+    var s = new XMLHttpRequest();
+    s.open("GET", video.dataset.manba);
+    s.responseType = "blob";
+    s.onprogress = function (e) {
+      if (e.lengthComputable) foiz.textContent = "Video yuklanyapti: " + Math.floor(e.loaded / e.total * 100) + "%";
+    };
+    s.onloadend = function () {
+      foiz.hidden = true;
+      if (s.status !== 200 || !s.response || s.response.type.indexOf("video/") !== 0) { xato.hidden = false; return; }
+      video.src = URL.createObjectURL(s.response);
+      video.controls = true;
+      oyna(q);
+    };
+    s.send();
+  }
+
   /* ---- Savollar ---- */
   function yop(q) {
     q.classList.remove("faq-ochiq");
@@ -99,7 +128,6 @@
     if (ochiq) yop(ochiq);
     var video = q.querySelector("video"), xato = q.querySelector(".faq-xato");
     if (!video.poster) video.poster = video.dataset.muqova;
-    if (video.error) video.load();
     xato.hidden = true;
     ochiq = q;
     q.classList.add("faq-ochiq");
@@ -112,9 +140,7 @@
     qulf = true;
     belgila(bolimlar.indexOf(q.closest(".faq-bolim")));
     olibBor(q, joy, Math.max(yuqoriChet(), Math.min(joy, past)));
-
-    var p = video.play();
-    if (p) p.catch(function () { /* brauzer o'zi boshlamasa, videoning tugmasi bor */ });
+    yukla(q);
   }
 
   ildiz.querySelectorAll(".faq-qator").forEach(function (q) {

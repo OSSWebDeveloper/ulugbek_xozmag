@@ -3,7 +3,8 @@
 Videolar git'da emas (ombor ochiq, hostda har joylashda uch nusxa bo'lib joyni to'ldirardi):
 `MALUMOT_DIR/faq_video/` da turadi, saytni joylash unga tegmaydi. Fayli yo'q savol ko'rsatilmaydi.
 Hostda `/faq/video/` ni nginx o'zi beradi (faq_yukla.py ulaydi): video kassaning yagona jarayonini band
-qilmaydi. Quyidagi `video` — shu kompyuterdagi sayt uchun; videoni o'rtasidan ochish uchun Range kerak.
+qilmaydi. Host Range'ni bilmaydi, shuning uchun faq.js videoni butunlay yuklab oladi. Quyidagi `video` — shu
+kompyuterdagi sayt uchun.
 """
 import re
 from pathlib import Path
