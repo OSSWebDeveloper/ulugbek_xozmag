@@ -43,7 +43,7 @@ Chaqirilishi:
 
   <div class="tolov-maydon kurs-maydon" data-maydon="kurs"
        title="{% if hujjat.kurs %}Shu hujjatga yozilgan kurs{% elif oxirgi_kurs %}Standart qiymat: {{ oxirgi_kurs.manba }}{% else %}Bugungi dollar kursi{% endif %} — kerak bo'lsa ustidan yozing">
-    <span class="nomi">Kurs</span>
+    <span class="nomi">Kurs{% if oxirgi_kurs.eski and not hujjat.kurs %} <small class="kurs-eski">{{ oxirgi_kurs.eski|date:"d.m" }}</small>{% endif %}</span>
     <input type="text" class="qiymat raqam-maydon pul-maydon" name="kurs" id="kurs"
            inputmode="decimal" autocomplete="off" placeholder="0"
            value="{% if hujjat.kurs %}{{ hujjat.kurs|tekis }}{% elif oxirgi_kurs %}{{ oxirgi_kurs.qiymat|tekis }}{% endif %}">

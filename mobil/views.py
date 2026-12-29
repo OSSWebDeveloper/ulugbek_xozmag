@@ -190,7 +190,7 @@ def foyda(request):
         oxirgi = oxirgi_kurs()
         if oxirgi is None:
             return render(request, "mobil/_foyda.html", {"kurssiz": True})
-        kurs, manba = oxirgi
+        kurs, manba = oxirgi.qiymat, oxirgi.manba
     return render(request, "mobil/_foyda.html",
                   {"kurs": kurs, "manba": manba, **hisobla(dan, gacha, kurs)})
 

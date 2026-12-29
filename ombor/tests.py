@@ -1,17 +1,17 @@
 """Ombor sinovlari — asosan bir birlikda olinib boshqasida sotiladigan tovarlar."""
 import json
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from config.sinov import KirganTest, tarozili
 from django.urls import reverse
 
 from .kod import ichki_shtrix, nazorat_raqami, topish
-from .markaziy_bank import bankdan_sora, bugungi_kurs
+from .markaziy_bank import bank_kursi, bankdan_sora, kunlik_yangila
 from .models import Birlik, DollarKursi, HarakatTuri, Mahsulot, OmborHarakati
 from .xizmat import oxirgi_kurs
 
@@ -358,11 +358,46 @@ class DollarKursiTest(KirganTest):
     Sinovlar tarmoqqa chiqmaydi: `bankdan_sora()` almashtiriladi.
     """
 
-    def test_bank_kursi_bazaga_yoziladi(self):
-        with patch("ombor.markaziy_bank.bankdan_sora", return_value=Decimal("12346")):
-            self.assertEqual(bugungi_kurs(), Decimal("12346"))
-        yozuv = DollarKursi.objects.get(sana=timezone.localdate())
-        self.assertEqual(yozuv.kurs, Decimal("12346.00"))
+    def olish(self, kun, soat, kurs, daqiqa=0):
+        """Dekabrning shu kuni va soatida navbatdagi so'rov keldi. Bankka necha marta borilganini qaytaradi."""
+        hozir = timezone.make_aware(datetime(2026, 12, kun, soat, daqiqa))
+        with patch("ombor.markaziy_bank.bankdan_sora", return_value=kurs and Decimal(kurs)) as bank:
+            kunlik_yangila(fon=False, hozir=hozir)
+        # auto_now haqiqiy soatni yozadi — sinovdagi vaqtga keltiramiz
+        if bank.called:
+            DollarKursi.objects.filter(sana=hozir.date()).update(urinish=hozir)
+        return bank.call_count
+
+    def test_har_kuni_soat_9_da_bir_marta_olinadi(self):
+        DollarKursi.objects.create(sana=date(2026, 12, 27), kurs=Decimal("12186"))
+        self.assertEqual(self.olish(28, 8, "12200", daqiqa=59), 0)
+        self.assertEqual(bank_kursi().kurs, 12186)             # 9:00 gacha kechagisi
+        self.assertEqual(self.olish(28, 9, "12200"), 1)
+        self.assertEqual(bank_kursi().kurs, 12200)
+        for soat in (9, 12, 18, 23):                            # kun bo'yi o'sha
+            self.assertEqual(self.olish(28, soat, "99999", daqiqa=30), 0)
+        self.assertEqual(bank_kursi().kurs, 12200)
+        self.assertEqual(self.olish(29, 0, "12300"), 0)
+        self.assertEqual(self.olish(29, 9, "12300"), 1)         # ertasi kuni yana
+        self.assertEqual(bank_kursi().kurs, 12300)
+
+    def test_olib_bolmasa_soatiga_bir_urinadi(self):
+        self.assertEqual(self.olish(28, 9, None), 1)
+        self.assertIsNone(bank_kursi())
+        self.assertEqual(self.olish(28, 9, "12200", daqiqa=40), 0)
+        self.assertEqual(self.olish(28, 10, "12200"), 1)
+        self.assertEqual(bank_kursi().kurs, 12200)
+
+    @override_settings(KURS_OLISH=True)
+    def test_sahifa_va_yordamchi_bankni_kutmaydi(self):
+        """So'rov alohida oqimda; vaqti kelgani esa daqiqasiga bir marta tekshiriladi."""
+        hozir = timezone.make_aware(datetime(2026, 12, 28, 9, 0))
+        with (patch("ombor.markaziy_bank._keyingi", 0), patch("ombor.markaziy_bank.threading.Thread") as oqim,
+              patch("ombor.markaziy_bank.bankdan_sora") as bank):
+            self.assertEqual(kunlik_yangila(hozir=hozir), "boshlandi")
+            self.assertIsNone(kunlik_yangila(hozir=hozir))
+        oqim.return_value.start.assert_called_once_with()
+        bank.assert_not_called()
 
     def test_bank_tiyini_butun_somga_yaxlitlanadi(self):
         """Bank 11809.82 deydi — do'konda 11 810 bo'lib turadi."""
@@ -371,40 +406,33 @@ class DollarKursiTest(KirganTest):
             ochish.return_value.__enter__.return_value.read.return_value = javob
             self.assertEqual(bankdan_sora(), Decimal("11810"))
 
-    def test_kun_davomida_bir_marta_soraladi(self):
-        """Kurs bazada bo'lsa bankka qayta murojaat qilinmaydi."""
-        DollarKursi.objects.create(sana=timezone.localdate(), kurs=Decimal("12800"))
-        with patch("ombor.markaziy_bank.bankdan_sora",
-                   side_effect=AssertionError("tarmoqqa chiqmasligi kerak")):
-            self.assertEqual(bugungi_kurs(), Decimal("12800"))
-
-    def test_internet_yoq_bolsa_oldingi_kun_kursi(self):
-        DollarKursi.objects.create(sana=timezone.localdate() - timedelta(days=1),
-                                   kurs=Decimal("12700"))
-        with patch("ombor.markaziy_bank.bankdan_sora", return_value=None):
-            self.assertEqual(bugungi_kurs(), Decimal("12700"))
-        # Urinish yozib qo'yiladi — har safar tarmoqni kutib turmaslik uchun
-        self.assertTrue(DollarKursi.objects.filter(sana=timezone.localdate()).exists())
+    def test_eski_kurs_sanasi_bilan_korinadi(self):
+        sana = timezone.localdate() - timedelta(days=2)
+        DollarKursi.objects.create(sana=sana, kurs=Decimal("12700"))
+        kurs = oxirgi_kurs()
+        self.assertEqual((kurs.qiymat, kurs.eski), (Decimal("12700"), sana))
+        javob = self.client.get(reverse("sotuv:boshlash"), follow=True)
+        self.assertContains(javob, "12 700")
+        self.assertContains(javob, f'<small class="kurs-eski">{sana:%d.%m}</small>')
 
     def test_bank_kursi_yoq_bolsa_qolda_yozilgani_qoladi(self):
         from sotuv.models import Sotuv
 
         Sotuv.objects.create(jami=Decimal("100000"), jami_dollar=Decimal("10"),
                              kurs=Decimal("12900"), yakunlangan=True)
-        with patch("ombor.markaziy_bank.bankdan_sora", return_value=None):
-            kurs = oxirgi_kurs()
+        kurs = oxirgi_kurs()
         self.assertEqual(kurs.qiymat, Decimal("12900"))
         self.assertEqual(kurs.manba, "oxirgi yozilgan kurs")
 
     def test_hech_narsa_bolmasa_bosh_qoladi(self):
-        with patch("ombor.markaziy_bank.bankdan_sora", return_value=None):
-            self.assertIsNone(oxirgi_kurs())
+        self.assertIsNone(oxirgi_kurs())
 
     def test_kassada_bank_kursi_tayyor_turadi(self):
-        with patch("ombor.markaziy_bank.bankdan_sora", return_value=Decimal("12346")):
-            javob = self.client.get(reverse("sotuv:boshlash"), follow=True)
+        DollarKursi.objects.create(sana=timezone.localdate(), kurs=Decimal("12346"))
+        javob = self.client.get(reverse("sotuv:boshlash"), follow=True)
         self.assertContains(javob, "12 346")
         self.assertContains(javob, "Markaziy bank kursi")
+        self.assertNotContains(javob, "kurs-eski")
 
 
 class KodTest(KirganTest):

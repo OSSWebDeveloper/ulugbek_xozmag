@@ -157,6 +157,8 @@ TIME_ZONE = "Asia/Tashkent"
 RONGTA_IP = _muhit("RONGTA_IP", "192.168.1.110")
 CHEK_PRINTER = _muhit('CHEK_PRINTER', 'Xprinter XP-80')
 CHEK_AUTO_PRINT = 'test' not in sys.argv
+# Markaziy bank kursi orqa fonda olinadi (ombor/markaziy_bank.py); sinovlar tarmoqqa chiqmaydi
+KURS_OLISH = 'test' not in sys.argv
 # Printer ulanmagan paytda navbatga tushgan chek shuncha soniyadan keyin o'zi
 # chiqmaydi: printer keyin ulanganda eski cheklar ketma-ket chiqib ketmasin.
 # Kerak bo'lsa kassir uni «Chek» tugmasi bilan qo'lda qayta chiqaradi.

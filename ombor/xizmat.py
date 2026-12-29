@@ -7,6 +7,7 @@ from collections import Counter, namedtuple
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
+from django.utils import timezone
 
 from .models import HarakatTuri, Mahsulot, OmborHarakati
 
@@ -71,7 +72,8 @@ def pulga(qiymat, nom, chegara=SOM_CHEGARA):
     return son, None
 
 
-Kurs = namedtuple("Kurs", "qiymat manba")
+# `eski` — bank kursi bugungi bo'lmasa uning sanasi (ekranda ko'rsatiladi), aks holda None
+Kurs = namedtuple("Kurs", "qiymat manba eski", defaults=[None])
 
 
 def qolda_yozilgan_kurs():
@@ -94,17 +96,20 @@ def qolda_yozilgan_kurs():
 def oxirgi_kurs():
     """Kassada tayyor turadigan dollar kursi.
 
-    Avval Markaziy bank kursi olinadi — klient shuni so'radi. Internet
-    bo'lmasa oxirgi marta qo'lda yozilgan kurs qoladi. Ikkalasi ham bo'lmasa
-    maydon bo'sh turadi, kassir o'zi yozadi.
+    Avval Markaziy bank kursi olinadi — klient shuni so'radi: har kuni 9:00 da
+    yangilanadi, olib bo'lmasa oxirgisi sanasi bilan turadi. Bankdan hali hech
+    narsa olinmagan bo'lsa oxirgi marta qo'lda yozilgan kurs qoladi. Ikkalasi
+    ham bo'lmasa maydon bo'sh turadi, kassir o'zi yozadi.
 
-    `Kurs(qiymat, manba)` yoki None qaytaradi — manba ekranda ko'rsatiladi.
+    `Kurs(qiymat, manba, eski)` yoki None qaytaradi — manba ekranda ko'rsatiladi.
     """
-    from .markaziy_bank import bugungi_kurs
+    from .markaziy_bank import bank_kursi
 
-    bank = bugungi_kurs()
+    bank = bank_kursi()
     if bank:
-        return Kurs(bank, "Markaziy bank kursi")
+        if bank.sana == timezone.localdate():
+            return Kurs(bank.kurs, "Markaziy bank kursi")
+        return Kurs(bank.kurs, f"Markaziy bank kursi, {bank.sana:%d.%m.%Y}", bank.sana)
 
     qolda = qolda_yozilgan_kurs()
     if qolda:

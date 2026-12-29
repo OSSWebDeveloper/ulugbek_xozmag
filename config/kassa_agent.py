@@ -278,6 +278,9 @@ def almashish(request):
             raise ValueError
     except (ValueError, UnicodeError):
         return JsonResponse({'xato': 'JSON kerak.'}, status=400)
+    # Yordamchi har soniyada so'raydi: soat 9:00 da kursni shu uyg'otadi, o'zi kutmaydi
+    from ombor.markaziy_bank import kunlik_yangila
+    kunlik_yangila()
     tinch = tinch_javob(terminal, data)
     if tinch is not None:
         return JsonResponse(tinch)

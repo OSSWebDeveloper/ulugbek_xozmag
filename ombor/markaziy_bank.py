@@ -2,30 +2,38 @@
 
 Do'kon internetsiz ham ishlashi kerak, shuning uchun:
 
-* kurs **kuniga bir marta** so'raladi va bazaga yoziladi (`DollarKursi`);
-* so'rov qisqa kutish bilan ketadi — sayt bank javobini kutib turmaydi;
-* olib bo'lmasa oxirgi ma'lum kurs ishlatiladi, hech qanday xatolik
-  chiqmaydi: kassir kursni baribir qo'lda yozib qo'ya oladi.
+* kurs **kuniga bir marta, soat 9:00 da** so'raladi va bazaga yoziladi (`DollarKursi`),
+  kun bo'yi o'sha ishlatiladi; 9:00 gacha kechagisi turadi;
+* so'rov orqa fonda ketadi — hech bir sahifa bank javobini kutmaydi;
+* olib bo'lmasa soatiga bir marta yana uriniladi, ungacha oxirgi olingan kurs
+  sanasi bilan ko'rsatiladi. Kassir kursni baribir qo'lda yozib qo'ya oladi.
 
 Bank JSON i bitta ro'yxat qaytaradi:
 `[{"Ccy": "USD", "Rate": "12345.67", "Date": "22.09.2026", ...}]`
 """
 import json
 import logging
+import threading
+import time
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from django.conf import settings
+from django.db import connection, transaction
 from django.utils import timezone
 
 from .models import DollarKursi
 
 MANZIL = "https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/"
-KUTISH = 3                              # soniya — bankni uzoq kutmaymiz
+SOAT = 9                                # shu soatdan keyin bugungi kurs so'raladi
+KUTISH = 20                             # soniya — orqa fonda, kassirga ta'sir qilmaydi
+TEKSHIRUV = 60                          # soniya — vaqti kelganini bazadan shuncha oraliqda tekshiramiz
 QAYTA_URINISH = timedelta(minutes=60)   # olib bo'lmasa qancha vaqtdan keyin qayta urinish
 
 logger = logging.getLogger(__name__)
+_keyingi = 0.0
 
 
 def bankdan_sora():
@@ -46,26 +54,54 @@ def bankdan_sora():
     return kurs if kurs > 0 else None
 
 
-def bugungi_kurs():
-    """Markaziy bank kursi: bazadagisi, kerak bo'lsa yangisi so'raladi.
+def _navbatni_ol(hozir):
+    """Hozir so'rash shu jarayonga tegadimi. Hostda uchta jarayon bor — bankka bittasi boradi."""
+    yozuvlar = DollarKursi.objects.filter(sana=hozir.date())
+    yozuv = yozuvlar.first()
+    if yozuv and (yozuv.kurs > 0 or hozir - yozuv.urinish < QAYTA_URINISH):
+        return False
+    with transaction.atomic():
+        _, yangi = DollarKursi.objects.get_or_create(sana=hozir.date(), defaults={"kurs": Decimal("0")})
+        return yangi or bool(yozuvlar.filter(kurs=0, urinish__lte=hozir - QAYTA_URINISH)
+                             .update(urinish=hozir))
 
-    Bugungisi bo'lmasa oldingi kunlarnikini qaytaradi — bir oy oldingi
-    qo'lda yozilgan kursdan ko'ra kechagi bank kursi to'g'riroq.
+
+def _olib_yoz(sana):
+    kurs = bankdan_sora()
+    if kurs:
+        DollarKursi.objects.filter(sana=sana).update(kurs=kurs)
+    return kurs
+
+
+def kunlik_yangila(fon=True, hozir=None):
+    """Har kuni soat 9:00 dan keyin bugungi kursni bir marta oladi va bazaga yozadi.
+
+    Kassa yordamchisining navbatdagi so'rovi (config/kassa_agent.py) yoki kurs kerak bo'lgan sahifa
+    chaqiradi. Bank bilan gaplashish alohida oqimda: hech kim kutmaydi.
     """
-    bugun = timezone.localdate()
-    yozuv = DollarKursi.objects.filter(sana=bugun).first()
-    if yozuv and yozuv.kurs > 0:
-        return yozuv.kurs
+    global _keyingi
+    if fon:
+        if not settings.KURS_OLISH or time.monotonic() < _keyingi:
+            return None
+        _keyingi = time.monotonic() + TEKSHIRUV
+    hozir = timezone.localtime(hozir)
+    if hozir.hour < SOAT or not _navbatni_ol(hozir):
+        return None
+    if not fon:
+        return _olib_yoz(hozir.date())
 
-    # Yaqinda urinib ko'rilgan bo'lsa qayta urinmaymiz — sayt sekinlashmasin
-    yaqinda = yozuv and timezone.now() - yozuv.urinish < QAYTA_URINISH
-    if not yaqinda:
-        kurs = bankdan_sora()
-        if kurs:
-            DollarKursi.objects.update_or_create(sana=bugun, defaults={"kurs": kurs})
-            return kurs
-        # Urinish sanasi yozilib qolsin (kurs 0 — "olib bo'lmadi" degani)
-        DollarKursi.objects.update_or_create(sana=bugun, defaults={"kurs": Decimal("0")})
+    def ish():
+        try:
+            _olib_yoz(hozir.date())
+        except Exception:
+            logger.exception("Kurs bazaga yozilmadi")
+        finally:
+            connection.close()
+    threading.Thread(target=ish, daemon=True, name="dollar-kursi").start()
+    return "boshlandi"
 
-    oldingi = DollarKursi.objects.filter(kurs__gt=0).order_by("-sana").first()
-    return oldingi.kurs if oldingi else None
+
+def bank_kursi():
+    """Bankdan oxirgi olingan kurs yozuvi (`sana`, `kurs`) yoki None. Tarmoqni kutmaydi."""
+    kunlik_yangila()
+    return DollarKursi.objects.filter(kurs__gt=0).order_by("-sana").first()

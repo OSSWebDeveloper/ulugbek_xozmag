@@ -842,6 +842,7 @@ body:not(.rejim-sensor) .ong-panel .qosh-qator { margin-top: auto; }
 .oldindan-maydon .qiymat { font-size: var(--katta-matn); }
 .oldindan-maydon .nomi { color: var(--matn-3); }
 .kurs-maydon .nomi { padding: 0 9px; }
+.kurs-eski { color: var(--ogoh); font-weight: 700; }
 .kurs-maydon .qiymat { font-size: var(--matn); font-weight: 600; }
 .kurs-maydon .birlik { padding: 0 10px 0 3px; font-size: 11px; }
 
