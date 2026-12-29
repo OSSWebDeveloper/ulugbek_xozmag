@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.42.0 — 2026-12-29
+
+Pul va qoldiq hisobi tuzatildi: savat − / +, qisman qaytarish (mijozda qolgani ko'rinadi), takror to'lov va kirim, eskirgan Excel
+
 ## 3.41.3 — 2026-12-29
 
 Tezlik: chek navbati indeksi, yordamchi so'rovi kassani sekinlashtirmaydi
