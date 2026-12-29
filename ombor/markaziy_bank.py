@@ -5,7 +5,8 @@ Do'kon internetsiz ham ishlashi kerak, shuning uchun:
 * kurs **kuniga bir marta, soat 9:00 da** so'raladi va bazaga yoziladi (`DollarKursi`),
   kun bo'yi o'sha ishlatiladi; 9:00 gacha kechagisi turadi;
 * so'rov orqa fonda ketadi — hech bir sahifa bank javobini kutmaydi;
-* olib bo'lmasa soatiga bir marta yana uriniladi, ungacha oxirgi olingan kurs
+* bank sayti javob bermasa o'sha kunning rasmiy kursi goldenpages.uz dan olinadi (`zaxiradan_sora`);
+* u ham bo'lmasa soatiga bir marta yana uriniladi, ungacha oxirgi olingan kurs
   sanasi bilan ko'rsatiladi. Kassir kursni baribir qo'lda yozib qo'ya oladi.
 
 Bank JSON i bitta ro'yxat qaytaradi:
@@ -13,6 +14,7 @@ Bank JSON i bitta ro'yxat qaytaradi:
 """
 import json
 import logging
+import re
 import threading
 import time
 from datetime import timedelta
@@ -27,6 +29,11 @@ from django.utils import timezone
 from .models import DollarKursi
 
 MANZIL = "https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/"
+# Markaziy bank kursini sanasi bilan ko'chirib beradi. Xalqaro kurs saytlari yaramaydi: ular rasmiy
+# kursdan 150-200 so'm farq qiladi.
+ZAXIRA_MANZIL = "https://www.goldenpages.uz/uz/kurs/"
+ZAXIRA_NAQSH = re.compile(r"Bugungi (\d\d\.\d\d\.\d{4}) kunda dollar \(USD\) kursi (\d[\d\s]*(?:[.,]\d+)?) so")
+ZAXIRA_FARQ = Decimal("0.10")           # oxirgi kursdan bundan ko'p farq qilsa sahifa noto'g'ri o'qilgan
 SOAT = 9                                # shu soatdan keyin bugungi kurs so'raladi
 KUTISH = 20                             # soniya — orqa fonda, kassirga ta'sir qilmaydi
 TEKSHIRUV = 60                          # soniya — vaqti kelganini bazadan shuncha oraliqda tekshiramiz
@@ -54,6 +61,25 @@ def bankdan_sora():
     return kurs if kurs > 0 else None
 
 
+def zaxiradan_sora(sana):
+    """Bank javob bermaganda: shu kunning rasmiy kursi yoki None. Sanasi boshqa kurs olinmaydi."""
+    try:
+        with urlopen(ZAXIRA_MANZIL, timeout=KUTISH) as javob:
+            topildi = ZAXIRA_NAQSH.search(javob.read(5_000_000).decode("utf-8", "replace"))
+        if not topildi or topildi[1] != f"{sana:%d.%m.%Y}":
+            raise ValueError(f"{sana} kursi sahifada yo'q")
+        kurs = Decimal(re.sub(r"\s", "", topildi[2]).replace(",", ".")).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP)
+        oldingi = DollarKursi.objects.filter(kurs__gt=0).order_by("-sana").first()
+        if kurs <= 0 or (oldingi and abs(kurs - oldingi.kurs) > oldingi.kurs * ZAXIRA_FARQ):
+            raise ValueError(f"shubhali kurs: {kurs}")
+    except (OSError, ValueError, InvalidOperation) as xato:
+        logger.warning("Zaxira manbadan kurs olinmadi: %s", xato)
+        return None
+    logger.warning("Dollar kursi zaxira manbadan olindi: %s", kurs)
+    return kurs
+
+
 def _navbatni_ol(hozir):
     """Hozir so'rash shu jarayonga tegadimi. Hostda uchta jarayon bor — bankka bittasi boradi."""
     yozuvlar = DollarKursi.objects.filter(sana=hozir.date())
@@ -67,7 +93,7 @@ def _navbatni_ol(hozir):
 
 
 def _olib_yoz(sana):
-    kurs = bankdan_sora()
+    kurs = bankdan_sora() or zaxiradan_sora(sana)
     if kurs:
         DollarKursi.objects.filter(sana=sana).update(kurs=kurs)
     return kurs

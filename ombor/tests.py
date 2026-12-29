@@ -11,7 +11,7 @@ from config.sinov import KirganTest, tarozili
 from django.urls import reverse
 
 from .kod import ichki_shtrix, nazorat_raqami, topish
-from .markaziy_bank import bank_kursi, bankdan_sora, kunlik_yangila
+from .markaziy_bank import bank_kursi, bankdan_sora, kunlik_yangila, zaxiradan_sora
 from .models import Birlik, DollarKursi, HarakatTuri, Mahsulot, OmborHarakati
 from .xizmat import oxirgi_kurs
 
@@ -358,11 +358,13 @@ class DollarKursiTest(KirganTest):
     Sinovlar tarmoqqa chiqmaydi: `bankdan_sora()` almashtiriladi.
     """
 
-    def olish(self, kun, soat, kurs, daqiqa=0):
+    def olish(self, kun, soat, kurs, daqiqa=0, zaxira=None):
         """Dekabrning shu kuni va soatida navbatdagi so'rov keldi. Bankka necha marta borilganini qaytaradi."""
         hozir = timezone.make_aware(datetime(2026, 12, kun, soat, daqiqa))
-        with patch("ombor.markaziy_bank.bankdan_sora", return_value=kurs and Decimal(kurs)) as bank:
+        with (patch("ombor.markaziy_bank.bankdan_sora", return_value=kurs and Decimal(kurs)) as bank,
+              patch("ombor.markaziy_bank.zaxiradan_sora", return_value=zaxira and Decimal(zaxira)) as z):
             kunlik_yangila(fon=False, hozir=hozir)
+        self.assertEqual(z.called, bank.called and not kurs)    # zaxira faqat bank javob bermasa
         # auto_now haqiqiy soatni yozadi — sinovdagi vaqtga keltiramiz
         if bank.called:
             DollarKursi.objects.filter(sana=hozir.date()).update(urinish=hozir)
@@ -387,6 +389,27 @@ class DollarKursiTest(KirganTest):
         self.assertEqual(self.olish(28, 9, "12200", daqiqa=40), 0)
         self.assertEqual(self.olish(28, 10, "12200"), 1)
         self.assertEqual(bank_kursi().kurs, 12200)
+
+    def test_bank_javob_bermasa_zaxira_manba(self):
+        self.assertEqual(self.olish(29, 9, None, zaxira="12254"), 1)
+        self.assertEqual(bank_kursi().kurs, 12254)
+        self.assertEqual(self.olish(29, 11, "12300"), 0)        # kun bo'yi o'sha
+
+    def test_zaxira_sahifasi_oqiladi(self):
+        def oqi(matn, sana=date(2026, 12, 29)):
+            with patch("ombor.markaziy_bank.urlopen") as ochish:
+                ochish.return_value.__enter__.return_value.read.return_value = matn.encode("utf-8")
+                return zaxiradan_sora(sana)
+        sahifa = '"text":"Bugungi 29.12.2026 kunda dollar (USD) kursi %s so\'mni (UZS) tashkil etadi"'
+        self.assertEqual(oqi(sahifa % "12 253.71"), 12254)
+        self.assertEqual(oqi(sahifa % "12\xa0253,71"), 12254)
+        self.assertIsNone(oqi(sahifa % "12 253.71", date(2026, 12, 30)))     # kechagi kurs bugungi bo'lib qolmasin
+        self.assertIsNone(oqi("<h1>Sahifa o'zgargan</h1>"))
+        DollarKursi.objects.create(sana=date(2026, 12, 28), kurs=Decimal("12186"))
+        self.assertEqual(oqi(sahifa % "12 253.71"), 12254)
+        self.assertIsNone(oqi(sahifa % "1 225.37"))
+        with patch("ombor.markaziy_bank.urlopen", side_effect=TimeoutError):
+            self.assertIsNone(zaxiradan_sora(date(2026, 12, 29)))
 
     @override_settings(KURS_OLISH=True)
     def test_sahifa_va_yordamchi_bankni_kutmaydi(self):
