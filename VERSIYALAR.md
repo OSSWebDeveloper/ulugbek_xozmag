@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.41.3 — 2026-12-29
+
+Tezlik: chek navbati indeksi, yordamchi so'rovi kassani sekinlashtirmaydi
+
 ## 3.41.2 — 2026-12-29
 
 Savat − / + tezroq: bosishlar birga saqlanadi, kassa yordamchisi bazani band qilmaydi
