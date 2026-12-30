@@ -25,6 +25,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Max, Sum
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 
@@ -757,6 +758,8 @@ def qollash(imp):
 
         if not natija["kalitlar"]:
             raise ImportXatosi("Qo'llanadigan chek yo'q — hammasi xato yoki avval kiritilgan.")
+        # pk faqat o'sadi: bundan kattasi — importdan keyin yozilgan to'lov (sanasi eski bo'lsa ham)
+        natija["tolov_chegara"] = Tolov.objects.aggregate(m=Max("pk"))["m"] or 0
         imp.natija = natija
         imp.holat = ChekImport.QOLLANDI
         imp.qollangan = timezone.now()
@@ -783,13 +786,32 @@ def bekor_toqnashuvlari(imp):
     for pk in (QarzQator.objects.filter(qarz_id__in=q_ids, qaytarilgan__gt=0)
                .values_list("qarz_id", flat=True).distinct()):
         sabab.append(f"qarz #{pk} da tovar qaytarilgan")
-    sabab += [f"{ism} allaqachon pul to'lagan" for ism in _tolab_bolganlar(n)]
+    sabab += [f"{ism} allaqachon pul to'lagan" for ism in _tolab_bolganlar(imp)]
     return sorted(set(sabab))
 
 
-def _tolab_bolganlar(natija):
-    """Import o'chsa balansi manfiyga tushadigan qarzdorlar ismlari."""
+def _keyin_tolaganlar(imp):
+    """Import qo'llangandan keyin pul to'laganlar: {(qarzdor id, dollarmi)}. Qaytarib berilgan
+    pul (manfiy to'lov) ayriladi."""
+    from ombor.models import Valyuta
+    from qarz.models import Tolov
+    n = imp.natija or {}
+    ozi = n.get("tolovlar", [])
+    # Eski importlarda chegara yozilmagan: o'z to'lovining pk si, u ham bo'lmasa qo'llangan vaqt
+    chegara = n.get("tolov_chegara", max(ozi, default=None))
+    keyin = (Tolov.objects.filter(pk__gt=chegara) if chegara is not None
+             else Tolov.objects.filter(sana__gt=imp.qollangan))
+    yigindi = (keyin.exclude(pk__in=ozi).order_by()
+               .values("qarzdor", "valyuta").annotate(s=Sum("summa")))
+    return {(y["qarzdor"], y["valyuta"] == Valyuta.DOLLAR)
+            for y in yigindi if y["s"] >= Decimal("0.01")}
+
+
+def _tolab_bolganlar(imp):
+    """Keyin pul to'lagan va import o'chsa balansi manfiyga tushadigan qarzdorlar ismlari.
+    Importdan oldingi avans (manfiy balans) to'sqinlik qilmaydi."""
     from qarz.models import Qarz, Qarzdor, Tolov
+    natija, tolagan = imp.natija or {}, _keyin_tolaganlar(imp)
     orqaga = defaultdict(lambda: [Decimal("0"), Decimal("0")])     # [so'm, dollar]
     for q in Qarz.objects.filter(pk__in=natija.get("qarzlar", [])):
         orqaga[q.qarzdor_id][0] -= q.sof_jami
@@ -798,8 +820,9 @@ def _tolab_bolganlar(natija):
         orqaga[t.qarzdor_id][int(t.dollarmi)] += t.summa
     sent = Decimal("0.01")     # SQLite yig'indisidagi mayda xato manfiy bo'lib ko'rinmasin
     return [q.toliq_ism for q in Qarzdor.objects.filter(pk__in=orqaga)
-            if any(f < 0 and (b + f).quantize(sent) < 0
-                   for b, f in zip((q.balans, q.balans_dollar), orqaga[q.pk]))]
+            if any(f < 0 and (q.pk, dollarmi) in tolagan and (b + f).quantize(sent) < 0
+                   for dollarmi, (b, f) in enumerate(
+                       zip((q.balans, q.balans_dollar), orqaga[q.pk])))]
 
 
 def bekor_qil(imp):

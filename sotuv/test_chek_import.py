@@ -332,6 +332,59 @@ class ChekImportTest(KirganTest):
         self.assertContains(r, 'Import bekor qilindi')
         self.assertEqual(self.karimov.balans, 0)
 
+    def qarz_importi(self, chek=1):
+        imp = self.qoralama([satr(KUN1, chek, "Qarz", "Sement M400", 1, 65000,
+                                  familiya="Karimov", ism="Anvar")])
+        self.amal(imp, 'qollash')
+        imp.refresh_from_db()
+        return imp
+
+    def bekor_holati(self, imp):
+        self.amal(imp, 'bekor')
+        imp.refresh_from_db()
+        return imp.holat
+
+    def test_undo_allowed_for_debtor_with_older_advance(self):
+        Tolov.objects.create(qarzdor=self.karimov, summa=100000)
+        self.assertEqual(self.bekor_holati(self.qarz_importi()), ChekImport.BEKOR)
+        self.assertEqual(self.karimov.balans, -100000)
+
+    def test_undo_blocked_for_advance_debtor_who_paid_later(self):
+        Tolov.objects.create(qarzdor=self.karimov, summa=10000)
+        imp = self.qarz_importi()
+        Tolov.objects.create(qarzdor=self.karimov, summa=55000)
+        self.assertEqual(self.bekor_holati(imp), ChekImport.QOLLANDI)
+
+    def test_undo_blocked_after_back_dated_payment(self):
+        imp = self.qarz_importi()
+        t = Tolov.objects.create(qarzdor=self.karimov, summa=65000)
+        Tolov.objects.filter(pk=t.pk).update(sana=timezone.now() - timedelta(days=400))
+        self.assertEqual(self.bekor_holati(imp), ChekImport.QOLLANDI)
+
+    def test_undo_allowed_when_later_payment_was_given_back(self):
+        Tolov.objects.create(qarzdor=self.karimov, summa=100000)
+        imp = self.qarz_importi()
+        Tolov.objects.create(qarzdor=self.karimov, summa=5000)
+        Tolov.objects.create(qarzdor=self.karimov, summa=-5000)     # tovar qaytdi, pul qaytarildi
+        self.assertEqual(self.bekor_holati(imp), ChekImport.BEKOR)
+
+    def test_undo_ignores_later_payment_in_other_currency(self):
+        Tolov.objects.create(qarzdor=self.karimov, summa=100000)
+        imp = self.qarz_importi()
+        Qarz.objects.create(qarzdor=self.karimov, jami_dollar=20, yakunlangan=True)
+        Tolov.objects.create(qarzdor=self.karimov, summa=20, valyuta='dollar')
+        self.assertEqual(self.bekor_holati(imp), ChekImport.BEKOR)
+
+    def test_undo_of_import_applied_before_payment_mark_was_stored(self):
+        Tolov.objects.create(qarzdor=self.karimov, summa=100000)
+        imp = self.qarz_importi()
+        imp.natija.pop('tolov_chegara', None)
+        imp.save(update_fields=['natija'])
+        t = Tolov.objects.create(qarzdor=self.karimov, summa=5000)
+        self.assertEqual(self.bekor_holati(imp), ChekImport.QOLLANDI)
+        t.delete()
+        self.assertEqual(self.bekor_holati(imp), ChekImport.BEKOR)
+
     def test_undo_keeps_debtor_used_later(self):
         imp = self.qoralama(self.asosiy_fayl())
         self.amal(imp, 'qollash')
