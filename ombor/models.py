@@ -624,6 +624,21 @@ class NakladnoyQator(models.Model):
     def tayyor(self):
         return self.chiqarilgan or self.tasdiqlangan
 
+    @property
+    def aylantirildi(self):
+        """PDF'dagi son olish birligidan sotuv birligiga ko'paytirilganmi."""
+        m = self.mahsulot
+        return bool(m and m.ikki_birlikmi and self.qoshiladi == self.miqdor * m.olish_miqdori)
+
+    @property
+    def hisobi(self):
+        """'3 rulon × 100 = 300 metr' — xodim son qayerdan chiqqanini ko'rsin."""
+        if not self.aylantirildi:
+            return ""
+        m = self.mahsulot
+        return (f"{tekis_matn(self.miqdor)} {m.olish_birligi} × {tekis_matn(m.olish_miqdori)} = "
+                f"{tekis_matn(self.qoshiladi)} {m.birlik}")
+
 
 class NakladnoyEtiketka(models.Model):
     """PDF kirimdagi hamma tovar shtrixlarini bir yo'la chiqarish (`ombor/nakladnoy_etiketka.py`).

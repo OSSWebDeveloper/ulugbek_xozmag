@@ -83,6 +83,7 @@
               <span class="nishon {% if q.moslik == 'aniq' %}yashil{% else %}kok{% endif %}">{{ q.get_moslik_display }}</span>
               {% if not q.mahsulot.faol %}<span class="nishon">yashirilgan</span>{% endif %}
               {% if n.holat == 'qoralama' %}<div class="sust">Hozir omborda: {{ q.mahsulot.qoldiq_toliq }}</div>{% endif %}
+              {% if q.hisobi %}<div class="sust">Hisobi: <b>{{ q.hisobi }}</b></div>{% endif %}
               {% if q.oldin %}<div class="sust">Shu hujjat bilan oldin {{ q.oldin|tekis }} {{ q.mahsulot.birlik }} kirgan — ustiga yoziladi.</div>{% endif %}
               {% if q.takror %}<div class="ogoh-yozuv"><b>Takror?</b> {{ q.takror }}</div>{% endif %}
               {% if q.ogohlantirish %}<div class="ogoh-yozuv">{{ q.ogohlantirish }}</div>{% endif %}

@@ -63,7 +63,7 @@ Tovarni qaytarish: chek pastidagi shtrixni skanerlash yoki «Sotuvlar» dan kuni
 - Kirim: nechta kelgani, «Omborga qo'shish» yoki «Qo'shish va etiketka».
 - Bir birlikda kelib boshqasida sotiladigan tovar (1 rulon = 100 metr): formada «Mahsulot boshqa birlikda keladi» yoqiladi. Qoldiq doim sotuv birligida. Kirimda qaysi birlikda yozilayotganini tanlashga e'tibor kerak.
 - Narx o'zgarsa: qalamcha, yangi narx, «Saqlash». Kilolab sotiladigan tovar bo'lsa, keyin «Taroziga yuborish» ham shart, aks holda tarozi eski narxni bosadi.
-- «PDF'dan kirim»: yetkazib beruvchining asl PDF fayli yuklanadi (rasm yoki skaner bo'lmaydi), nomi mos kelmagan qatorlar tepada turadi, tekshirib «Omborga saqlash». Bitta PDF ikki marta yuklansa ustiga yoziladi, ikki marta qo'shilmaydi. Adashilsa: «PDF kirimlar» → hujjat → «Bekor qilish».
+- «PDF'dan kirim»: yetkazib beruvchining asl PDF fayli yuklanadi (rasm yoki skaner bo'lmaydi), nomi mos kelmagan qatorlar tepada turadi, tekshirib «Omborga saqlash». Tovarda «1 rulon = 100 metr» yozilgan bo'lsa PDF'dagi 3 rulon o'zi 300 metr bo'lib qo'shiladi (qatorda «Hisobi» ko'rinadi), aks holda avval tovarda olish birligi va nisbatini yozish kerak. Bitta PDF ikki marta yuklansa ustiga yoziladi, ikki marta qo'shilmaydi. Adashilsa: «PDF kirimlar» → hujjat → «Bekor qilish».
 - «Excel'dan yangilash»: fayl avval tekshiriladi, ombor «Qo'llash» bosilguncha o'zgarmaydi, keyin «Yangilanishlar» dan bekor qilsa bo'ladi. Ustunlar: Kod, Tovar nomi, Birlik, Qoldiq, Narxi, Valyuta. Faylda yo'q ustun o'zgarmaydi.
 - «Omborni Excel'ga yuklab olish»: hozirgi filtr bo'yicha ro'yxat.
 - «Chiziq»: tovar shu songa tushsa ro'yxatda rangi o'zgaradi, SMS yoqilgan bo'lsa egasiga xabar boradi.

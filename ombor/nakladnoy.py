@@ -7,8 +7,9 @@ Tovar uch bosqichda topiladi:
   3. topilmasa — o'xshashlari **taklif** qilinadi, lekin o'zi tanlanmaydi: noto'g'ri tovarga
      tushgan kirimni keyin topish qiyin. Xodim bir marta tanlaydi, keyingi safar 1-bosqich ishlaydi.
 
-Faqat son qo'shiladi, narxlarga tegilmaydi. Qoldiq doim sotuv birligida: birlik mos kelmasa
-yoki tovar qadoqda olinib donalab sotilsa qator tasdiq kutadi.
+Faqat son qo'shiladi, narxlarga tegilmaydi. PDF'dagi son **olish birligida** keladi, qoldiq esa
+doim sotuv birligida: tovarda «1 rulon = 100 metr» yozilgan bo'lsa 3 rulon o'zi 300 metr bo'lib
+qo'shiladi (`miqdorni_top`). Birligi tushunarsiz qatorgina tasdiq kutadi.
 
 Shu hujjat qayta yuklansa **ustiga yoziladi**: faqat oldingi kirimdan farqi qo'shiladi, yangi
 PDF'da yo'q tovarlar oldingidek qoladi. Boshqa hujjat yoki qo'lda kirim bilan takrorlansa
@@ -147,16 +148,47 @@ def _faylga(qatorlar):
 
 # ---------- Miqdor ----------
 
+# PDF'larda uchraydigan qisqartmalar (nuqta va bo'sh joysiz yoziladi)
+PDF_BIRLIKLARI = {
+    Birlik.DONA: {"штук", "штука", "штуки", "sht", "dn"},
+    Birlik.PACHKA: {"пач", "пачка", "пачки", "пачек", "упак", "упаковка", "уп", "upak", "up", "pach"},
+    Birlik.RULON: {"рул", "рулон", "рулона", "рулонов", "рулоны", "rul"},
+    Birlik.QOP: {"мешок", "мешка", "мешков", "меш"},
+    Birlik.QUTI: {"коробка", "коробки", "коробок", "кор"},
+    Birlik.LIST: {"лист", "листа", "листов"},
+    Birlik.BLOK: {"блок", "блока", "блоков"},
+    Birlik.METR: {"погм", "пм", "мп", "метров", "метра"},
+    Birlik.KVM: {"м2", "м²", "m2", "квм", "kvm"},
+    Birlik.TONNA: {"т", "тн", "тонна", "тонн"},
+}
+_PDF_SOZI = {s: b.value for b, sozlar in PDF_BIRLIKLARI.items() for s in sozlar}
+OLCHOVLI = (Birlik.KG, Birlik.METR, Birlik.LITR, Birlik.TONNA, Birlik.KVM)
+
+
+def pdf_birligi(matn):
+    """PDF'dagi birlik -> Birlik qiymati | None (yozilmagan yoki notanish)."""
+    return birlikni_ani(matn) or _PDF_SOZI.get(re.sub(r"[\s./]", "", matn or "").lower())
+
+
 def miqdorni_top(m, q):
-    """PDF'dagi son -> (sotuv birligidagi miqdor, ogohlantirish)."""
-    miqdor, b = q.miqdor, birlikni_ani(q.birlik)
+    """PDF'dagi son -> (sotuv birligidagi miqdor, ogohlantirish).
+
+    Mol olish birligida keladi, shuning uchun o'zi aylantiriladi. «шт» ham olish birligi deb
+    olinadi: yetkazib beruvchilar rulon va pachkani ham «шт» deb yozadi.
+    """
+    miqdor, b = q.miqdor, pdf_birligi(q.birlik)
+    yozilgan = q.birlik.strip()
     if m.ikki_birlikmi:
-        if b == m.olish_birligi:
-            return m.sotuvga_aylantir(miqdor, b), ""
-        return miqdor, (f"{m.birlik_qoidasi}. PDF'dagi {tekis_matn(miqdor)} {q.birlik} — "
-                        f"{m.olish_birligi}mi yoki {m.birlik}mi? Qo'shiladigan {m.birlik} sonini tekshiring.")
-    if b and b != m.birlik:
-        return miqdor, f"PDF'da «{q.birlik}», omborda «{m.birlik}» — miqdorni tekshiring."
+        if b == m.birlik and b != Birlik.DONA:      # «300 м» — sotuv birligida yozilgan
+            return miqdor, ""
+        aylangan = m.sotuvga_aylantir(miqdor, m.olish_birligi)
+        if b in (m.olish_birligi, Birlik.DONA) or not yozilgan:
+            return aylangan, ""
+        gap = f"PDF'da «{yozilgan}», omborda {m.birlik_qoidasi} — qo'shiladigan {m.birlik} sonini tekshiring."
+        return (miqdor if b in OLCHOVLI else aylangan), gap
+    if yozilgan and b != m.birlik:
+        return miqdor, (f"PDF'da «{yozilgan}», omborda «{m.birlik}» — miqdorni tekshiring. Tovar boshqa "
+                        f"birlikda kelsa, uning sahifasida «1 … = … {m.birlik}» ni yozib qo'ying.")
     return miqdor, ""
 
 
@@ -164,9 +196,12 @@ def tovarni_qoy(q, m, moslik, koef=None):
     """Qatorga tovar biriktiradi va miqdorini hisoblaydi (saqlamaydi)."""
     q.mahsulot, q.moslik = m, moslik
     q.qoshiladi, q.ogohlantirish = miqdorni_top(m, q)
-    # Oldin xodim «1 pachka = 100 dona» deb tasdiqlagan bo'lsa qayta so'ralmaydi. Faqat birligi
-    # noaniq qatorda va butun nisbatda: 40 o'rniga 33 dona kelgani bir martalik tuzatish, qoida emas.
-    if q.ogohlantirish and koef and koef == koef.to_integral_value() and (
+    # Oldin xodim «1 pachka = 100 dona» deb tasdiqlagan (yoki «шт» aynan dona deb tuzatgan) bo'lsa
+    # shu qoladi. Faqat birligi noaniq qatorda va butun nisbatda: 40 o'rniga 33 dona kelgani bir
+    # martalik tuzatish, qoida emas.
+    noaniq = q.ogohlantirish or (m.ikki_birlikmi and m.olish_birligi != Birlik.DONA
+                                 and pdf_birligi(q.birlik) in (Birlik.DONA, None))
+    if noaniq and koef and koef == koef.to_integral_value() and (
             not m.ikki_birlikmi or koef in (1, m.olish_miqdori)):
         q.qoshiladi, q.ogohlantirish = (q.miqdor * koef).quantize(Decimal("0.001")), ""
     q.tasdiqlangan = not q.ogohlantirish
@@ -292,7 +327,7 @@ def _yangi_tovar(q):
         raise NakladnoyXatosi(f"«{q.nom}» nomli tovar omborda bor — ro'yxatdan tanlang.")
     if keyingi_kod() is None:
         raise NakladnoyXatosi("Bo'sh kod qolmadi (99999 to'lgan).")
-    m = Mahsulot(nom=q.nom[:120], birlik=birlikni_ani(q.birlik) or Birlik.DONA)
+    m = Mahsulot(nom=q.nom[:120], birlik=pdf_birligi(q.birlik) or Birlik.DONA)
     m.save()                    # kod: oxirgisidan keyingisi
     return m
 
@@ -371,7 +406,8 @@ def qollash(n, kim=""):
         if farq:
             q, kw = qlar[0], {}
             if len(qlar) == 1 and not eski and q.qoshiladi != q.miqdor:
-                kw = {"kiritilgan_miqdor": q.miqdor, "kiritilgan_birlik": birlikni_ani(q.birlik) or ""}
+                kw = {"kiritilgan_miqdor": q.miqdor, "kiritilgan_birlik":
+                      m.olish_birligi if q.aylantirildi else pdf_birligi(q.birlik) or ""}
             qoldiq = _ozgartir(m, farq, HarakatTuri.KIRIM if farq > 0 else HarakatTuri.TUZATISH,
                                f"{izoh}, {nechta}" if eski else izoh, **kw)
             if qoldiq is None:

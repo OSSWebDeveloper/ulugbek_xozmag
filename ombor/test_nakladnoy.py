@@ -291,14 +291,60 @@ class KirimTest(KirganTest):
             _, q2 = self.bitta(nom="Zaglushka knal Best 100")
         self.assertEqual((q2.mahsulot, q2.moslik, q2.tasdiqlangan), (self.m, "eslangan", True))
 
-    def test_qadoqli_tovar_birligi_soraladi_keyin_eslab_qoladi(self):
+    def test_olish_birligidan_sotuv_birligiga_ozi_aylanadi(self):
+        m = Mahsulot.objects.create(nom="Plyonka 200 mkr", birlik="metr", olish_birligi="rulon",
+                                    olish_miqdori=100)
+        for birlik in ("рулон", "рул.", "Рул", "шт", ""):
+            n, q = self.bitta(nom="Plyonka 200 mkr", soni="3", birlik=birlik)
+            self.assertEqual((q.qoshiladi, q.tasdiqlangan, q.ogohlantirish), (300, True, ""), birlik)
+            self.assertEqual(q.hisobi, "3 rulon × 100 = 300 metr")
+            n.delete()
+        n, q = self.bitta(nom="Plyonka 200 mkr", soni="3")
+        self.assertContains(self.client.get(reverse("ombor:nakladnoy", args=[n.pk])), "3 rulon × 100 = 300 metr")
+        nk.qollash(n)
+        m.refresh_from_db()
+        self.assertEqual(m.qoldiq, 300)
+        self.assertEqual(m.harakatlar.get().korinish, "3 rulon = 300 metr")
+
+    def test_sotuv_birligida_yozilgani_kopaytirilmaydi(self):
+        Mahsulot.objects.create(nom="Plyonka 200 mkr", birlik="metr", olish_birligi="rulon",
+                                olish_miqdori=100)
+        for birlik in ("м", "пог. м", "м.п."):
+            n, q = self.bitta(nom="Plyonka 200 mkr", soni="300", birlik=birlik)
+            self.assertEqual((q.qoshiladi, q.tasdiqlangan, q.hisobi), (300, True, ""), birlik)
+            n.delete()
+
+    def test_tushunarsiz_birlik_tasdiq_soraydi(self):
+        Mahsulot.objects.create(nom="Plyonka 200 mkr", birlik="metr", olish_birligi="rulon",
+                                olish_miqdori=100)
+        Mahsulot.objects.create(nom="Mix 70", birlik="kg")
+        for nom, birlik, qoshiladi in (("Plyonka 200 mkr", "кг", 4), ("Plyonka 200 mkr", "коробка", 400),
+                                       ("Mix 70", "пач", 4), ("Mix 70", "бухта", 4)):
+            n, q = self.bitta(nom=nom, soni="4", birlik=birlik)
+            self.assertEqual((q.qoshiladi, q.tasdiqlangan), (qoshiladi, False), (nom, birlik))
+            self.assertIn(birlik, q.ogohlantirish)
+            n.delete()
+
+    def test_sht_dona_deb_tuzatilsa_eslab_qoladi(self):
+        g = Mahsulot.objects.create(nom="Bolt 8", birlik="dona", olish_birligi="pachka", olish_miqdori=100)
+        n, q = self.bitta(nom="Bolt 8", soni="30")
+        self.assertEqual(q.qoshiladi, 3000)
+        self.client.post(reverse("ombor:nakladnoy_qator", args=[q.pk]), {"amal": "saqla", "qoshiladi": "30"})
+        nk.qollash(n)
+        g.refresh_from_db()
+        self.assertEqual(g.qoldiq, 30)
+        with patch.object(nk, "bir_hujjat", return_value=Nakladnoy.objects.none()):
+            _, q = self.bitta(nom="Bolt 8", soni="50")
+        self.assertEqual((q.qoshiladi, q.tasdiqlangan), (50, True))
+        with patch.object(nk, "bir_hujjat", return_value=Nakladnoy.objects.none()):
+            _, q = self.bitta(nom="Bolt 8", soni="2", birlik="пач")     # aniq pachka — baribir ko'payadi
+        self.assertEqual((q.qoshiladi, q.tasdiqlangan), (200, True))
+
+    def test_qadoqli_tovar_ozi_aylanadi_keyin_ham(self):
         g = Mahsulot.objects.create(nom="Gvozd 50", birlik="dona", olish_birligi="pachka",
                                     olish_miqdori=100)
         n, q = self.bitta(nom="Gvozd 50", soni="2")
-        self.assertEqual((q.mahsulot, q.qoshiladi, q.tasdiqlangan), (g, 2, False))
-        self.assertIn("1 pachka = 100 dona", q.ogohlantirish)
-        self.client.post(reverse("ombor:nakladnoy_qator", args=[q.pk]),
-                         {"amal": "saqla", "qoshiladi": "200"})
+        self.assertEqual((q.mahsulot, q.qoshiladi, q.tasdiqlangan), (g, 200, True))
         nk.qollash(n)
         g.refresh_from_db()
         self.assertEqual(g.qoldiq, 200)
@@ -310,7 +356,7 @@ class KirimTest(KirganTest):
         g = Mahsulot.objects.create(nom="Gvozd 50", birlik="dona", olish_birligi="pachka",
                                     olish_miqdori=100)
         for nom, soni, tuzatilgan, keyin in (("Zaglushka kanal Best 100", "40", 33, (40, True)),
-                                             ("Gvozd 50", "2", 195, (2, False))):
+                                             ("Gvozd 50", "2", 195, (200, True))):
             n, q = self.bitta(nom=nom, soni=soni)
             q.qoshiladi, q.tasdiqlangan = tuzatilgan, True      # kam keldi
             q.save()
