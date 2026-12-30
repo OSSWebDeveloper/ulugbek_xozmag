@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.45.3 — 2026-12-30
+
+Sotuv narxi yozilmagan, pachkalab olinadigan tovar sof foydani katta minusga tushirmaydi: hisobga kirmaganlar ro'yxatida ko'rinadi
+
 ## 3.45.2 — 2026-12-30
 
 Internet uzilsa skanerlangan tovar chekdan tushib qolmaydi. Sof foyda, Excel yangilash va chek importini bekor qilishdagi xatolar tuzatildi, katta Excel tezlashdi
