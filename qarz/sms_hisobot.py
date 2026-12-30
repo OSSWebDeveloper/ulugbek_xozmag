@@ -61,7 +61,7 @@ def ombor_puli(kurs=None):
     buzadi, shuning uchun hech qaysi summaga kirmaydi, nomi ko'rsatiladi.
 
     Kelish narxi yozilmagan yoki sotuv narxiga to'g'ri kelmaydigan (valyutasi adashgan) tovar kelish
-    summasiga kirmaydi, `kirmagan` da sanaladi. Butun qadoqqa yozilgan narx qadoqdagi songa bo'linadi."""
+    summasiga kirmaydi, `kirmagan` da sanaladi (sotuv narxi yo'q qadoqli tovar ham). Butun qadoqqa yozilgan narx qadoqdagi songa bo'linadi."""
     kurs = kurs or TAXMINIY_KURS
     kelish, sotish = dict.fromkeys(Valyuta.values, NOL), dict.fromkeys(Valyuta.values, NOL)
     kirmagan, shubhali = 0, []

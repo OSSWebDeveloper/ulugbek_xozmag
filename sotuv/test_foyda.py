@@ -8,6 +8,7 @@ from django.utils import timezone
 from config.sinov import KirganTest
 from ombor.models import Mahsulot
 from qarz.models import Hudud, Qarz, Qarzdor, QarzQator, Tolov
+from qarz.sms_hisobot import ombor_puli
 from sotuv.foyda import hisobla
 from sotuv.models import Sotuv, SotuvQator
 
@@ -83,6 +84,30 @@ class FoydaTests(KirganTest):
         self.sotuv([(kabel, 10)], 55000)
         h = self.hisob()
         self.assertEqual((h["tannarx"], h["foyda"], h["qadoqli_soni"]), (40000, 15000, 1))
+
+    def test_sotuv_narxi_yoq_qadoqli_tovar_chiqariladi(self):
+        """270 000 butun pachkaniki (27 kg) bo'lsa ham 1 kg niki deb olinib, foyda katta minus chiqardi."""
+        qum = self.tovar("Qum", birlik="kg", olish_birligi="pachka", olish_miqdori=27,
+                         narx=0, kelish_narxi=270000, kelish_valyutasi="som")
+        self.sotuv([(qum, 10)], 120000)
+        self.sotuv([(self.som, 1), (qum, 1)], 42000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["chiqarilgan"]), (30000, 10000, 132000))
+        self.assertEqual(h["kirmagan_soni"], 1)
+        self.assertIn("sotuv narxi", h["kirmagan"][0][1])
+        # Ombor puli (egasining SMS i) ham 100 kg ni 270 000 dan hisoblamasin
+        pul = ombor_puli(KURS)
+        self.assertEqual((pul["kelish"]["som"], pul["kirmagan"]), (2000000, 1))
+        # Qatorning o'zida narx yozilgan bo'lsa odatdagidek bo'linadi
+        SotuvQator.objects.filter(mahsulot=qum).update(narx=12000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["tannarx"], h["kirmagan_soni"]), (162000, 130000, 0))
+
+    def test_sotuv_narxi_yoq_bir_birlikli_tovar_avvalgidek(self):
+        mix = self.tovar("Mix", narx=0, kelish_narxi=8000, kelish_valyutasi="som")
+        self.sotuv([(mix, 2)], 20000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["kirmagan_soni"]), (20000, 4000, 0))
 
     def test_narxi_yoq_yoki_shubhali_tovar_chiqariladi(self):
         yoq = self.tovar("Narxsiz", narx=30000)

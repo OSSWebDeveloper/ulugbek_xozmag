@@ -13,6 +13,8 @@ joyida so'm va dollar avvalgidek alohida yuradi.
   rulon uchun yozilgan. Bunday narx qadoqdagi songa bo'linadi.
 * Kelish narxi yo'q yoki sotuv narxiga umuman to'g'ri kelmaydigan tovar hisobga
   kirmaydi: tushumdagi ulushi ham chiqariladi va ekranda alohida aytiladi.
+  Qadoqlab olinadigan, sotuv narxi yo'q tovar ham shunday: kelish narxi
+  qadoqnikimi yoki bittasinikimi, solishtirib bilib bo'lmaydi.
 """
 import re
 from collections import defaultdict
@@ -47,6 +49,8 @@ def birlik_tannarxi(m, narx, kurs):
         return None, False, "kelish narxi yozilmagan"
     kelish = _somda(m.kelish_narxi, m.kelish_valyutasi or m.valyuta, kurs)
     if not narx:
+        if m.ikki_birlikmi and m.olish_miqdori > 1:     # solishtiradigan narx yo'q
+            return None, False, "sotuv narxi yozilmagan: kelish narxi butun qadoqnikimi, bilib bo'lmaydi"
         return kelish, False, ""
     if ENG_KAM <= kelish / narx < ENG_KOP:
         return kelish, False, ""
