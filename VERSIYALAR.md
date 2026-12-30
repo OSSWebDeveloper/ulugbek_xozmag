@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.45.2 — 2026-12-30
+
+Internet uzilsa skanerlangan tovar chekdan tushib qolmaydi. Sof foyda, Excel yangilash va chek importini bekor qilishdagi xatolar tuzatildi, katta Excel tezlashdi
+
 ## 3.45.1 — 2026-12-29
 
 FAQ videosini istalgan joyiga surib ko'rish mumkin
