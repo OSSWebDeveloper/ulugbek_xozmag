@@ -19,7 +19,7 @@ import io
 import re
 from decimal import Decimal, InvalidOperation
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Case, IntegerField, OuterRef, ProtectedError, Q, Subquery, Value, When
 from django.db.models.functions import Length
 from django.utils import timezone
@@ -291,7 +291,7 @@ def qatorni_tekshir(xom):
                 holat[m] = tekshir(xom[m])
             except ValueError as e:
                 xatolar.append(f"{USTUN_NOMI[m]}: {e}")
-                holat[m] = str(xom[m]).strip()[:14]
+                holat[m] = str(xom[m]).strip()[:20]   # 14 dan uzuni xatoligicha qolsin
     if "olish_birligi" in xom:
         matn = str(xom["olish_birligi"] if xom["olish_birligi"] is not None else "").strip()
         b = birlikni_ani(matn) if matn else ""
@@ -474,8 +474,13 @@ def tahlil_qil(yangilanish, xom_qatorlar):
 
     qatorlar = [natija[i] for i in sorted(natija) if natija[i] is not None]
     if yangilanish.yoqlarini_yashir:
+        # Xato qator aytgan tovarga (kodi, bo'lmasa nomi bo'yicha) tegilmaydi. `ishlatilgan` dan
+        # alohida: to'g'ri qator shu tovarga baribir mos keladi.
+        xatodagi = [kod_boyicha.get(q.yangi.get("kod")) or nom_boyicha.get(q.yangi.get("nom"))
+                    for q in qatorlar if q.amal == Qator.XATO]
+        asralgan = ishlatilgan | {m.pk for m in xatodagi if m}
         for m in mahsulotlar:
-            if m.pk not in ishlatilgan and m.faol:
+            if m.pk not in asralgan and m.faol:
                 eski = mahsulot_holati(m)
                 qatorlar.append(Qator(amal=Qator.YASHIRILDI, mahsulot=m, kod=m.kod, eski=eski,
                                       yangi=eski | {"faol": False}))
@@ -603,6 +608,45 @@ def qator_formasi_uchun(qator):
     return asos | (qator.yangi or {})
 
 
+# Tuzatish formasida yo'q ustunlar; olish birligi va miqdori birga yuradi
+FORMASIZ = (("shtrix_kod",), *([("tarozi_kodi",)] if TAROZI else []),
+            ("olish_birligi", "olish_miqdori"))
+
+
+def _fayldagilar(qator):
+    """Qoralama qatoridagi fayldan kelgan formasiz qiymatlar -> (holat, ogohlantirishlar).
+
+    Tovarning o'zinikiga (yangi tovarda — boshlang'ich qiymatga) teng guruh olinmaydi: qator
+    boshqa tovarga ko'chsa, unga begona shtrix yoki bo'sh qiymat yozilmasin.
+    """
+    asos = qator.eski or (_bosh_holat() if qator.amal == Qator.YANGI else {})
+    holat, ogohlar = {}, []
+    for guruh in FORMASIZ:
+        bor = {m: qator.yangi[m] for m in guruh if m in (qator.yangi or {})}
+        if all(asos.get(m) == v for m, v in bor.items()):
+            continue
+        toza, xato, _ = qatorni_tekshir(bor)      # xato qatorda xom qiymat turgan bo'lishi mumkin
+        if xato:
+            ogohlar.append(f"{xato} — olinmadi")
+        else:
+            holat |= {m: toza[m] for m in bor}
+    return holat, ogohlar
+
+
+def _bandlik(boshqalar, maydon, qiymat, mahsulot):
+    """Qiymat qoralamaning boshqa qatorida yoki boshqa tovarda band bo'lsa — sababi."""
+    toqnash = [q for q in boshqalar.exclude(amal=Qator.YASHIRILDI)
+               if (q.yangi or {}).get(maydon) == qiymat]
+    if toqnash:
+        joy = f" ({toqnash[0].excel_qator}-qator)" if toqnash[0].excel_qator else ""
+        return f"«{qiymat}» qoralamaning boshqa qatorida ham bor{joy}."
+    egasi = Mahsulot.objects.filter(**{maydon: qiymat}).exclude(
+        pk=mahsulot.pk if mahsulot else None).first()
+    if egasi and not boshqalar.filter(mahsulot=egasi, amal=Qator.OZGARDI).exists():
+        return f"«{qiymat}» omborda boshqa tovarda band: {egasi.kod} {egasi.nom}."
+    return None
+
+
 def qatorni_yangila(qator, holat, ogoh=""):
     """Qoralamadagi qatorni yangi qiymatlar bilan qayta hisoblaydi.
 
@@ -611,6 +655,14 @@ def qatorni_yangila(qator, holat, ogoh=""):
     boshqalar = (qator.yangilanish.qatorlar.exclude(pk=qator.pk).exclude(amal=Qator.XATO)
                  .filter(chiqarilgan=False))
     mahsulot = _mos_mahsulot(holat)
+    fayldan, ogohlar = _fayldagilar(qator)
+    holat = fayldan | holat                       # formadagi maydonlar ustun
+    # Formada tuzatib bo'lmaydi — band shtrix/tarozi kodi olinmaydi, qator saqlanaveradi
+    for maydon in ("shtrix_kod", "tarozi_kodi"):
+        sabab = holat.get(maydon) and _bandlik(boshqalar, maydon, holat[maydon], mahsulot)
+        if sabab:
+            del holat[maydon]
+            ogohlar.append(f"{USTUN_NOMI[maydon]} {sabab[:-1]} — olinmadi")
     if mahsulot is not None:
         band = boshqalar.filter(mahsulot=mahsulot).exclude(amal=Qator.YASHIRILDI).first()
         if band:
@@ -627,21 +679,15 @@ def qatorni_yangila(qator, holat, ogoh=""):
             yangi["kod"] = _KodBeruvchi(set(Mahsulot.objects.values_list("kod", flat=True))
                                         | set(boshqalar.values_list("kod", flat=True))).ber()
     for maydon, nomi in (("kod", "Kod"), ("nom", "Nom")):
-        qiymat = yangi[maydon]
-        toqnash = [q for q in boshqalar.exclude(amal=Qator.YASHIRILDI)
-                   if (q.yangi or {}).get(maydon) == qiymat]
-        if toqnash:
-            joy = f" ({toqnash[0].excel_qator}-qator)" if toqnash[0].excel_qator else ""
-            return f"{nomi} «{qiymat}» qoralamaning boshqa qatorida ham bor{joy}."
-        egasi = Mahsulot.objects.filter(**{maydon: qiymat}).exclude(
-            pk=mahsulot.pk if mahsulot else None).first()
-        if egasi and not boshqalar.filter(mahsulot=egasi, amal=Qator.OZGARDI).exists():
-            return f"{nomi} «{qiymat}» omborda boshqa tovarda band: {egasi.kod} {egasi.nom}."
+        sabab = _bandlik(boshqalar, maydon, yangi[maydon], mahsulot)
+        if sabab:
+            return f"{nomi} {sabab}"
     with transaction.atomic():
         if mahsulot is not None:     # «yashirish»ga tushgan bo'lsa — qaytarib olinadi
             boshqalar.filter(mahsulot=mahsulot, amal=Qator.YASHIRILDI).delete()
         qator.mahsulot, qator.amal, qator.eski, qator.yangi = mahsulot, amal, eski, yangi
-        qator.kod, qator.xato, qator.ogohlantirish = yangi["kod"], "", ogoh[:300]
+        qator.kod, qator.xato = yangi["kod"], ""
+        qator.ogohlantirish = "; ".join(x for x in (ogoh, *ogohlar) if x)[:300]
         qator.chiqarilgan = False
         qator.save()
     return None
@@ -680,6 +726,25 @@ def _vaqtinchalik(i):
     return "~" + s
 
 
+def _ustunlarni_yoz(yozuvlar):
+    """[(obyekt, maydon nomlari), ...] — `bulk_update` o'rniga: har yozuvga oddiy UPDATE, bir xil
+    ustunlilar bitta `executemany` da. `bulk_update` ning CASE ifodasi 10 000 tovarda daqiqalab
+    ishlardi. U kabi save() va signallar chaqirilmaydi. Tranzaksiya ichida chaqiring."""
+    guruhlar = {}
+    for obj, maydonlar in yozuvlar:
+        if maydonlar:
+            guruhlar.setdefault((type(obj), tuple(maydonlar)), []).append(obj)
+    q = connection.ops.quote_name
+    with connection.cursor() as kursor:
+        for (model, nomlar), obyektlar in guruhlar.items():
+            maydonlar = [model._meta.get_field(n) for n in nomlar]
+            ustunlar = ", ".join(f"{q(f.column)} = %s" for f in maydonlar)
+            sql = f"UPDATE {q(model._meta.db_table)} SET {ustunlar} WHERE {q(model._meta.pk.column)} = %s"
+            kursor.executemany(sql, [
+                [f.get_db_prep_save(getattr(o, f.attname), connection) for f in maydonlar] + [o.pk]
+                for o in obyektlar])
+
+
 def _holatlarni_yoz(juftlar, izoh):
     """[(mahsulot, holat), ...] ni bazaga yozadi, qoldiq farqini tarixga yozadi.
 
@@ -692,7 +757,7 @@ def _holatlarni_yoz(juftlar, izoh):
     almashadigan = [m for m, h in juftlar if m.kod != h["kod"] or m.nom != h["nom"]]
     for i, m in enumerate(almashadigan):
         m.kod, m.nom = _vaqtinchalik(i), f"~{m.pk}~"
-    Mahsulot.objects.bulk_update(almashadigan, ["kod", "nom"], batch_size=500)
+    _ustunlarni_yoz([(m, ("kod", "nom")) for m in almashadigan])
     # Shtrix va tarozi kodi ham unique: almashadiganlari avval bo'shatiladi
     for maydon in ("shtrix_kod", "tarozi_kodi"):
         boshat = [m for m, h in juftlar
@@ -700,16 +765,18 @@ def _holatlarni_yoz(juftlar, izoh):
                   and getattr(m, maydon)]
         for m in boshat:
             setattr(m, maydon, None)
-        Mahsulot.objects.bulk_update(boshat, [maydon], batch_size=500)
+        _ustunlarni_yoz([(m, (maydon,)) for m in boshat])
 
-    harakatlar = []
+    harakatlar, yozuvlar = [], []
     for m, h in juftlar:
+        bazada = {k: getattr(m, k) for k in HOLAT_MAYDONLARI}   # hozir bazada turgani
         holatni_qoy(m, h)
+        yozuvlar.append((m, [k for k, v in bazada.items() if getattr(m, k) != v]))
         farq = m.qoldiq - eski_qoldiq[m.pk]
         if farq:
             harakatlar.append(OmborHarakati(mahsulot=m, tur=HarakatTuri.TUZATISH,
                                             miqdor=farq, izoh=izoh[:200]))
-    Mahsulot.objects.bulk_update([m for m, _ in juftlar], HOLAT_MAYDONLARI, batch_size=500)
+    _ustunlarni_yoz(yozuvlar)
     OmborHarakati.objects.bulk_create(harakatlar, batch_size=500)
 
 
@@ -758,7 +825,7 @@ def qollash(yangilanish, saqla=False):
                                miqdor=m.qoldiq, izoh=f"Boshlang'ich qoldiq ({izoh})"[:200])
                  for m in yangilari if m.qoldiq], batch_size=500)
 
-        Qator.objects.bulk_update(mavjud, ["eski", "yangi"], batch_size=500)
+        _ustunlarni_yoz([(q, ("eski", "yangi")) for q in mavjud])
         if yangilanish.qarzdor_reja:
             from . import excel_qarzdor
             yangilanish.qarzdor_natija = excel_qarzdor.qollash(yangilanish.qarzdor_reja, izoh, saqla)
