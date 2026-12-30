@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.45.4 — 2026-12-30
+
+PDF'dan kirimda son o'zi sotish birligiga aylanadi: 3 rulon = 300 metr. пач, упак, рул kabi qisqartmalar taniladi, tushunarsiz birlik ogohlantiradi
+
 ## 3.45.3 — 2026-12-30
 
 Sotuv narxi yozilmagan, pachkalab olinadigan tovar sof foydani katta minusga tushirmaydi: hisobga kirmaganlar ro'yxatida ko'rinadi
