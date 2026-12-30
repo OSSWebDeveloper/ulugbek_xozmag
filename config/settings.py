@@ -96,6 +96,8 @@ MIDDLEWARE = [
     "config.mobil_middleware.MobilMiddleware",
     # Barcha sahifa login talab qiladi (kirish sahifasidan tashqari)
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    # server/kassa standart parolda qolgan bo'lsa, avval uni almashtiradi
+    "config.akkaunt_middleware.StandartParolMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

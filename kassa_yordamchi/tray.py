@@ -135,7 +135,8 @@ def run_tray(root, config, stop, state):
             yield pystray.MenuItem(name.replace('&','&&'),select(name),checked=lambda item,n=name:config.get('printer')==n)
 
     def address_text(item):
-        holat='aloqa yo‘q' if state.get('uzildi') else 'ulangan'
+        holat=('kalit bekor qilingan, qayta ulang' if state.get('kalit_bekor') else
+               'aloqa yo‘q' if state.get('uzildi') else 'ulangan')
         return 'Server: '+joriy_manzil(config['url'])+' — '+holat
 
     version=(root/'versiya.txt').read_text(encoding='utf-8').strip()

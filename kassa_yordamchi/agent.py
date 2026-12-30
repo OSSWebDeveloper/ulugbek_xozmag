@@ -212,7 +212,7 @@ def main():
 
 def scan_loop(config, stop, state, shared, skan):
     """Printer va USB skaneri alohida oqimda: sekin WMI/PnP so'rovi chek navbatini to'xtatmaydi."""
-    next_scan = 0
+    next_scan, uzilgan = 0, None
     while not stop.is_set():
         if time.monotonic() >= next_scan or state.pop('refresh', False):
             next_scan = time.monotonic() + 30
@@ -230,6 +230,14 @@ def scan_loop(config, stop, state, shared, skan):
                     monitor(config, state, printer, holatlar)
                 except Exception:
                     logging.exception('Printer holati tekshirilmadi')
+                # Chek printeri uzilgan: kassir uni hozir ulayotgan bo'lishi mumkin, birinchi 5 daqiqa tez-tez qaraladi
+                chek = state.get('chek_holat') or {}
+                if chek.get('nom') and chek.get('kod') in ('oflayn', 'topilmadi'):
+                    uzilgan = uzilgan or time.monotonic()
+                    if time.monotonic() - uzilgan < 300:
+                        next_scan = time.monotonic() + 8
+                else:
+                    uzilgan = None
             except Exception:
                 logging.exception('Printerlar ro‘yxati yangilanmadi')
         stop.wait(1)
@@ -267,6 +275,29 @@ def chop_et(chop, script, path):
     return None if process.returncode == 0 else 'USB printerga yuborilmadi.'
 
 
+TEZ, SEKIN = 0.4, 1          # soniya: savdo qizg'in paytda chek navbati tezroq so'raladi
+QIZGIN = 600                  # oxirgi chekdan keyin shuncha soniya «qizg'in» hisoblanadi
+KALIT_KUTISH = 15             # kalit bekor qilingan: bekorga har soniyada so'ralmaydi
+XATO_YOZISH = 600             # bir xil xato jurnalga shuncha soniyada bir marta yoziladi
+
+
+def aloqa_xatosi(exc, state, hozir):
+    """Xatoni jurnalga yozadi va keyingi so'rovgacha kutishni qaytaradi. Internet yo'q kechada
+    har soniyada bir xil yozuv kassa.log ni soatiga megabaytlab o'stirardi."""
+    kalit = f'{type(exc).__name__}: {exc}'
+    oldingi, vaqt = state.get('oxirgi_xato', ('', 0))
+    if kalit != oldingi or hozir - vaqt >= XATO_YOZISH:
+        state['oxirgi_xato'] = (kalit, hozir)
+        logging.error('Kassa qurilmalari bilan aloqa xatosi', exc_info=exc)
+    if isinstance(exc, urllib.error.HTTPError) and exc.code == 401:
+        if not state.get('kalit_bekor'):
+            state['kalit_bekor'] = True
+            state['printer_xabar'] = ('Kassa kaliti bekor qilingan (saytda parol almashgan). Cheklar bu yordamchidan '
+                                      'chiqmaydi: o‘rnatuvchini yangi login va parol bilan qayta ishga tushiring.')
+        return KALIT_KUTISH
+    return SEKIN
+
+
 def run_loop(config, stop, state):
     pending = ROOT / 'joriy_vazifa.json'
     shared = {'devices': [], 'printers': [], 'holatlar': {}, 'printer': ''}
@@ -288,8 +319,10 @@ def run_loop(config, stop, state):
         logging.exception('Tarozi bo‘limi ishga tushmadi')
         tarozi = None
     try:
+        oxirgi_chek = -QIZGIN
         while not stop.is_set():
             darhol = False
+            kutish = TEZ if time.monotonic() - oxirgi_chek < QIZGIN else SEKIN
             try:
                 printers, printer, holatlar = shared['printers'], shared['printer'], shared['holatlar']
                 ack = None
@@ -319,7 +352,8 @@ def run_loop(config, stop, state):
                         state['uzildi'] = time.monotonic()
                     raise
                 state['uzildi'] = None
-                state['soraldi'] = False
+                state['soraldi'] = state['kalit_bekor'] = False
+                state.pop('oxirgi_xato', None)
                 if tarozi:
                     try:
                         if tarozi_qism:
@@ -332,6 +366,7 @@ def run_loop(config, stop, state):
                 job = result.get('vazifa')
                 if job:
                     darhol = True  # natija (ack) va navbatdagi chek kutmasdan
+                    oxirgi_chek = time.monotonic()
                     atomic_json(pending, {'id': job['id'], 'claim': job['claim']})
                     data = job['data']
                     is_label = data.get('kind') == 'etiketka'
@@ -350,10 +385,10 @@ def run_loop(config, stop, state):
                     atomic_json(path, data)
                     xato = chop_et(chop, ROOT / ('etiketka_print.ps1' if is_label else 'chek_print.ps1'), path)
                     atomic_json(pending, {'id': job['id'], 'claim': job['claim'], 'ok': xato is None, 'xato': xato or ''})
-            except Exception:
-                logging.exception('Kassa qurilmalari bilan aloqa xatosi')
+            except Exception as exc:
+                kutish = aloqa_xatosi(exc, state, time.monotonic())
             if not darhol:
-                stop.wait(1)
+                stop.wait(kutish)
     finally:
         for w in (chop, skan):
             if w:

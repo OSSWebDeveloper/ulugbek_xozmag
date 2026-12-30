@@ -19,7 +19,7 @@
   {% if form.errors %}
     <div class="xabar error" style="width:100%">
       <svg class="ikon"><use href="#i-ogoh"></use></svg>
-      <span>Login yoki parol xato.</span>
+      <span>{% if form.kutish_xabari %}{{ form.kutish_xabari }}{% else %}Login yoki parol xato.{% endif %}</span>
     </div>
   {% endif %}
 

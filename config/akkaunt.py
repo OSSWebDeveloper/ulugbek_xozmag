@@ -1,11 +1,21 @@
-"""Xodimning login va parolini xavfsiz o'zgartirish."""
+"""Kirish, urinishlar chegarasi va xodimning login-parolini xavfsiz o'zgartirish."""
+import hashlib
+import math
+import threading
+import time
+
 from django import forms
-from django.contrib import messages
+from django.conf import settings
+from django.contrib import admin, messages
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.hashers import check_password as parol_mos
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.views import LoginView
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404
@@ -17,6 +27,13 @@ from .brend import KASSA_GURUH, MOBIL_GURUH, ORNATUVCHI_GURUH, ORNATUVCHI_LOGIN,
 
 MOBIL_BOSH = "/mobil/"
 MOBIL_SEANS = 30 * 24 * 60 * 60     # telefonda har kuni parol terilmasin
+STANDART_LOGINLAR = ("server", "kassa")     # paroli loginning o'zi bo'lib yaratiladi
+
+# Parol taxmin qilishga qarshi. Hisoblagich keshda (bitta jarayon; qayta ishga tushsa nolga qaytadi).
+LOGIN_CHEGARA = 5       # bitta manzildan bitta login uchun noto'g'ri urinishlar
+IP_CHEGARA = 20         # bitta manzildan jami noto'g'ri urinishlar
+OYNA = 15 * 60          # birinchi xatodan boshlab (soniya)
+_qulf = threading.Lock()
 
 
 def mobilmi(user):
@@ -28,8 +45,88 @@ def mobil_boshqara_oladi(user):
     return (user.is_superuser or user.groups.filter(name=SERVER_GURUH).exists()) and not mobilmi(user)
 
 
+def mijoz_ip(request):
+    # PythonAnywhere oldidagi proksi haqiqiy manzilni X-Real-IP da beradi. X-Forwarded-For ni
+    # mijoz o'zi yozib yuborishi mumkin, shuning uchun unga qaralmaydi.
+    if settings.HOST and request.META.get("HTTP_X_REAL_IP"):
+        return request.META["HTTP_X_REAL_IP"][:64]
+    return request.META.get("REMOTE_ADDR", "")[:64]
+
+
+def _kesh_kaliti(tur, qiymat):
+    return f"urinish:{tur}:" + hashlib.sha256(qiymat.encode("utf-8")).hexdigest()
+
+
+class Urinishlar:
+    """Noto'g'ri parol hisobi. Login hisobi manzilga bog'liq: begona odam xodimni qulflab qo'ymaydi."""
+
+    def __init__(self, request, login, login_chegara=LOGIN_CHEGARA, ip_chegara=IP_CHEGARA):
+        ip = mijoz_ip(request)
+        self.juftlik = _kesh_kaliti("u", f"{ip}\n{login.strip().lower()}")
+        self.chegaralar = ((self.juftlik, login_chegara), (_kesh_kaliti("ip", ip), ip_chegara))
+
+    def kutish(self):
+        """Yana necha soniya kutish kerak (0 — urinsa bo'ladi)."""
+        qoldi = 0
+        for kalit, chegara in self.chegaralar:
+            soni, tugash = cache.get(kalit, (0, 0))
+            if soni >= chegara:
+                qoldi = max(qoldi, math.ceil(tugash - time.time()))
+        return qoldi
+
+    def xato(self):
+        with _qulf:
+            for kalit, _ in self.chegaralar:
+                hozir = time.time()
+                soni, tugash = cache.get(kalit, (0, 0))
+                if tugash <= hozir:
+                    soni, tugash = 0, hozir + OYNA
+                cache.set(kalit, (soni + 1, tugash), tugash - hozir)
+
+    def tozala(self):
+        cache.delete(self.juftlik)
+
+
+def kutish_matni(soniya):
+    return f"Noto‘g‘ri urinishlar juda ko‘p. {math.ceil(soniya / 60)} daqiqadan keyin qayta urinib ko‘ring."
+
+
+class CheklovliKirish:
+    """Login formasiga urinishlar chegarasi (sayt va /admin/)."""
+    kutish_xabari = ""
+
+    def clean(self):
+        login = self.cleaned_data.get("username")
+        if not login or not self.cleaned_data.get("password"):
+            return super().clean()
+        urinishlar = Urinishlar(self.request, login)
+        kutish = urinishlar.kutish()
+        if kutish:      # parol tekshirilmaydi ham
+            self.kutish_xabari = kutish_matni(kutish)
+            raise ValidationError(self.kutish_xabari, code="kutish")
+        try:
+            natija = super().clean()
+        except ValidationError:
+            urinishlar.xato()
+            raise
+        urinishlar.tozala()
+        return natija
+
+
+class KirishForma(CheklovliKirish, AuthenticationForm):
+    pass
+
+
+class AdminKirishForma(CheklovliKirish, AdminAuthenticationForm):
+    pass
+
+
+admin.site.login_form = AdminKirishForma
+
+
 class Kirish(LoginView):
     template_name = "kirish.html"
+    authentication_form = KirishForma
     redirect_authenticated_user = True
 
     def form_valid(self, form):
@@ -42,7 +139,8 @@ class Kirish(LoginView):
 
 def boshlangich_parol(user):
     """Standart parol bilan kirgan hisob birinchi kirishda uni o'zgartirsin."""
-    return user.is_authenticated and user.username in ("server", "kassa") and user.check_password(user.username)
+    # `user.check_password` emas: u xeshni qayta yozib, seansni uzib qo'yishi mumkin
+    return user.is_authenticated and user.username in STANDART_LOGINLAR and parol_mos(user.username, user.password)
 
 
 class HisobForm(forms.Form):
@@ -113,19 +211,33 @@ class MobilForm(HisobForm):
             self.user.groups.add(Group.objects.get_or_create(name=MOBIL_GURUH)[0])
 
 
-@login_required
-def sozlamalar(request):
-    majburiy = boshlangich_parol(request.user)
-    form = HisobForm(request.POST or None, user=request.user)
-    if request.method == "POST" and form.is_valid():
-        user = request.user
+def _hisobni_saqla(user, form):
+    """Login-parolni yozadi va eski yordamchi kalitini bekor qiladi; kalit bo'lgan bo'lsa True."""
+    from .kassa_agent import kalitni_bekor_qil      # kassa_agent shu moduldan import qiladi
+    with transaction.atomic():
         user.username = form.cleaned_data["username"]
         user.set_password(form.cleaned_data["new_password1"])
         user.save(update_fields=["username", "password"])
-        update_session_auth_hash(request, user)
+        return kalitni_bekor_qil(user)
+
+
+@login_required
+def sozlamalar(request):
+    from sotuv.models import KassaTerminal
+    majburiy = boshlangich_parol(request.user)
+    form = HisobForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        uzildi = _hisobni_saqla(request.user, form)
+        update_session_auth_hash(request, request.user)
+        if uzildi:
+            messages.warning(request, "Login va parol o'zgartirildi. Kassa yordamchisi uzildi: "
+                                      "uni shu sahifadagi ko'rsatma bo'yicha qayta ulang.")
+            return redirect("akkaunt_sozlamalar")
         messages.success(request, "Login va parol muvaffaqiyatli o'zgartirildi.")
         return redirect("qarz:boshlash")
-    return render(request, "akkaunt/sozlamalar.html", {"form": form, "majburiy": majburiy})
+    kalit = KassaTerminal.objects.filter(kassir=request.user).values_list("kalit_hash", flat=True).first()
+    return render(request, "akkaunt/sozlamalar.html", {
+        "form": form, "majburiy": majburiy, "yordamchi_ulangan": bool(kalit), "yordamchi_uzilgan": kalit == ""})
 
 
 @login_required

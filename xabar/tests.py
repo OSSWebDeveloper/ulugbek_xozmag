@@ -28,7 +28,7 @@ class Asos(TestCase):
         self.kassa = self.hisob("kassa", KASSA_GURUH)
 
     def hisob(self, login, guruh=None):
-        user = get_user_model().objects.create_user(login, password=login)
+        user = get_user_model().objects.create_user(login, password=login + "-Sinov-77")
         if guruh:
             user.groups.add(Group.objects.get_or_create(name=guruh)[0])
         return user

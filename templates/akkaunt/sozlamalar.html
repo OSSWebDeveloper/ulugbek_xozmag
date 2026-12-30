@@ -5,7 +5,26 @@
   <div class="sarlavha">Login va parolni o'zgartirish</div>
   {% if majburiy %}
   <div class="xabar" style="margin-bottom:16px">
-    Xavfsizlik uchun standart parolni o'zgartirish tavsiya etiladi.
+    Standart parolni hamma biladi. Davom etish uchun yangi parol qo'ying.
+  </div>
+  {% endif %}
+  {% if yordamchi_ulangan or yordamchi_uzilgan %}
+  <div class="xabar warning" style="margin-bottom:16px;cursor:auto;display:block">
+    {% if yordamchi_uzilgan %}
+    <p><b>Kassa yordamchisi uzilgan.</b> Qayta ulanmaguncha chek o'zi chiqmaydi.</p>
+    {% else %}
+    <p><b>Diqqat: kassa yordamchisi uziladi.</b> Saqlasangiz, «{{ user.username }}» hisobi bilan ulangan
+      yordamchi ishlamay qoladi: chek o'zi chiqmaydi (brauzerning chop oynasi ochiladi), yorliq, tarozi va
+      kechki zaxira ham to'xtaydi. Xaridor yo'q paytda o'zgartiring.</p>
+    {% endif %}
+    <p>Shu hisob ulangan har bir kompyuterda:</p>
+    <ol style="margin:8px 0 8px 20px">
+      <li>O'rnatuvchini ({{ brend.QISQA }}-Ornatuvchi.exe) ishga tushiring, yangi login va parolni yozib
+        «O'rnatish» ni bosing.</li>
+      <li>O'rnatuvchi yo'q bo'lsa (faqat kassa kompyuteri): saytga yangi parol bilan kiring, «Qurilmalar»
+        sahifasidan kassa yordamchisini yuklab oling, ZIP'ni oching va ORNATISH.bat ni bosing.</li>
+      <li>Traydagi belgidan chek printerini tekshiring va sinov cheki chiqaring.</li>
+    </ol>
   </div>
   {% endif %}
   <form method="post" class="quti" autocomplete="off">
@@ -20,7 +39,7 @@
     {% endfor %}
     <div class="qator">
       <button class="tugma yashil" type="submit">Login va parolni saqlash</button>
-      <a class="tugma tinch" href="{% url 'qarz:boshlash' %}">Ortga</a>
+      {% if not majburiy %}<a class="tugma tinch" href="{% url 'qarz:boshlash' %}">Ortga</a>{% endif %}
     </div>
   </form>
 </div>

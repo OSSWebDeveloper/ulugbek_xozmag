@@ -12,7 +12,6 @@ import zipfile
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.decorators import login_not_required
-from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
@@ -22,10 +21,32 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from sotuv.models import KassaTerminal, ChekVazifa
 from . import brend
-from .akkaunt import MOBIL_GURUH, ORNATUVCHI_GURUH, SERVER_GURUH, mobilmi
+from .akkaunt import (IP_CHEGARA, LOGIN_CHEGARA, MOBIL_GURUH, ORNATUVCHI_GURUH, SERVER_GURUH, Urinishlar,
+                      kutish_matni, mobilmi)
 
 
 ESKIRGAN = 'O‘z vaqtida chiqmadi: printer ulanmagan edi. Kerak bo‘lsa qayta chiqaring.'
+
+
+YETIB_BORMADI = 'Yordamchiga yetib bormadi (aloqa uzilgan). Qog‘ozni tekshiring, chiqmagan bo‘lsa qayta chiqaring.'
+YOQOLGAN = 75       # soniya: yordamchi bitta vazifani ko'pi bilan 40 s chizadi, javobni 20 s kutadi
+
+
+def yangi_belgi():
+    """Vazifa belgisi, ichida berilgan vaqti bilan: «ab12…-1767120000»."""
+    return f'{secrets.token_hex(16)}-{int(time.time())}'
+
+
+def yoqolganini_belgila(terminal):
+    """Chek yordamchiga berilgan, lekin javob yo'lda yo'qolgan bo'lsa u abadiy «yuborildi» bo'lib qolardi
+    va kassir bilmasdi. O'zi qayta chiqarilmaydi: chiqqan-chiqmagani noma'lum, ikki chek bo'lmasin."""
+    hozir = time.time()
+    for job in terminal.cheklar.filter(holat='yuborildi').only('pk', 'claim', 'yaratilgan'):
+        vaqt = job.claim.partition('-')[2]
+        berilgan = int(vaqt) if vaqt.isdigit() else job.yaratilgan.timestamp()
+        if hozir - berilgan > YOQOLGAN:
+            ChekVazifa.objects.filter(pk=job.pk, holat='yuborildi', claim=job.claim).update(
+                holat='xato', xato=YETIB_BORMADI)
 
 
 def digest(token):
@@ -100,6 +121,17 @@ def terminal_kaliti(cashier):
     return token
 
 
+def kalitni_bekor_qil(cashier):
+    """Parol o'zgarganda: eski kalit bazani ocholmasin. Kalit bo'lgan bo'lsa True.
+
+    `oxirgi_aloqa` ham tozalanadi: keyingi chek navbatda qolib ketmay, darhol brauzerdan chiqadi.
+    """
+    bekor = KassaTerminal.objects.filter(kassir=cashier).exclude(kalit_hash='').update(
+        kalit_hash='', oxirgi_aloqa=None)
+    key_path(cashier.pk).unlink(missing_ok=True)
+    return bool(bekor)
+
+
 def sayt_manzili(request):
     # Kassa serverga sayt domeni orqali ulanadi (hostda https://domen; aks holda
     # brauzer saytni qaysi manzilda ochgan bo'lsa — o'sha)
@@ -133,24 +165,8 @@ def paket(request):
 
 # O'rnatuvchi exe login-parol bilan kalit oladi.
 ULASH_KUTISH = 1.0          # noto'g'ri urinishdan keyin kechikish (soniya)
-ULASH_LOGIN_CHEGARA = 5     # bitta login uchun noto'g'ri urinishlar
-ULASH_IP_CHEGARA = 20       # bitta manzildan noto'g'ri urinishlar
-ULASH_OYNA = 15 * 60        # hisoblagich muddati (soniya)
-
-
-def _mijoz_ip(request):
-    # PythonAnywhere oldidagi proksi haqiqiy manzilni X-Real-IP da beradi.
-    if settings.HOST and request.META.get('HTTP_X_REAL_IP'):
-        return request.META['HTTP_X_REAL_IP'][:64]
-    return request.META.get('REMOTE_ADDR', '')[:64]
-
-
-def _sana(key):
-    if not cache.add(key, 1, ULASH_OYNA):
-        try:
-            cache.incr(key)
-        except ValueError:
-            cache.set(key, 1, ULASH_OYNA)
+ULASH_LOGIN_CHEGARA = LOGIN_CHEGARA     # sayt kirishi bilan bitta hisoblagich (config/akkaunt.py)
+ULASH_IP_CHEGARA = IP_CHEGARA
 
 
 def ornatuvchimi(username, password):
@@ -185,11 +201,12 @@ def ulash(request):
     if not isinstance(username, str) or not isinstance(password, str) or not username.strip() or not password:
         return JsonResponse({'xato': 'Login va parolni kiriting.'}, status=400)
     username = username.strip()[:150]
-    login_key = 'kassa-ulash:u:' + hashlib.sha256(username.lower().encode('utf-8')).hexdigest()
-    ip_key = 'kassa-ulash:ip:' + hashlib.sha256(_mijoz_ip(request).encode('utf-8')).hexdigest()
-    if cache.get(login_key, 0) >= ULASH_LOGIN_CHEGARA or cache.get(ip_key, 0) >= ULASH_IP_CHEGARA:
-        return JsonResponse({'xato': 'Noto‘g‘ri urinishlar juda ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.'},
-                            status=429)
+    urinishlar = Urinishlar(request, username, ULASH_LOGIN_CHEGARA, ULASH_IP_CHEGARA)
+    kutish = urinishlar.kutish()
+    if kutish:
+        response = JsonResponse({'xato': kutish_matni(kutish)}, status=429)
+        response['Retry-After'] = str(kutish)
+        return response
     if ornatuvchimi(username, password):
         user = get_user_model().objects.filter(groups__name=SERVER_GURUH, is_active=True).order_by('pk').first()
         if user is None:
@@ -197,11 +214,10 @@ def ulash(request):
     else:
         user = authenticate(request, username=username, password=password)
     if user is None or not user.is_active or mobilmi(user):     # mobil: javob noto'g'ri paroldagidek
-        _sana(login_key)
-        _sana(ip_key)
+        urinishlar.xato()
         time.sleep(ULASH_KUTISH)
         return JsonResponse({'xato': 'Login yoki parol noto‘g‘ri.'}, status=401)
-    cache.delete(login_key)
+    urinishlar.tozala()
     response = JsonResponse({'url': sayt_manzili(request), 'token': terminal_kaliti(user), 'kassir': user.username})
     response['Cache-Control'] = 'no-store'
     return response
@@ -298,7 +314,9 @@ def almashish(request):
             if not isinstance(ack, dict):
                 return JsonResponse({'xato': 'ACK noto‘g‘ri.'}, status=400)
             job = get_object_or_404(ChekVazifa, pk=ack.get('id'), terminal=terminal)
-            if job.holat == 'yuborildi' and hmac.compare_digest(job.claim, str(ack.get('claim', ''))):
+            # Kechikkan javob ham olinadi: «yetib bormadi» deb belgilangani aslida chiqqan bo'lishi mumkin
+            kutilgan = job.holat == 'yuborildi' or (job.holat == 'xato' and job.xato == YETIB_BORMADI)
+            if kutilgan and hmac.compare_digest(job.claim, str(ack.get('claim', ''))):
                 job.holat = 'tayyor' if ack.get('ok') is True else 'xato'
                 job.xato = str(ack.get('xato', ''))[:300]
                 job.save(update_fields=['holat', 'xato'])
@@ -306,6 +324,8 @@ def almashish(request):
                 # eskirmasin (muddat navbatga qo'yilgandan emas, oxirgi chiqqanidan sanaladi).
                 terminal.cheklar.filter(holat='kutilmoqda', malumot__partiya__isnull=False).update(
                     yaratilgan=timezone.now())
+        elif data.get('tayyor') is True:
+            yoqolganini_belgila(terminal)       # yordamchining qo'lida vazifa yo'q
         # Printer yo'q paytda yig'ilib qolgan vazifalar printer ulanishi bilan
         # ketma-ket chiqib ketmasin: eskirgani o'zi chop etilmaydi.
         from datetime import timedelta
@@ -332,7 +352,7 @@ def almashish(request):
             job = (cheklar.order_by('pk').first() if terminal.printer else None) or jobs.order_by('pk').first()
             if job:
                 job.holat = 'yuborildi'
-                job.claim = secrets.token_hex(16)
+                job.claim = yangi_belgi()
                 job.save(update_fields=['holat', 'claim'])
                 result['vazifa'] = {'id': job.pk, 'claim': job.claim, 'data': job.malumot}
         return JsonResponse(result)
