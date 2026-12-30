@@ -80,6 +80,14 @@
      etiketkasidagi og'irlik. Qolgan hollarda bo'sh qoladi — kassir o'zi
      yozadi. */
   function tovarTanla(karta, miqdor) {
+    // Oldingi tovar navbatda (kassa_qadam.js) — yangisi uning o'rnini bosib, birortasi yo'qolmasin
+    if (forma.hasAttribute("data-navbatda")) {
+      oynaYop();
+      qidiruvTozala();
+      window.xabarBer("Oldingi tovar hali yuborilmadi — " + karta.dataset.nom +
+                      " ni keyinroq qayta tanlang.", "warning");
+      return false;
+    }
     mahsulotId.value = karta.dataset.id;
     // Rang cheki faqat o'zi skanerlanganda bog'lanadi (rangChekQoy) — ro'yxatdan
     // tanlangan tovarga oldingi chek yopishib qolmasin
@@ -246,8 +254,7 @@
     }
     if (skanerdan) return skanerdanQosh(karta, javob);
 
-    tovarTanla(karta, javob.miqdor);
-    if (javob.miqdor) {
+    if (tovarTanla(karta, javob.miqdor) !== false && javob.miqdor) {
       // Miqdorni kod o'zi aytdi (tarozi yoki quti) — kassir ko'rib tursin.
       window.xabarBer(javob.nom + ": " + javob.miqdor_matni + " " + javob.birlik);
     }

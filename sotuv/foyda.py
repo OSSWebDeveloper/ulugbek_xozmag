@@ -94,6 +94,7 @@ def hisobla(boshlanish, tugash, kurs):
         for pk, (som, dollar) in summalar.items():
             jami = som + dollar * kurs
             hammasi = kirgan = NOL
+            narxsiz = False     # narxi umuman yo'q tovar: ulushini nisbatdan bilib bo'lmaydi
             for q in guruh[pk]:
                 m, miqdor = tovarlar[q.mahsulot_id], q.qolgan_miqdor
                 if miqdor <= 0:
@@ -107,6 +108,7 @@ def hisobla(boshlanish, tugash, kurs):
                 hammasi += qiymat
                 if birlik is None:
                     kirmagan[m.pk] = (m, sabab)
+                    narxsiz = narxsiz or not qiymat
                     continue
                 if qadoqdan:
                     qadoqli[m.pk] = (m, birlik)
@@ -117,6 +119,9 @@ def hisobla(boshlanish, tugash, kurs):
                 ulush = jami
             else:
                 ulush = jami * kirgan / hammasi if hammasi else NOL
+            if narxsiz:
+                # Hisobga kirganlar o'z narxidan ortiq olmaydi, qolgani chiqariladi
+                ulush = min(ulush, kirgan)
             tushum += ulush
             chiqarilgan += jami - ulush
     foyda = tushum - tannarx

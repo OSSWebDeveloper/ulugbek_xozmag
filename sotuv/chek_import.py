@@ -20,6 +20,7 @@ Qoidalar:
 """
 import hashlib
 import re
+from collections import defaultdict
 from datetime import date, datetime, time
 from decimal import Decimal
 
@@ -766,7 +767,7 @@ def qollash(imp):
 # ---------- Bekor qilish ----------
 
 def bekor_toqnashuvlari(imp):
-    """Bekor qilishga to'sqinlik qiladigan o'zgarishlar (qaytarish bo'lgan cheklar)."""
+    """Bekor qilishga to'sqinlik qiladigan o'zgarishlar (qaytarish yoki to'lov)."""
     from qarz.models import QarzQator
     from .models import Sotuv, SotuvQator
     n = imp.natija or {}
@@ -782,7 +783,23 @@ def bekor_toqnashuvlari(imp):
     for pk in (QarzQator.objects.filter(qarz_id__in=q_ids, qaytarilgan__gt=0)
                .values_list("qarz_id", flat=True).distinct()):
         sabab.append(f"qarz #{pk} da tovar qaytarilgan")
+    sabab += [f"{ism} allaqachon pul to'lagan" for ism in _tolab_bolganlar(n)]
     return sorted(set(sabab))
+
+
+def _tolab_bolganlar(natija):
+    """Import o'chsa balansi manfiyga tushadigan qarzdorlar ismlari."""
+    from qarz.models import Qarz, Qarzdor, Tolov
+    orqaga = defaultdict(lambda: [Decimal("0"), Decimal("0")])     # [so'm, dollar]
+    for q in Qarz.objects.filter(pk__in=natija.get("qarzlar", [])):
+        orqaga[q.qarzdor_id][0] -= q.sof_jami
+        orqaga[q.qarzdor_id][1] -= q.sof_jami_dollar
+    for t in Tolov.objects.filter(pk__in=natija.get("tolovlar", [])):
+        orqaga[t.qarzdor_id][int(t.dollarmi)] += t.summa
+    sent = Decimal("0.01")     # SQLite yig'indisidagi mayda xato manfiy bo'lib ko'rinmasin
+    return [q.toliq_ism for q in Qarzdor.objects.filter(pk__in=orqaga)
+            if any(f < 0 and (b + f).quantize(sent) < 0
+                   for b, f in zip((q.balans, q.balans_dollar), orqaga[q.pk]))]
 
 
 def bekor_qil(imp):
@@ -795,7 +812,8 @@ def bekor_qil(imp):
             raise ImportXatosi("Faqat qo'llangan importni bekor qilish mumkin.")
         toqnash = bekor_toqnashuvlari(imp)
         if toqnash:
-            raise ImportXatosi(["Bekor qilib bo'lmaydi — keyin qaytarish bo'lgan:"] + toqnash[:10])
+            raise ImportXatosi(["Bekor qilib bo'lmaydi — keyin qaytarish yoki to'lov bo'lgan:"]
+                               + toqnash[:10])
         n = imp.natija or {}
         # Ombordan ayirilgani qaytadi; import yozgan chiqim yozuvlari tarixdan o'chadi
         from ombor.models import OmborHarakati
