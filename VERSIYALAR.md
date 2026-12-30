@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.46.0 — 2026-12-31
+
+Tez skanerlashda tovar yo'qolmaydi, kassa sahifasi qarzdorlar ko'p bo'lsa ham tez ochiladi, chek tezroq chiqadi. Standart parolni almashtirish majburiy, saytni yangilashdan oldin baza nusxasi olinadi
+
 ## 3.45.4 — 2026-12-30
 
 PDF'dan kirimda son o'zi sotish birligiga aylanadi: 3 rulon = 300 metr. пач, упак, рул kabi qisqartmalar taniladi, tushunarsiz birlik ogohlantiradi
