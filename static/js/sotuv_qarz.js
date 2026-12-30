@@ -25,6 +25,8 @@
 
   var oyna, tugma, yozuv, izoh, xulosa, tasdiq, setka, qidiruv, boshHolat, xatoEl;
   var yashirinQarzdor, tanlangan = null;
+  // Tovar qo'shilsa sahifa yangilanadi — tasdiqlangan tanlov shu chek uchun saqlanadi
+  var TANLOV = "kassa_qarz_tanlov", TANLOV_ESKI = 3600000;
   var son, matn;
 
   function sensorMi() {
@@ -156,7 +158,50 @@
     tugma.title = izoh.textContent + ": " + yozuv.textContent + " (o'zgartirish uchun bosing)";
   }
 
+  function hujjatNomi() {
+    var el = document.querySelector("[data-hujjat]");
+    return el ? el.getAttribute("data-hujjat") : "";
+  }
+
+  function tanlovSaqla() {
+    var yozuvlar = { hujjat: hujjatNomi(), vaqt: Date.now(), id: yashirinQarzdor.value,
+                     nom: yashirinQarzdor.dataset.nom };
+    VALYUTALAR.forEach(function (v) { yozuvlar[v.kalit] = document.getElementById(v.yashirin).value; });
+    try { sessionStorage.setItem(TANLOV, JSON.stringify(yozuvlar)); } catch (e) { /* yopiq */ }
+  }
+
+  function tanlovOchir() {
+    try { sessionStorage.removeItem(TANLOV); } catch (e) { /* yopiq */ }
+  }
+
+  /* Faqat o'sha chek va kartasi sahifada bor qarzdor tiklanadi; bo'lmasa ochiq aytiladi —
+     chek jimgina naqdga aylanib qolmasin. */
+  function tanlovTikla() {
+    var t = null;
+    try { t = JSON.parse(sessionStorage.getItem(TANLOV)); } catch (e) { /* yo'q */ }
+    if (!t || t.hujjat !== hujjatNomi()) return;
+    var karta = /^\d+$/.test(t.id) && setka.querySelector('.qarzdor-karta[data-id="' + t.id + '"]');
+    if (!karta || !(Date.now() - t.vaqt < TANLOV_ESKI)) {
+      tanlovOchir();
+      window.xabarBer("Qarz tanlovi saqlanmadi (" + t.nom + ") — «Qarzga» dan qayta tanlang.", "error");
+      return;
+    }
+    yashirinQarzdor.value = t.id;
+    yashirinQarzdor.dataset.nom = karta.dataset.nom;
+    VALYUTALAR.forEach(function (v) { document.getElementById(v.yashirin).value = t[v.kalit] || ""; });
+    tugmaYangila();
+    window.xabarBer("Qarz tanlovi saqlandi: " + karta.dataset.nom + " — summani tekshiring.", "warning");
+  }
+
+  // Tovar qo'shilayotgan bo'lsa sahifa yangilanib, oynada yozilganlar yo'qolardi
+  function qoshilyaptimi() {
+    var f = document.getElementById("qator-forma");
+    if (f && (f.hasAttribute("data-yuborildi") || f.hasAttribute("data-navbatda"))) return true;
+    return !!(window.SkanNavbat && window.SkanNavbat.soni());
+  }
+
   function tozala() {
+    tanlovOchir();
     yashirinQarzdor.value = "";
     yashirinQarzdor.dataset.nom = "";
     VALYUTALAR.forEach(function (v) { document.getElementById(v.yashirin).value = ""; });
@@ -170,6 +215,10 @@
 
   // ---------- Oynani ochish-yopish ----------
   function och() {
+    if (qoshilyaptimi()) {
+      window.xabarBer("Tovar qo'shilyapti — tugashini kuting, keyin «Qarzga» ni bosing.", "warning");
+      return;
+    }
     var jamilar = VALYUTALAR.map(jamisi);
     if (!jamilar.some(function (q) { return q > 0; })) {
       // Bo'ladigan narsa yo'q: avval chekning to'liq summasi kerak
@@ -278,6 +327,7 @@
       // Serverga oddiy son ketadi: «50000», «12.5»
       document.getElementById(v.yashirin).value = qism(v).hidden ? "" : String(holatlar[i].tolandi);
     });
+    tanlovSaqla();
     tugmaYangila();
     olibTashlaYangila();
     yop();
@@ -379,6 +429,7 @@
     }, true);
 
     tugmaYangila();
+    tanlovTikla();
   });
 
   // Chek bekor qilinsa yoki sahifa yangilansa tanlov qolmaydi — yashirin

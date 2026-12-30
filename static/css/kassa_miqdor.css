@@ -3,3 +3,4 @@
 .miqdor-qadam:disabled { opacity: .35; cursor: not-allowed; }
 .chek-royxat .qator-narx { color: var(--matn-2); white-space: nowrap; }
 .chek-royxat .qator-summa { white-space: nowrap; }
+.navbat-qator { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-weight: 600; }

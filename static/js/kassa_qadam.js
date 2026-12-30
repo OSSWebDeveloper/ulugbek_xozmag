@@ -9,6 +9,8 @@
    saqlash tugashi kutiladi. Miqdor saqlanmasa yakunlash to'xtaydi: kassir boshqa summani ko'rgan edi.
    Navbatda bitta forma turadi (har biri sahifani yangilaydi). Tovar qo'shish ustun va jimgina
    yo'qolmaydi: aloqa uzilsa tiklanguncha kutadi, sahifa yangilansa kassirga aytiladi.
+   Aloqa uzuq bo'lsa navbat faqat «Jami» so'rovi o'tgandan keyin yuboriladi. Navbatdagi tovar
+   panelda ko'rinib turadi, «C» yoki «Bekor qilish» uni (hali yuborilmagan bo'lsa) bekor qiladi.
    «Jami» ga qo'lda (savdolashib) yozilgan summani kechikib kelgan javob o'zgartirmaydi. */
 (function () {
   "use strict";
@@ -23,6 +25,7 @@
   var ketyapti = false;     // sahifa qayta yuklanyapti — endi hech narsa yuborilmaydi
   var uzilgan = false;
   var YOQOLDI = "kassa_qadam_yoqoldi";   // sahifa yangilangandan keyin aytiladigan gap (sessionStorage)
+  var ESKIRADI = 12 * 3600 * 1000;       // bundan eski gap (kechagi) aytilmaydi
 
   function son(s) { return Number(String(s).replace(/\s/g, "").replace(",", ".")); }
   function yaxlit(n) { return Math.round(n * 1000) / 1000; }
@@ -75,20 +78,42 @@
     setTimeout(function () { d.remove(); }, muddat || 5000);
   }
 
+  // Ekrandagi chek yoki qarz hujjati («chek #12»)
+  function hujjatNomi() {
+    var el = document.querySelector("[data-hujjat]");
+    return el ? el.getAttribute("data-hujjat") : "";
+  }
+
+  function eslanganlar() {
+    try {
+      var r = JSON.parse(sessionStorage.getItem(YOQOLDI) || "[]");
+      return Array.isArray(r) ? r : [];
+    } catch (e) { return []; }     // eski versiya oddiy matn yozgan
+  }
+
   function eslabQol(gap) {
     try {
-      var eski = sessionStorage.getItem(YOQOLDI);
-      sessionStorage.setItem(YOQOLDI, eski ? eski + " " + gap : gap);
+      var r = eslanganlar();
+      r.push({ gap: gap, hujjat: hujjatNomi(), vaqt: Date.now() });
+      sessionStorage.setItem(YOQOLDI, JSON.stringify(r));
     } catch (e) { /* sessionStorage yopiq */ }
+  }
+
+  // Boshqa hujjat ochilgan bo'lsa gap shu yerga tegishli bo'lib ko'rinmasin
+  function eslanganMatn(x, hozir) {
+    if (!x.hujjat || x.hujjat === hozir) return x.gap;
+    return "Boshqa hujjat — " + x.hujjat + ": " + x.gap + " Bu yerga emas, o'sha hujjatga qo'shing.";
   }
 
   // bildirishnoma.js dan keyin: u sahifadagi xabarlarni 5 soniyada o'chiradi, bu uzoqroq tursin
   document.addEventListener("DOMContentLoaded", function () {
     try {
-      var gap = sessionStorage.getItem(YOQOLDI);
-      if (!gap) return;
+      var r = eslanganlar();
       sessionStorage.removeItem(YOQOLDI);
-      xabar(gap, 20000);
+      var hozir = hujjatNomi();
+      var gap = r.filter(function (x) { return Date.now() - x.vaqt < ESKIRADI; })
+        .map(function (x) { return eslanganMatn(x, hozir); }).join(" ");
+      if (gap) xabar(gap, 20000);
     } catch (e) { /* sessionStorage yopiq */ }
   });
 
@@ -164,10 +189,56 @@
   }
 
   var kutganlar = [];
+  var navbatQatori = null;   // paneldagi «Navbatda: …»
+
+  // Ushlab turilgan qo'shish va skaner navbati (kassa.js) bitta qatorda: «Navbatda: Sement +2»
+  function navbatChiz() {
+    if (navbatQatori) { navbatQatori.remove(); navbatQatori = null; }
+    var n = kutganlar[0], skan = window.SkanNavbat;
+    var nom = (n && n.nom) || "", yana = skan ? skan.soni() : 0;
+    if (!nom && yana) { nom = skan.birinchi(); yana -= 1; }
+    var forma = n && n.nom ? n.forma : document.getElementById("qator-forma");
+    if (!nom || !forma) return;
+    navbatQatori = document.createElement("div");
+    navbatQatori.className = "navbat-qator";
+    var s = document.createElement("span"), t = document.createElement("button");
+    s.textContent = "Navbatda: " + nom + (yana ? " +" + yana : "");
+    t.type = "button";
+    t.className = "tugma tinch kichik";
+    t.textContent = "Bekor qilish";
+    t.onclick = bekorVaTozala;
+    navbatQatori.appendChild(s);
+    navbatQatori.appendChild(t);
+    forma.insertBefore(navbatQatori, forma.querySelector(".qosh-qator"));
+  }
+
+  window.KassaQadam = { chiz: navbatChiz, ketyapti: function () { return ketyapti; } };
+
+  // Navbatda turgani hali yuborilmagan — bekor qilish xavfsiz. Yuborilgani navbatda bo'lmaydi.
+  function navbatniBekorQil() {
+    var n = kutganlar[0];
+    if (!n || !n.nom) return;
+    kutganlar = [];
+    n.forma.removeAttribute("data-navbatda");
+    navbatChiz();
+    xabar("«" + n.nom + "» bekor qilindi — chekka qo'shilmaydi.");
+  }
+
+  function bekorVaTozala() {
+    navbatniBekorQil();
+    var c = document.getElementById("tozala-tugma");
+    if (c) c.click();        // tanlov ham tozalansin (kassa.js)
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#tozala-tugma")) navbatniBekorQil();
+  });
+
   function tekshirKutganlar() {
-    if (!tinchmi()) return;
+    if (uzilgan || !tinchmi()) return;
     var k = kutganlar;
     kutganlar = [];
+    navbatChiz();
     k.forEach(function (n) {
       n.forma.removeAttribute("data-navbatda");
       n.yubor();
@@ -183,6 +254,7 @@
       n.forma.removeAttribute("data-navbatda");
       return false;
     });
+    navbatChiz();
     return yakun ? " Yakunlash to'xtatildi — miqdor va «Jami» ni tekshirib, qayta bosing." : "";
   }
 
@@ -220,8 +292,10 @@
     clearTimeout(h.taymer);
     if (h.band || ketyapti) return;
     if (h.maqsad === h.server && !faqatJami) {
-      if (kutganlar.length) tekshirKutganlar(); else jaminiYangila();   // sahifa ketayotgan bo'lsa so'ramaymiz
-      return;
+      if (!kutganlar.length) { jaminiYangila(); return; }   // sahifa ketayotgan bo'lsa so'ramaymiz
+      if (!uzilgan) { tekshirKutganlar(); return; }
+      if (yolda > 0) return;   // bitta tekshiruv yetadi
+      faqatJami = true;    // aloqa uzuq: navbatdan oldin «Jami» so'rovi bilan tekshiriladi
     }
     h.band = true;
     yolda += 1;
@@ -271,7 +345,8 @@
         kutish = QAYTA;
         var gap = navbatniToxtat(false);     // tovar qo'shish navbatda qoladi
         var tovar = kutganlar.some(function (n) { return n.nom; }) ? " Tovar aloqa tiklanganda qo'shiladi." : "";
-        if (!uzilgan || gap) xabar("Aloqa uzildi — miqdor hali saqlanmadi, qayta urinilyapti." + gap + tovar);
+        var nima = h.maqsad === h.server ? "" : " — miqdor hali saqlanmadi";
+        if (!uzilgan || gap) xabar("Aloqa uzildi" + nima + ", qayta urinilyapti." + gap + tovar);
         uzilgan = true;
       })
       .then(function () {
@@ -319,11 +394,12 @@
       oldingi.forma.removeAttribute("data-navbatda");
       xabar((oldingi.forma.id === "jami-forma" ? "Yakunlash to'xtatildi" : "Avvalgi amal bekor qilindi") +
             " — avval tovar qo'shiladi, keyin qayta bosing.");
-    } else if (yangi.nom && uzilgan) {
-      xabar("Aloqa yo'q — tovar aloqa tiklanganda qo'shiladi.");
+    } else if (uzilgan && f.id !== "jami-forma") {
+      xabar("Aloqa yo'q — " + (yangi.nom ? "tovar aloqa tiklanganda qo'shiladi." : "aloqa tiklanganda bajariladi."));
     }
     f.setAttribute("data-navbatda", "");
     kutganlar = [yangi];
+    navbatChiz();
   }
 
   // Capture: forma.js (data-bir-marta) va boshqa submit tinglovchilaridan oldin ishlaydi.
@@ -356,13 +432,13 @@
       if (nom) qoshilmadi(nom);
       return;
     }
-    if (!tinchmi() || kutganlar.length) {
-      // Miqdor hali saqlanmoqda: tugashini kutib, shu formani qayta yuboramiz.
+    if (uzilgan || !tinchmi() || kutganlar.length) {
+      // Miqdor hali saqlanmoqda yoki aloqa uzuq: kutib, shu formani keyin yuboramiz.
       e.preventDefault();
       e.stopImmediatePropagation();
       navbatgaQoy(f, e.submitter || null);
       // Tinch bo'lsa qayta urinish taymeri o'zi yuboradi: forma o'z submit i ichida qayta yuborilmaydi
-      if (!tinchmi()) holatlar.forEach(function (h, td) { yubor(td, h); });   // endi yig'ib o'tirmaymiz
+      if (uzilgan || !tinchmi()) holatlar.forEach(function (h, td) { yubor(td, h); });   // endi yig'ib o'tirmaymiz
     }
   }, true);
 

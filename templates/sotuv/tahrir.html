@@ -1,14 +1,16 @@
 {% extends "base.html" %}
 {% load l10n %}{% load xozmag %}
 {% load statik_versiya %}
-{% block uslub %}<link rel="stylesheet" href="{% statik 'css/kassa_miqdor.css' %}">{% endblock %}
+{# skaner.js <head> da: sahifa chizilguncha kelgan skaner belgilari ham eshitilsin #}
+{% block uslub %}<link rel="stylesheet" href="{% statik 'css/kassa_miqdor.css' %}">
+<script src="{% statik 'js/skaner.js' %}"></script>{% endblock %}
 
 {% block sarlavha %}Sotuv — chek #{{ sotuv.pk }}{% endblock %}
 
 {% block tana %}
 <div class="kassa">
   <div>
-    <div class="chek">
+    <div class="chek" data-hujjat="chek #{{ sotuv.pk }}">
       <div class="chek-bosh">
         <div>
           <div class="mijoz">Sotuv</div>
@@ -98,7 +100,6 @@
 {% endblock %}
 
 {% block skript %}
-<script src="{% statik 'js/skaner.js' %}"></script>
 <script src="{% statik 'js/tovar_oyna.js' %}"></script>
 <script src="{% statik 'js/kassa.js' %}"></script>
 <script src="{% statik 'js/kassa_qadam.js' %}"></script>

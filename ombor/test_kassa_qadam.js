@@ -6,10 +6,26 @@ var JS = process.env.JS_PAPKA || path.join(__dirname, "..", "static", "js");
 
 function tikla() { return new Promise(function (r) { setImmediate(r); }); }
 
-function sahifa(xotira) {
+// `hujjat` — sahifadagi data-hujjat (qaysi chek)
+function element() {
+  var d = { textContent: "", bolalar: [], ota: null };
+  d.appendChild = function (c) {
+    c.ota = d;
+    d.bolalar.push(c);
+    d.textContent = d.bolalar.map(function (b) { return b.textContent; }).join(" ");
+  };
+  d.remove = function () { if (d.ota) d.ota.bolalar.splice(d.ota.bolalar.indexOf(d), 1); d.ota = null; };
+  return d;
+}
+
+function sahifa(xotira, chek) {
   xotira = xotira || {};
   var s = { xabarlar: [], ketdi: [], sorovlar: [], taymerlar: [], yuklandi: 0, xotira: xotira };
-  var oyna = [], hujjat = [], tayyor = [];
+  var oyna = [], hujjat = [], tayyor = [], bosildi = [];
+  var tozala = { id: "tozala-tugma", click: function () {
+    var e = { target: { closest: function (q) { return q === "#tozala-tugma" ? tozala : null; } } };
+    bosildi.forEach(function (f) { f(e); });
+  } };
   function Forma() {}
   var quti = { lastElementChild: null, appendChild: function (c) { this.lastElementChild = c; s.xabarlar.push(c.textContent); } };
   var ctx = {
@@ -23,14 +39,17 @@ function sahifa(xotira) {
     fetch: function () { return new Promise(function (ok, xato) { s.sorovlar.push({ ok: ok, xato: xato }); }); },
     window: { addEventListener: function (t, f) { if (t === "submit") oyna.push(f); if (t === "beforeunload") s.chiqish = f; } },
     document: {
-      addEventListener: function (t, f) { if (t === "submit") hujjat.push(f); if (t === "DOMContentLoaded") tayyor.push(f); },
-      getElementById: function (i) { return i === "xabarlar" ? quti : null; },
-      querySelectorAll: function () { return []; },
-      createElement: function () {
-        var d = { textContent: "", remove: function () {} };
-        d.appendChild = function (c) { d.textContent = c.textContent; };
-        return d;
+      addEventListener: function (t, f) {
+        if (t === "submit") hujjat.push(f);
+        if (t === "DOMContentLoaded") tayyor.push(f);
+        if (t === "click") bosildi.push(f);
       },
+      getElementById: function (i) { return i === "xabarlar" ? quti : i === "tozala-tugma" ? tozala : null; },
+      querySelector: function (q) {
+        return q === "[data-hujjat]" && chek ? { getAttribute: function () { return chek; } } : null;
+      },
+      querySelectorAll: function () { return []; },
+      createElement: element,
     },
   };
   vm.createContext(ctx);
@@ -41,6 +60,10 @@ function sahifa(xotira) {
   s.forma = function (id, maydonlar, nom) {
     var f = new Forma(), atr = { "data-bir-marta": "" };
     var el = {};
+    var panel = element();
+    f.insertBefore = function (c) { panel.appendChild(c); };
+    f.panel = function () { return panel.bolalar.map(function (b) { return b.textContent; }).join(" | "); };
+    f.bekorTugma = function () { return panel.bolalar[0].bolalar[1]; };
     Object.keys(maydonlar || {}).forEach(function (k) { el[k] = { value: maydonlar[k] }; });
     f.id = id; f.el = el;
     f.classList = { contains: function () { return false; } };
@@ -81,10 +104,14 @@ function sahifa(xotira) {
     f.closest = function () { return td; };
     f.querySelector = function (q) { return el[/name=(\w+)/.exec(q)[1]]; };
     f.getAttribute = function (a) { return a === "data-qoldiq" ? "100" : "/u"; };
-    return function () {
+    function bos(amal) {
+      el.amal.value = amal;
       var e = { target: f, preventDefault: function () {}, stopImmediatePropagation: function () {} };
       oyna.forEach(function (h) { h(e); });
-    };
+    }
+    var plyus = function () { bos("oshir"); };
+    plyus.minus = function () { bos("kamaytir"); };
+    return plyus;
   };
 
   s.yur = async function (ms) {           // ms dan oshmagan taymerlarni ishlatadi
@@ -101,13 +128,28 @@ function sahifa(xotira) {
   };
   s.uzil = async function () { s.sorovlar.shift().xato(new Error("net")); await tikla(); };
   s.matn = function () { return s.xabarlar.join(" | "); };
+  s.tozala = tozala;
+  return s;
+}
+
+// Aloqa uzuq, «+» saqlanmagan, «Sement» skanerlangan — navbatda
+async function uzuqNavbat(xotira, chek) {
+  var s = sahifa(xotira, chek);
+  s.plyus = s.qator();
+  s.plyus();
+  await s.yur(350);
+  await s.uzil();
+  s.qosh = s.forma("qator-forma", { mahsulot: "7", miqdor: "1" }, "Sement");
+  s.qosh.requestSubmit();
+  await s.uzil();                       // darrov qayta urinish ham uzildi
   return s;
 }
 
 // «+» bosilgan va saqlash yo'lda
-async function boshla() {
-  var s = sahifa();
-  s.qator()();
+async function boshla(xotira, chek) {
+  var s = sahifa(xotira, chek);
+  s.plyus = s.qator();
+  s.plyus();
   await s.yur(350);
   s.qosh = s.forma("qator-forma", { mahsulot: "7", miqdor: "1" }, "Sement");
   s.yakun = s.forma("jami-forma", {});
@@ -277,6 +319,98 @@ var testlar = {
     assert.strictEqual(s.yuklandi, 1);
     assert.strictEqual(s.ketdi.length, 0);
     assert.match(sahifa(s.xotira).matn(), /«Sement» qo'shilMADI/);
+  },
+  "aloqa uzuq: «−» miqdorni qaytarsa ham tovar so'rovsiz yuborilmaydi": async function () {
+    var s = await uzuqNavbat();
+    s.plyus.minus();                    // miqdor yana serverdagidek
+    await s.yur(350);
+    assert.strictEqual(s.ketdi.length, 0);
+    assert.strictEqual(s.sorovlar.length, 1);   // avval «Jami» so'rovi
+    await s.uzil();
+    assert.strictEqual(s.ketdi.length, 0);
+    await s.yur(3000);
+    await s.javob({ miqdor: "1" });
+    await s.yur(60000);
+    assert.strictEqual(s.ketdi.length, 1);
+  },
+  "aloqa uzuq, saqlanmagan miqdor yo'q: skaner ham avval aloqani tekshiradi": async function () {
+    var s = sahifa(), plyus = s.qator();
+    plyus();
+    await s.yur(350);
+    await s.uzil();
+    plyus.minus();
+    await s.yur(350);
+    var qosh = s.forma("qator-forma", { mahsulot: "7", miqdor: "1" }, "Sement");
+    qosh.requestSubmit();
+    assert.strictEqual(s.ketdi.length, 0);
+    await s.javob({ miqdor: "1" });
+    assert.strictEqual(s.ketdi.length, 1);
+  },
+  "panelda «Navbatda: Sement» turadi, yuborilganda yo'qoladi": async function () {
+    var s = await uzuqNavbat();
+    assert.match(s.qosh.panel(), /Navbatda: Sement/);
+    await s.yur(3000);
+    await s.javob({ miqdor: "2" });
+    assert.strictEqual(s.qosh.panel(), "");
+    assert.strictEqual(s.ketdi.length, 1);
+  },
+  "«C» navbatdagi tovarni bekor qiladi": async function () {
+    var s = await uzuqNavbat();
+    s.tozala.click();
+    assert.strictEqual(s.qosh.panel(), "");
+    assert.strictEqual(s.qosh.hasAttribute("data-navbatda"), false);
+    assert.match(s.matn(), /«Sement» bekor qilindi/);
+    await s.yur(3000);
+    await s.javob({ miqdor: "2" });
+    await s.yur(60000);
+    assert.strictEqual(s.ketdi.length, 0);
+  },
+  "paneldagi «Bekor qilish» ham bekor qiladi": async function () {
+    var s = await uzuqNavbat();
+    s.qosh.bekorTugma().onclick();
+    assert.strictEqual(s.qosh.panel(), "");
+    await s.yur(3000);
+    await s.javob({ miqdor: "2" });
+    assert.strictEqual(s.ketdi.length, 0);
+  },
+  "yuborilgan tovarni «C» bekor qildim demaydi": async function () {
+    var s = await boshla();
+    s.qosh.requestSubmit();
+    await s.javob({ miqdor: "2" });
+    s.tozala.click();
+    assert.strictEqual(s.ketdi.length, 1);
+    assert.strictEqual(s.matn().indexOf("bekor qilindi"), -1);
+  },
+  "«C» navbatdagi «Yakunlash» ga tegmaydi": async function () {
+    var s = await boshla();
+    s.yakun.requestSubmit();
+    s.tozala.click();
+    await s.javob({ miqdor: "2" });
+    assert.deepStrictEqual(s.ketdi.map(function (q) { return q.id; }), ["jami-forma"]);
+  },
+  "qayta yuklangach boshqa chek ochilsa, qaysi chek ekani aytiladi": async function () {
+    var s = await boshla(null, "chek #12");
+    s.qosh.requestSubmit();
+    await s.javob({ qayta_yukla: true });
+    var boshqa = sahifa(s.xotira, "chek #13");
+    assert.match(boshqa.matn(), /^Boshqa hujjat — chek #12: «Sement» qo'shilMADI.*Bu yerga emas/);
+    assert.strictEqual(sahifa(s.xotira, "chek #12").matn(), "");
+  },
+  "o'sha chek qayta ochilsa oddiy xabar": async function () {
+    var s = await boshla(null, "chek #12");
+    s.qosh.requestSubmit();
+    await s.javob({ qayta_yukla: true });
+    assert.match(sahifa(s.xotira, "chek #12").matn(), /^«Sement» qo'shilMADI/);
+  },
+  "bir necha soatdan eski xabar ko'rsatilmaydi": async function () {
+    var x = { kassa_qadam_yoqoldi: JSON.stringify([{ gap: "eski", hujjat: "chek #1", vaqt: Date.now() - 13 * 3600e3 }]) };
+    assert.strictEqual(sahifa(x, "chek #2").matn(), "");
+  },
+  "ikkala kassa sahifasi qaysi hujjat ekanini beradi": async function () {
+    ["sotuv/tahrir.html", "qarz/qarz_tahrir.html"].forEach(function (f) {
+      var t = fs.readFileSync(path.join(__dirname, "..", "templates", f), "utf8");
+      assert.match(t, /data-hujjat="[^"]*#\{\{ (sotuv|qarz)\.pk \}\}"/);
+    });
   },
 };
 

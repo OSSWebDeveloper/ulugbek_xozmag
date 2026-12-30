@@ -6,7 +6,8 @@
 
    Tovar uch yo'l bilan tanlanadi va uchalasi ham tovarTanla() ga boradi:
    ro'yxatdan bosib, «Kod» maydoniga oxirgi 4 raqamni urib, yoki skanerlab.
-   Skanerlangani tanlanibgina qolmaydi — darrov chekka qo'shiladi.
+   Skanerlangani tanlanibgina qolmaydi — darrov chekka qo'shiladi. Har qo'shish sahifani
+   yangilaydi, shuning uchun skanerlar navbatga (sessionStorage) tushib, birma-bir yuboriladi.
    Kodni tovarga aylantirish serverda (ombor/kod.py) — bu yerda takrorlanmaydi. */
 (function () {
   "use strict";
@@ -218,6 +219,11 @@
      kutmasin — yozgan narsalari (qarz tanlovi ham) o'chib ketmasin.
      Bo'sh hujjat tekshirilmaydi: uni server o'zi o'chiradi. */
   function yakunTekshir(e) {
+    if (skan.tovarlar.length || forma.hasAttribute("data-yuborildi")) {
+      e.preventDefault();
+      window.xabarBer("Skanerlangan tovar hali qo'shilmadi — kuting yoki «C» bilan bekor qiling.", "error");
+      return;
+    }
     if (!document.querySelector(".chek-royxat tbody tr")) return;
     var som = son(document.getElementById("jami").value);
     var dollar = son(document.getElementById("jami-dollar").value);
@@ -237,46 +243,244 @@
   }
 
   // ---------- Kod, shtrix va tarozi etiketkasi ----------
-  /* Server tovarni topib berdi — kartasini olib tanlaymiz (oynada chizilmagan
-     bo'lsa server javobidan yasaladi). Yashirilgan (faol emas) tovar
-     tanlanmaydi.
-
-     Skanerlangan tovar darrov chekka tushadi (skanerdanQosh). «Kod»
-     maydoniga qo'lda urilgani esa faqat tanlanadi — miqdorni kassir yozadi. */
-  function kodTopildi(javob, skanerdan) {
-    if (!javob.faol) {
-      return window.xabarBer(javob.nom + " ombordan yashirilgan — avval faollashtiring.",
-                             "error");
+  // Tovarni qo'shib bo'lmasa sababi, bo'lsa ""
+  function tovarXatosi(javob) {
+    if (!javob.faol) return javob.nom + " ombordan yashirilgan — avval faollashtiring.";
+    if (window.TovarOyna.koddanKarta(javob).classList.contains("yoq")) {
+      return javob.nom + " omborda tugagan.";
     }
+    return "";
+  }
+
+  /* «Kod» maydoniga qo'lda urilgan kod: server topib bergan tovar faqat tanlanadi —
+     miqdorni kassir yozadi (kartasi oynada bo'lmasa javobdan yasaladi). */
+  function kodTopildi(javob) {
+    var xato = tovarXatosi(javob);
+    if (xato) return window.xabarBer(xato, "error");
     var karta = window.TovarOyna.koddanKarta(javob);
-    if (karta.classList.contains("yoq")) {
-      return window.xabarBer(javob.nom + " omborda tugagan.", "error");
-    }
-    if (skanerdan) return skanerdanQosh(karta, javob);
-
     if (tovarTanla(karta, javob.miqdor) !== false && javob.miqdor) {
       // Miqdorni kod o'zi aytdi (tarozi yoki quti) — kassir ko'rib tursin.
       window.xabarBer(javob.nom + ": " + javob.miqdor_matni + " " + javob.birlik);
     }
   }
 
+  // ---------- Skaner navbati ----------
   /* Skanerlangan tovar Qo'shish bosilmasdan chekka qo'shiladi. Miqdor:
        1) kodning o'zi aytgani — tarozi etiketkasidagi og'irlik;
-       2) tovar tanlanmasdan oldin «Miqdor» ga yozilgan son — 20 yozib sement
-          qopini skanerlasa 20 qop tushadi;
+       2) skanerdan oldin «Miqdor» ga yozilgan son — faqat shu skanerga;
        3) bo'lmasa 1.
-     Bir xil tovar qayta skanerlansa server yangi qator ochmaydi, mavjudining
-     miqdorini oshiradi (ombor/xizmat.py, hujjatga_qosh). */
-  function skanerdanQosh(karta, javob) {
-    if (forma.hasAttribute("data-yuborildi") || forma.hasAttribute("data-navbatda")) {
-      // Oldingi tovar hali yozilyapti (sahifa yangilanmoqda) — bu skaner yo'qolmasin
-      return window.xabarBer("Oldingi tovar qo'shilyapti — " + javob.nom +
-                             " ni qayta skanerlang.", "warning");
-    }
-    var oldindan = !mahsulotId.value && son(miqdorEl.value) > 0 ? miqdorEl.value : "";
-    tovarTanla(karta, javob.miqdor || oldindan || "1");
-    forma.requestSubmit(qoshTugma);
+     Bir xil tovar qayta skanerlansa server mavjud qator miqdorini oshiradi.
+
+     Qoidalar: navbat skaner tartibida, birma-bir; yozuv formasi yuborilishidan OLDIN
+     navbatdan o'chadi va natijasi noma'lum so'rov qayta yuborilmaydi — ikki marta
+     qo'shilmaydi. Qo'shilmay qolgani haqida albatta aytiladi. */
+  var NAVBAT = "kassa_skan_navbat", ESKIRDI = 120000, KUTIB = 500, ULANMADI = 3000;
+  var skan = { hujjat: "", tovarlar: [], xatolar: [] };
+  var qidirilyapti = false, skanTaymer, ketilyapti = false, aloqaAytildi = false;
+  var serverXato = [], xatoQatori = null, kodManzil = "";
+
+  function hujjatNomi() {
+    var el = document.querySelector("[data-hujjat]");
+    return el && el.getAttribute ? el.getAttribute("data-hujjat") : "";
   }
+
+  function saqla() {
+    try { sessionStorage.setItem(NAVBAT, JSON.stringify(skan)); }
+    catch (e) {   // yozib bo'lmasa eskisi qolmasin — ikki marta qo'shilib ketardi
+      try { sessionStorage.removeItem(NAVBAT); } catch (x) { /* yopiq */ }
+    }
+  }
+
+  function nomlar(r) {
+    return r.map(function (y) { return "«" + (y.nom || y.kod) + "»"; }).join(", ");
+  }
+
+  function qadamChiz() {
+    if (window.KassaQadam) window.KassaQadam.chiz();
+  }
+
+  // Qo'shilmaganlar panelda turadi: 5 soniyalik xabarni keyingi yangilanish o'chirib ketardi
+  function xatoChiz() {
+    var joy = document.getElementById("qator-forma");
+    if (xatoQatori) { xatoQatori.remove(); xatoQatori = null; }
+    if (!skan.xatolar.length || !joy.appendChild) return;
+    xatoQatori = document.createElement("div");
+    xatoQatori.className = "qoida-satri ogoh";
+    xatoQatori.textContent = skan.xatolar.map(function (x) { return x.gap; }).join(" ");
+    joy.appendChild(xatoQatori);
+  }
+
+  function otkazildi(gap) {
+    skan.xatolar.push({ gap: gap, vaqt: Date.now() });
+    saqla();
+    xatoChiz();
+    window.xabarBer(gap, "error");
+  }
+
+  function eskirganlar() {
+    var chegara = Date.now() - ESKIRDI;
+    var eski = skan.tovarlar.filter(function (y) { return y.vaqt < chegara; });
+    if (!eski.length) return;
+    skan.tovarlar = skan.tovarlar.filter(function (y) { return y.vaqt >= chegara; });
+    otkazildi("Vaqt o'tib ketdi: " + nomlar(eski) + " qo'shilMADI — qayta skanerlang.");
+    qadamChiz();
+  }
+
+  // Oldingi sahifadan qolgan navbat (faqat o'sha hujjatniki)
+  function navbatYukla() {
+    var eski = null, hozir = hujjatNomi();
+    try { eski = JSON.parse(sessionStorage.getItem(NAVBAT)); } catch (e) { /* yo'q */ }
+    skan = { hujjat: hozir, tovarlar: [], xatolar: [] };
+    serverXato = [].map.call(document.querySelectorAll("#xabarlar .xabar.error span"),
+                             function (el) { return el.textContent; });
+    if (serverXato.length) setTimeout(function () { serverXato = []; }, 20000);   // eskisi qayta chiqmasin
+    if (!eski || !eski.tovarlar) return;
+    skan.xatolar = (eski.xatolar || []).filter(function (x) { return Date.now() - x.vaqt < ESKIRDI; });
+    if (eski.hujjat === hozir) skan.tovarlar = eski.tovarlar;
+    else if (eski.tovarlar.length) {
+      otkazildi("Boshqa hujjat (" + eski.hujjat + ") uchun skanerlangan " +
+                nomlar(eski.tovarlar) + " qo'shilMADI — bu yerga tushmaydi.");
+    }
+  }
+
+  // Server rad etgani (sahifadagi qizil xabar) keyingi yangilanishda ham ko'rinsin
+  function serverXatosiniOl() {
+    serverXato.splice(0).forEach(function (gap) { skan.xatolar.push({ gap: gap, vaqt: Date.now() }); });
+  }
+
+  function navbatBoshla() {
+    if (skan.tovarlar.length) serverXatosiniOl();
+    eskirganlar();
+    xatoChiz();
+    saqla();
+    if (!skan.tovarlar.length && skan.xatolar.length) {
+      try { sessionStorage.removeItem(NAVBAT); } catch (e) { /* bir marta ko'rsatildi */ }
+      skan.xatolar = [];
+    }
+    qadamChiz();
+    yurit();
+  }
+
+  function qarzOynaOchiq() {
+    var o = document.getElementById("qarz-oyna");
+    return !!(o && o.classList.contains("ochiq"));
+  }
+
+  function skanerlandi(kod) {
+    if (qarzOynaOchiq()) {
+      return window.xabarBer("Qarz oynasi ochiq — avval uni yoping, keyin «" + kod +
+                             "» ni qayta skanerlang.", "warning");
+    }
+    var miqdor = !mahsulotId.value && son(miqdorEl.value) > 0 ? miqdorEl.value : "";
+    if (miqdor) { miqdorEl.value = ""; holatYangila(); }
+    serverXatosiniOl();
+    skan.tovarlar.push({ kod: kod, miqdor: miqdor, vaqt: Date.now() });
+    saqla();
+    qadamChiz();
+    yurit();
+  }
+
+  function tosiq() {
+    return ketilyapti || qarzOynaOchiq() || forma.hasAttribute("data-yuborildi") ||
+           forma.hasAttribute("data-navbatda") ||
+           !!(window.KassaQadam && window.KassaQadam.ketyapti());
+  }
+
+  function keyinroq(ms) {
+    clearTimeout(skanTaymer);
+    skanTaymer = setTimeout(yurit, ms);
+  }
+
+  // Bir vaqtda bitta qidiruv va faqat navbat boshi — javoblar tartibi aralashmaydi
+  function yurit() {
+    clearTimeout(skanTaymer);
+    eskirganlar();
+    var y = skan.tovarlar[0];
+    if (!y || qidirilyapti) return;
+    if (tosiq()) return keyinroq(KUTIB);
+    qidirilyapti = true;
+    window.Skaner.sorash(kodManzil, y.kod).then(function (javob) {
+      qidirilyapti = false;
+      aloqaAytildi = false;
+      javobKeldi(y, javob);
+    }, function (e) {
+      qidirilyapti = false;
+      qidiruvXatosi(y, e);
+    });
+  }
+
+  function boshidanOl() {
+    skan.tovarlar.shift();
+    saqla();
+    qadamChiz();
+  }
+
+  function qidiruvXatosi(y, e) {
+    if (skan.tovarlar[0] !== y) return yurit();
+    if (e && e.javobBor) y.urinish = (y.urinish || 0) + 1;
+    if (y.urinish >= 3) {
+      boshidanOl();
+      otkazildi("«" + y.kod + "» ni izlab bo'lmadi — qayta skanerlang.");
+      return yurit();
+    }
+    if (!aloqaAytildi) window.xabarBer("Aloqa yo'q — skanerlanganlar navbatda turibdi.", "error");
+    aloqaAytildi = true;
+    keyinroq(ULANMADI);
+  }
+
+  function javobKeldi(y, javob) {
+    if (skan.tovarlar[0] !== y) return yurit();    // bekor qilingan
+    if (tosiq()) return keyinroq(KUTIB);
+    if (javob.qaytarish_manzili) { boshidanOl(); return window.location.assign(javob.qaytarish_manzili); }
+    var xato = javob.topildi === false ? "«" + y.kod + "»: " + javob.xato : tovarXatosi(javob);
+    if (xato) {
+      boshidanOl();
+      otkazildi(xato);
+      return yurit();
+    }
+    y.nom = javob.nom;
+    qoshish(y, javob);
+  }
+
+  function qoshish(y, javob) {
+    var terilgan = mahsulotId.value ? "" : miqdorEl.value;   // keyingi skaner uchun yozilayotgan son
+    boshidanOl();                                            // yuborishdan OLDIN
+    tovarTanla(window.TovarOyna.koddanKarta(javob), javob.miqdor || y.miqdor || "1");
+    forma.requestSubmit(qoshTugma);
+    mahsulotId.value = "";                                   // so'rov qiymatlarni olib bo'ldi
+    miqdorEl.value = terilgan;
+    holatYangila();
+    keyinroq(KUTIB);
+  }
+
+  function navbatniBekorQil() {
+    if (!skan.tovarlar.length) return;
+    var kimlar = nomlar(skan.tovarlar);
+    skan.tovarlar = [];
+    saqla();
+    qadamChiz();
+    window.xabarBer("Navbat bekor qilindi: " + kimlar + " qo'shilmaydi.", "warning");
+  }
+
+  window.SkanNavbat = {
+    soni: function () { return skan.tovarlar.length; },
+    birinchi: function () {
+      var y = skan.tovarlar[0];
+      return y ? y.nom || y.kod : "";
+    },
+  };
+
+  // Boshqa forma yuborilsa sahifa ketadi: navbat keyingi sahifada davom etadi
+  window.addEventListener("submit", function (e) {
+    if (e.defaultPrevented || e.target === forma) return;
+    ketilyapti = true;
+    setTimeout(function () { ketilyapti = false; }, 15000);
+  });
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    ketilyapti = false;
+    yurit();
+  });
 
   /* Rang (kolerovka) cheki: baza bo'yoq chekdagi miqdori bilan keladi, chek
      raqami forma bilan ketadi — server uni shu hujjatga bog'laydi va ikkinchi
@@ -288,9 +492,13 @@
     kodiEl = document.getElementById("tovar-kodi");
     if (!panel || !kodEl || !window.Skaner) return;
 
+    kodManzil = panel.dataset.kodManzil;
+    navbatYukla();
     kodSora = window.Skaner.ulash({
-      manzil: panel.dataset.kodManzil,
+      manzil: kodManzil,
       topilganda: kodTopildi,
+      skanerlandi: skanerlandi,
+      ogoh: otkazildi,
     });
 
     function izla() {
@@ -322,6 +530,7 @@
 
     document.getElementById("yangi-tovar").addEventListener("click", oynaOch);
     document.getElementById("tozala-tugma").addEventListener("click", tozalaHammasi);
+    document.getElementById("tozala-tugma").addEventListener("click", navbatniBekorQil);
 
     dropdown = document.getElementById("tovar-dropdown");
     kodniUlash();
@@ -411,6 +620,7 @@
     if (jamiForma) jamiForma.addEventListener("submit", yakunTekshir);
 
     tozalaHammasi();
+    if (kodManzil) navbatBoshla();
     // Hozirgina qo'shilgan qator ko'rinsin — uzun chekda u pastda qolib ketadi
     var yangi = document.querySelector(".chek-royxat tr.yangi");
     if (yangi) yangi.scrollIntoView({ block: "nearest" });
