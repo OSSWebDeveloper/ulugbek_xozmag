@@ -95,6 +95,44 @@ class FoydaTests(KirganTest):
         r = self.client.get(reverse("sotuv:hisobot_foyda"), {"dan": kun, "gacha": kun, "kurs": "12000"})
         self.assertContains(r, reverse("ombor:mahsulot_tahrir", args=[yoq.pk]))
 
+    def test_narxi_umuman_yoq_tovar_tushumga_kirmaydi(self):
+        """Na sotuv, na kelish narxi bor tovarning puli foydaga qo'shilmaydi."""
+        nomsiz = self.tovar("Nomsiz", narx=0)
+        self.sotuv([(self.som, 1), (nomsiz, 1)], 510000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["chiqarilgan"]), (30000, 10000, 480000))
+        self.assertEqual(h["kirmagan_soni"], 1)
+        Sotuv.objects.all().delete()
+        self.sotuv([(nomsiz, 1)], 500000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["chiqarilgan"]), (0, 0, 500000))
+
+    def test_narxsiz_tovarli_chekda_savdolashish(self):
+        nomsiz = self.tovar("Nomsiz", narx=0)
+        self.sotuv([(self.som, 1), (nomsiz, 1)], 25000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["chiqarilgan"]), (25000, 5000, 0))
+
+    def test_narxsiz_va_narxli_chiqarilgan_tovar_birga(self):
+        """Narxlilar orasida nisbat saqlanadi, ortig'i narxsiz tovarga ketadi."""
+        nomsiz = self.tovar("Nomsiz", narx=0)
+        yoq = self.tovar("Kelishsiz", narx=30000)
+        qatorlar = [(self.som, 1), (yoq, 1), (nomsiz, 1)]
+        self.sotuv(qatorlar, 500000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["chiqarilgan"]), (30000, 10000, 470000))
+        Sotuv.objects.all().delete()
+        self.sotuv(qatorlar, 50000)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["chiqarilgan"]), (25000, 5000, 25000))
+
+    def test_qaytgan_narxsiz_tovar_hisobga_tasir_qilmaydi(self):
+        nomsiz = self.tovar("Nomsiz", narx=0)
+        s = self.sotuv([(self.som, 1), (nomsiz, 1)], 50000)
+        s.qatorlar.filter(mahsulot=nomsiz).update(qaytarilgan=1)
+        h = self.hisob()
+        self.assertEqual((h["tushum"], h["foyda"], h["chiqarilgan"]), (50000, 30000, 0))
+
     def test_biroz_zararga_sotish_yashirilmaydi(self):
         m = self.tovar("Arzon", narx=18000, kelish_narxi=20000, kelish_valyutasi="som")
         self.sotuv([(m, 1)], 18000)

@@ -70,7 +70,7 @@
       {% if toqnash %}
         <div class="xabar warning" style="margin-top:var(--oraliq)">
           <svg class="ikon"><use href="#i-ogoh"></use></svg>
-          <span><b>Bekor qilib bo'lmaydi</b> — kiritilgan cheklarda keyin qaytarish bo'lgan:
+          <span><b>Bekor qilib bo'lmaydi</b> — importdan keyin qaytarish yoki to'lov bo'lgan:
             {% for t in toqnash|slice:":10" %}<br>{{ t }}{% endfor %}</span>
         </div>
       {% else %}

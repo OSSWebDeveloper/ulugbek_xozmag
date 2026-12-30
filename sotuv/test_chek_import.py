@@ -302,6 +302,36 @@ class ChekImportTest(KirganTest):
         self.assertContains(r, 'Bekor qilib bo')
         self.assertEqual(Sotuv.objects.count(), 2)
 
+    def test_undo_blocked_after_payment(self):
+        for valyuta, summa in (("so'm", 500000), ("$", 50)):
+            with self.subTest(valyuta=valyuta):
+                imp = self.qoralama([satr(KUN1, f"T{summa}", "Qarz", "Sement M400", 1, summa,
+                                          valyuta=valyuta, familiya="Karimov", ism="Anvar")])
+                self.amal(imp, 'qollash')
+                t = Tolov.objects.create(qarzdor=self.karimov, summa=summa,
+                                         valyuta='som' if valyuta == "so'm" else 'dollar')
+                r = self.client.get(reverse('sotuv:hisobot_import_korish', args=[imp.pk]))
+                self.assertContains(r, 'keyin qaytarish yoki to')
+                self.assertContains(r, 'Karimov Anvar allaqachon pul to')
+                r = self.amal(imp, 'bekor')
+                self.assertContains(r, 'keyin qaytarish yoki to')
+                self.assertContains(r, 'Karimov Anvar allaqachon pul to')
+                imp.refresh_from_db()
+                self.assertEqual(imp.holat, ChekImport.QOLLANDI)
+                self.assertEqual((self.karimov.balans, self.karimov.balans_dollar), (0, 0))
+                t.delete()
+                self.assertContains(self.amal(imp, 'bekor'), 'Import bekor qilindi')   # to'lovsiz o'chadi
+
+    def test_undo_allowed_when_other_debt_covers_payment(self):
+        Qarz.objects.create(qarzdor=self.karimov, jami=500000, yakunlangan=True)
+        imp = self.qoralama([satr(KUN1, 1, "Qarz", "Sement M400", 1, 500000,
+                                  familiya="Karimov", ism="Anvar")])
+        self.amal(imp, 'qollash')
+        Tolov.objects.create(qarzdor=self.karimov, summa=500000)
+        r = self.amal(imp, 'bekor')
+        self.assertContains(r, 'Import bekor qilindi')
+        self.assertEqual(self.karimov.balans, 0)
+
     def test_undo_keeps_debtor_used_later(self):
         imp = self.qoralama(self.asosiy_fayl())
         self.amal(imp, 'qollash')
