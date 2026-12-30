@@ -17,7 +17,7 @@ from ombor.xizmat import (DOLLAR_CHEGARA, OmborXatosi, hujjatga_qosh, oxirgi_kur
                           summalarni_oqi)
 
 from qarz.forms import QarzdorForm
-from qarz.models import Qarz, Qarzdor
+from qarz.models import Qarz, Qarzdor, balansli
 from qarz.templatetags.xozmag import pul, qaytish, tekis
 
 from .models import Sotuv, SotuvQator
@@ -87,7 +87,7 @@ def tahrir(request, pk):
         "yakun_manzili": reverse("sotuv:yakunlash", args=[sotuv.pk]),
         "oxirgi_kurs": oxirgi_kurs(),
         # Pul yetmay qolganda ochiladigan oynacha uchun — sahifa almashmasin
-        "qarzdorlar": Qarzdor.objects.select_related("hudud"),
+        "qarzdorlar": balansli(Qarzdor.objects.select_related("hudud")),
         "qarzdor_form": QarzdorForm(),
         "yangi_qator": request.session.pop("sotuv_yangi_qator", None),
     })

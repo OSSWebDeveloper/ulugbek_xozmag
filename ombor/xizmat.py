@@ -6,6 +6,7 @@ o'zgaradi va har bir o'zgarish tarixga yoziladi.
 from collections import Counter, namedtuple
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -324,6 +325,7 @@ def hujjatni_ayir(hujjat):
 
 # ---------- Kassadagi tovar tanlash oynasi ----------
 
+OYNA_KALITI = 'kassa_oyna_tartibi'
 OYNA_SONI = 60       # oynada darrov ko'rinadigan kartalar (eng ko'p sotiladiganlari)
 QIDIRUV_SONI = 30    # qidiruvda serverdan keladigan natijalar
 
@@ -338,6 +340,13 @@ def oyna_tovarlari():
     from django.db.models import Count
     # Avval faqat sotuv/qarz qatorlari sanaladi (indeksdan), keyin kerakli tovarlargina o'qiladi:
     # pastdagi so'rov har safar butun omborni diskdan o'qiydi va hostda kassani sekinlashtirardi.
+    # Qaysi tovar ko'p sotilishi kun davomida deyarli o'zgarmaydi: faqat shu tartib 10 daqiqa
+    # eslab turiladi, qoldiq va narx har safar bazadan yangi olinadi.
+    tartib = cache.get(OYNA_KALITI)
+    if tartib:
+        topilgan = Mahsulot.objects.filter(faol=True).in_bulk(tartib)
+        if len(topilgan) >= OYNA_SONI:
+            return [topilgan[pk] for pk in tartib if pk in topilgan][:OYNA_SONI]
     sonlar = Counter()
     for nom in ("sotuv_qatorlari", "qarz_qatorlari"):
         qator = Mahsulot._meta.get_field(nom).related_model
@@ -347,7 +356,10 @@ def oyna_tovarlari():
         topilgan = list(Mahsulot.objects.filter(
             faol=True, pk__in=[pk for pk, n in sonlar.items() if n >= chegara]))
         if len(topilgan) >= OYNA_SONI:
-            return sorted(topilgan, key=lambda m: (-sonlar[m.pk], m.nom))[:OYNA_SONI]
+            topilgan.sort(key=lambda m: (-sonlar[m.pk], m.nom))
+            # Bir nechtasi yashirilsa ham 60 ta chiqsin
+            cache.set(OYNA_KALITI, [m.pk for m in topilgan[:OYNA_SONI + 20]], 600)
+            return topilgan[:OYNA_SONI]
     # Sotilgan tovar hali kam (yangi do'kon) — qolgani nomi bo'yicha to'ldiriladi
     return list(Mahsulot.objects.filter(faol=True)
                 .annotate(sotilgan=Count("sotuv_qatorlari", distinct=True)

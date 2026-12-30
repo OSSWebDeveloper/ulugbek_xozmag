@@ -54,7 +54,7 @@ from config import brend
 from ombor.models import Valyuta
 
 from . import sms_ilova
-from .models import Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov
+from .models import Qarz, Qarzdor, SmsTelefon, SmsXabar, Tolov, _pul
 
 # Ilovadagi Vaqt.kt bilan bir xil bo'lishi shart
 KUN = 3              # shu sanada boshlanadi
@@ -151,10 +151,10 @@ def qarzi_borlar():
     for q in Qarz.objects.order_by().values("qarzdor").annotate(
             s=Sum(F("jami") - F("qaytarilgan_summa")),
             d=Sum(F("jami_dollar") - F("qaytarilgan_summa_dollar"))):
-        som[q["qarzdor"]], dollar[q["qarzdor"]] = q["s"] or nol, q["d"] or nol
+        som[q["qarzdor"]], dollar[q["qarzdor"]] = _pul(q["s"]), _pul(q["d"])
     for t in Tolov.objects.order_by().values("qarzdor", "valyuta").annotate(s=Sum("summa")):
         hisob = dollar if t["valyuta"] == Valyuta.DOLLAR else som
-        hisob[t["qarzdor"]] = hisob.get(t["qarzdor"], nol) - t["s"]
+        hisob[t["qarzdor"]] = hisob.get(t["qarzdor"], nol) - _pul(t["s"])
     natija = {}
     for pk in som.keys() | dollar.keys():
         s, d = max(som.get(pk, nol), nol), max(dollar.get(pk, nol), nol)

@@ -23,8 +23,40 @@ class Hudud(models.Model):
         return self.nom
 
 
+SENT = Decimal("0.01")
+
+
+def _pul(yigindi):
+    """SQLite yig'indisidagi mayda kasr (0,199999999999999) bir tiyinni to'latmay qo'ymasin."""
+    return (yigindi or Decimal("0")).quantize(SENT)
+
+
+def balansli(qarzdorlar):
+    """Ro'yxatdagi hamma qarzdorning balansini ikki so'rovda hisoblab, o'ziga yozib qo'yadi.
+
+    `Qarzdor.balans` har biriga alohida so'rov qiladi: kassa sahifasida har skanerda hamma
+    qarzdor chiziladi va 300 qarzdorda bu 3 soniya edi. Faqat ko'rsatish uchun: shu
+    obyektlarda qarz yoki to'lov o'zgarsa balans yangilanmaydi.
+    """
+    qarzdorlar = list(qarzdorlar)
+    som, dollar = {}, {}
+    for pk, s, d in Qarz.objects.order_by().values_list("qarzdor").annotate(
+            s=Sum(F("jami") - F("qaytarilgan_summa")),
+            d=Sum(F("jami_dollar") - F("qaytarilgan_summa_dollar"))):
+        som[pk], dollar[pk] = _pul(s), _pul(d)
+    for pk, valyuta, s in (Tolov.objects.order_by().values_list("qarzdor", "valyuta")
+                           .annotate(s=Sum("summa"))):
+        hisob = dollar if valyuta == Valyuta.DOLLAR else som
+        hisob[pk] = hisob.get(pk, _pul(None)) - _pul(s)
+    for q in qarzdorlar:
+        q._balans = som.get(q.pk, _pul(None)), dollar.get(q.pk, _pul(None))
+    return qarzdorlar
+
+
 class Qarzdor(models.Model):
     """Qarz oluvchi mijoz."""
+
+    _balans = None          # `balansli` yozib qo'ygan (so'm, dollar)
 
     ism = models.CharField("Ism", max_length=60)
     familiya = models.CharField("Familiya", max_length=60)
@@ -55,34 +87,30 @@ class Qarzdor(models.Model):
         Qaytarib berilgan tovar puli ayriladi — mijoz olmagan mol uchun
         qarzdor bo'lib qolmasin.
         """
-        jami = self.qarzlar.aggregate(s=Sum(F("jami") - F("qaytarilgan_summa")))["s"]
-        return jami or Decimal("0")
+        return _pul(self.qarzlar.aggregate(s=Sum(F("jami") - F("qaytarilgan_summa")))["s"])
 
     @property
     def jami_qarz_dollar(self):
-        jami = self.qarzlar.aggregate(
-            s=Sum(F("jami_dollar") - F("qaytarilgan_summa_dollar")))["s"]
-        return jami or Decimal("0")
+        return _pul(self.qarzlar.aggregate(
+            s=Sum(F("jami_dollar") - F("qaytarilgan_summa_dollar")))["s"])
 
     @property
     def jami_tolov(self):
-        jami = self.tolovlar.filter(valyuta=Valyuta.SOM).aggregate(s=Sum("summa"))["s"]
-        return jami or Decimal("0")
+        return _pul(self.tolovlar.filter(valyuta=Valyuta.SOM).aggregate(s=Sum("summa"))["s"])
 
     @property
     def jami_tolov_dollar(self):
-        jami = self.tolovlar.filter(valyuta=Valyuta.DOLLAR).aggregate(s=Sum("summa"))["s"]
-        return jami or Decimal("0")
+        return _pul(self.tolovlar.filter(valyuta=Valyuta.DOLLAR).aggregate(s=Sum("summa"))["s"])
 
     @property
     def balans(self):
         """Qolgan so'm qarzi. Musbat bo'lsa - qarzi bor."""
-        return self.jami_qarz - self.jami_tolov
+        return self._balans[0] if self._balans else self.jami_qarz - self.jami_tolov
 
     @property
     def balans_dollar(self):
         """Qolgan dollar qarzi."""
-        return self.jami_qarz_dollar - self.jami_tolov_dollar
+        return self._balans[1] if self._balans else self.jami_qarz_dollar - self.jami_tolov_dollar
 
     @property
     def qarzi_bormi(self):

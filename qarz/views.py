@@ -17,7 +17,7 @@ from ombor.xizmat import (DOLLAR_CHEGARA, OmborXatosi, hujjatga_qosh, oxirgi_kur
 
 from . import yangi_yil
 from .forms import QarzdorForm, TolovForm
-from .models import Hudud, Qarz, QarzQator, Qarzdor, Tolov
+from .models import Hudud, Qarz, QarzQator, Qarzdor, Tolov, balansli
 from .templatetags.xozmag import qaytish, tekis
 from config.kassa import hujjat
 from ombor.xizmat import hujjatni_ayir
@@ -70,7 +70,7 @@ def hudud_kartalari():
     """
     bosh = (0, Decimal("0"), Decimal("0"))
     yigindi = {}
-    for q in Qarzdor.objects.all():
+    for q in balansli(Qarzdor.objects.all()):
         son, balans, dollar = yigindi.get(q.hudud_id, bosh)
         yigindi[q.hudud_id] = (son + 1, balans + q.balans, dollar + q.balans_dollar)
     return [
@@ -102,7 +102,7 @@ def qidirish(request):
         if hudud_id:
             hudud = get_object_or_404(Hudud, pk=hudud_id)
             tanlangan = tanlangan.filter(hudud=hudud)
-        qarzdorlar = sorted(tanlangan, key=lambda q: (q.balans, q.balans_dollar), reverse=True)
+        qarzdorlar = sorted(balansli(tanlangan), key=lambda q: (q.balans, q.balans_dollar), reverse=True)
     elif korinish == "hududlar":
         kartalar = hudud_kartalari()
 
@@ -530,7 +530,7 @@ def qarzdorlar_royxati(request):
         if hudud_id:
             hudud = get_object_or_404(Hudud, pk=hudud_id)
             tanlangan = tanlangan.filter(hudud=hudud)
-        qarzdorlar = sorted(tanlangan, key=lambda q: (q.balans, q.balans_dollar), reverse=True)
+        qarzdorlar = sorted(balansli(tanlangan), key=lambda q: (q.balans, q.balans_dollar), reverse=True)
         jami_balans = sum((q.balans for q in qarzdorlar), Decimal("0"))
         jami_balans_dollar = sum((q.balans_dollar for q in qarzdorlar), Decimal("0"))
 
