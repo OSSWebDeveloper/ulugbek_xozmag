@@ -1,4 +1,4 @@
-"""Mobil hisob (`MOBIL_GURUH`) faqat kuzatadi.
+"""Mobil hisob (`MOBIL_GURUH`) faqat kuzatadi, yagona istisno — login-parollar (mobil/parollar.py).
 
 Ruxsat RO'YXATI: shu yerda yozilmagan har bir manzil yopiq. Saytga yangi sahifa qo'shilsa,
 u mobil hisobga o'zidan o'zi ochilib qolmaydi.
@@ -17,6 +17,7 @@ RUXSAT = {
     "xabar:soni": OQISH,
     "xabar:oqildi": ("POST",),
     "chiqish": ("POST",),
+    "mobil:parol": (*OQISH, "POST"),
 }
 XATO = "Mobil login faqat ko'rish uchun."
 
@@ -28,8 +29,8 @@ def ruxsatmi(request):
         manzil = resolve(request.path_info)
     except Resolver404:
         return False
-    if manzil.namespaces == ["mobil"]:
-        return request.method in OQISH
+    if manzil.namespaces == ["mobil"] and request.method in OQISH:
+        return True
     return request.method in RUXSAT.get(manzil.view_name, ())
 
 

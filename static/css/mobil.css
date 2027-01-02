@@ -201,3 +201,16 @@ body.mobil:not(.kunduzgi) #mavzu-richag path { fill: currentColor; }
 .m-yordam summary { padding: 11px 0; cursor: pointer; overflow-wrap: anywhere; }
 .m-yordam summary small { display: block; font-size: 12px; color: var(--matn-2); }
 .m-yordam p { padding: 0 0 12px; color: var(--matn-2); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------- Login va parollar ---------- */
+.m-parol-ogoh { margin: 0 0 12px; }
+.m-parol-standart { color: var(--ogoh); }
+.m-parol-qulf { opacity: .55; }
+.m-parol label { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--matn-2); }
+.m-parol label:first-of-type { margin-top: 0; }
+.m-parol input:not([type=hidden]) {
+  width: 100%; min-width: 0; height: 48px; padding: 0 12px; font: inherit; font-size: 16px;
+  color: var(--matn-rang); background: var(--panel-2); border: 1px solid var(--chegara-2); border-radius: 12px;
+}
+.m-parol button { width: 100%; height: 48px; margin-top: 18px; border: 0; border-radius: 12px; font: inherit;
+                  font-weight: 600; color: var(--asosiy-matn); background: var(--urgu-quyuq); }

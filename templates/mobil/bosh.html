@@ -25,4 +25,9 @@
   <a class="toifa-sariq" href="{% url 'mobil:ombor' %}?toifa=sariq">Chiziqqa yaqin <b>{{ sonlar.sariq|pul }}</b></a>
   <a class="toifa-yoq" href="{% url 'mobil:ombor' %}?toifa=yoq">Umuman yo'q <b>{{ sonlar.yoq|pul }}</b></a>
 </section>
+
+<a class="m-quti m-havola" href="{% url 'mobil:parollar' %}">
+  <h2>Login va parollar</h2>
+  <p class="m-izoh">Hamma hisobning login va parolini almashtirish</p>
+</a>
 {% endblock %}

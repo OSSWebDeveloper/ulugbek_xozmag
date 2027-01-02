@@ -21,7 +21,7 @@ from .templatetags.mobil import ai_pul, mayda, qisqa
 from .urls import urlpatterns
 from .views import SAHIFA, grafiklar, kunlik_tushum
 
-NOMLAR = [p.name for p in urlpatterns]
+NOMLAR = [p.name for p in urlpatterns if p.name != "parol"]      # parol: config/test_mobil_himoya.py
 
 
 class Asos(KirganTest):
@@ -70,7 +70,7 @@ class RuxsatTests(Asos):
 
 class BoshBazaTests(Asos):
     def test_hamma_sahifa_ochiladi(self):
-        for nom in ("bosh", "ombor", "statistika", "qarzlar", "ai"):
+        for nom in ("bosh", "ombor", "statistika", "qarzlar", "ai", "parollar"):
             self.assertEqual(self.ol(nom).status_code, 200, nom)
         for davr in ("kecha", "7", "30", "oy", "tanlov", "yo'q"):
             self.assertEqual(self.ol("statistika", davr=davr).status_code, 200, davr)

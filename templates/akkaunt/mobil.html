@@ -8,7 +8,7 @@ bu sahifaga saytda havola qo'yilmagan: manzilni egasi qo'lda yozadi (/akkaunt/mo
   <form method="post" class="quti" autocomplete="off" data-bir-marta>
     {% csrf_token %}
     <p style="margin-bottom:16px">Telefondan kirib faqat kuzatish uchun: ombor, statistika, sof foyda, kelish narxi va qarzlar.
-      Hech narsani o'zgartira olmaydi.{% if not mobil_bor %} Hozir bunday hisob yo'q, shu yerda yaratiladi.{% endif %}</p>
+      Do'kon ma'lumotini o'zgartira olmaydi, lekin hamma hisobning login-parolini almashtira oladi.{% if not mobil_bor %} Hozir bunday hisob yo'q, shu yerda yaratiladi.{% endif %}</p>
     {% if mobil_standart and not lokal %}
     <div class="xabar warning" style="margin-bottom:16px;cursor:auto">
       <svg class="ikon"><use href="#i-ogoh"></use></svg>

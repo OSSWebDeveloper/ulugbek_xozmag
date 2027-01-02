@@ -74,7 +74,8 @@ class RuxsatRoyxatiTests(TestCase):
                     self.assertEqual(resolve(yol).view_name, nom)
                 if nom.startswith("mobil:"):
                     self.assertNotIn(self.client.get(yol).status_code, (302, 403))
-                    self.assertEqual(self.client.post(yol).status_code, 403)
+                    if nom != "mobil:parol":      # yagona yozuvchi sahifa: ParollarTests
+                        self.assertEqual(self.client.post(yol).status_code, 403)
                 elif nom not in OCHIQ:
                     self.assertYopiq(yol)
 
@@ -219,6 +220,80 @@ class StandartMobilTests(TestCase):
         self.assertTrue(xodim.check_password("xodim-paroli"))
         self.assertFalse(mobilmi(xodim))
         self.assertFalse(get_user_model().objects.filter(username="mobil").exists())
+
+
+class ParollarTests(TestCase):
+    OZI, YANGI = "Kuzatuv-Paroli-88", "Dokon-Paroli-99"
+
+    def setUp(self):
+        call_command("standart_akkauntlar", verbosity=0)
+        User = get_user_model()
+        self.mobil, self.server, self.kassa = (User.objects.get(username=n) for n in ("mobil", "server", "kassa"))
+        self.client.force_login(self.mobil)
+
+    def yubor(self, hisob, tasdiq, **q):
+        return self.client.post(reverse("mobil:parol", args=[hisob.pk]), {
+            "username": hisob.username, "new_password1": self.YANGI, "new_password2": self.YANGI,
+            "old_password": tasdiq, **q})
+
+    def och(self):
+        """Mobil hisob standart paroldan chiqadi — boshqa hisoblar ochiladi."""
+        self.assertRedirects(self.yubor(self.mobil, "mobil", new_password1=self.OZI, new_password2=self.OZI),
+                             reverse("mobil:parollar"))
+
+    def parolmi(self, hisob, parol):
+        return get_user_model().objects.get(pk=hisob.pk).check_password(parol)
+
+    def test_standart_mobil_parolda_boshqalar_qulfda(self):
+        self.assertContains(self.client.get(reverse("mobil:parollar")), "Avval o'zingizning")
+        for hisob in (self.server, self.kassa):
+            self.assertEqual(self.client.get(reverse("mobil:parol", args=[hisob.pk])).status_code, 404)
+            self.assertEqual(self.yubor(hisob, "mobil").status_code, 404)
+            self.assertTrue(self.parolmi(hisob, hisob.username))
+
+    def test_ozi_almashsa_seansda_qoladi_va_hammasi_ochiladi(self):
+        self.och()
+        javob = self.client.get(reverse("mobil:parollar"))
+        self.assertNotContains(javob, "Avval o'zingizning")
+        for hisob in (self.server, self.kassa):
+            dokon = self.client_class()
+            dokon.force_login(hisob)
+            self.assertEqual(self.client.get(reverse("mobil:parol", args=[hisob.pk])).status_code, 200)
+            self.assertRedirects(self.yubor(hisob, self.OZI, username=hisob.username + "_yangi"),
+                                 reverse("mobil:parollar"))
+            self.assertTrue(self.parolmi(hisob, self.YANGI))
+            self.assertIn("/kirish/", dokon.get("/ombor/").headers["Location"])      # eski seans tugadi
+        self.assertEqual(set(get_user_model().objects.values_list("username", flat=True)),
+                         {"mobil", "server_yangi", "kassa_yangi"})
+
+    def test_xato_kiritilsa_ozgarmaydi(self):
+        self.och()
+        for q in ({"tasdiq": "server"}, {"tasdiq": self.OZI, "new_password2": "boshqa"},
+                  {"tasdiq": self.OZI, "username": "KASSA"},
+                  {"tasdiq": self.OZI, "new_password1": "server", "new_password2": "server"}):
+            self.assertEqual(self.yubor(self.server, **q).status_code, 200, q)
+        self.assertTrue(self.parolmi(self.server, "server"))
+
+    def test_yordamchi_kaliti_bekor_boladi(self):
+        self.och()
+        KassaTerminal.objects.create(kassir=self.kassa, kalit_hash=digest(TOKEN))
+        self.assertContains(self.client.get(reverse("mobil:parol", args=[self.kassa.pk])), "yordamchisi ham uziladi")
+        with TemporaryDirectory() as papka, override_settings(MALUMOT_DIR=Path(papka)):
+            self.yubor(self.kassa, self.OZI)
+        self.assertEqual(KassaTerminal.objects.get(kassir=self.kassa).kalit_hash, "")
+        self.assertContains(self.client.get(reverse("mobil:parollar")), "Kassa yordamchisi uzildi")
+
+    def test_admin_va_boshqa_mobil_hisoblar_yoq(self):
+        self.och()
+        admin = get_user_model().objects.create_superuser("boshliq", password="Boshliq-Paroli-1")
+        for hisob in (admin, mobil_yarat("ikkinchi", "Ikkinchi-Paroli-1")):
+            self.assertEqual(self.yubor(hisob, self.OZI).status_code, 404)
+
+    def test_dokon_hisobiga_sahifa_yoq(self):
+        self.client.force_login(self.server)
+        for yol in (reverse("mobil:parollar"), reverse("mobil:parol", args=[self.kassa.pk])):
+            self.assertEqual(self.client.get(yol).status_code, 404)
+            self.assertEqual(self.client.post(yol, {}).status_code, 404)
 
 
 class MobilLoginBolimiTests(TestCase):
