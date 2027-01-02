@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.48.1 — 2027-01-02
+
+Mobil «Login va parollar»: qulf va ogohlantirish olib tashlandi, hamma hisob darhol ochiladi
+
 ## 3.48.0 — 2027-01-02
 
 Mobil bo'limda «Login va parollar»: egasi telefondan server, kassa va mobil login-parolini almashtiradi
