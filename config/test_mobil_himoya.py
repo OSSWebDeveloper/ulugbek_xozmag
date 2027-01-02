@@ -237,24 +237,21 @@ class ParollarTests(TestCase):
             "old_password": tasdiq, **q})
 
     def och(self):
-        """Mobil hisob standart paroldan chiqadi — boshqa hisoblar ochiladi."""
+        """Mobil hisob o'z parolini almashtiradi."""
         self.assertRedirects(self.yubor(self.mobil, "mobil", new_password1=self.OZI, new_password2=self.OZI),
                              reverse("mobil:parollar"))
 
     def parolmi(self, hisob, parol):
         return get_user_model().objects.get(pk=hisob.pk).check_password(parol)
 
-    def test_standart_mobil_parolda_boshqalar_qulfda(self):
-        self.assertContains(self.client.get(reverse("mobil:parollar")), "Avval o'zingizning")
+    def test_standart_mobil_parolda_ham_hammasi_ochiq(self):
         for hisob in (self.server, self.kassa):
-            self.assertEqual(self.client.get(reverse("mobil:parol", args=[hisob.pk])).status_code, 404)
-            self.assertEqual(self.yubor(hisob, "mobil").status_code, 404)
-            self.assertTrue(self.parolmi(hisob, hisob.username))
+            self.assertContains(self.client.get(reverse("mobil:parollar")), reverse("mobil:parol", args=[hisob.pk]))
+            self.assertRedirects(self.yubor(hisob, "mobil"), reverse("mobil:parollar"))
+            self.assertTrue(self.parolmi(hisob, self.YANGI))
 
-    def test_ozi_almashsa_seansda_qoladi_va_hammasi_ochiladi(self):
+    def test_ozi_almashsa_seansda_qoladi(self):
         self.och()
-        javob = self.client.get(reverse("mobil:parollar"))
-        self.assertNotContains(javob, "Avval o'zingizning")
         for hisob in (self.server, self.kassa):
             dokon = self.client_class()
             dokon.force_login(hisob)

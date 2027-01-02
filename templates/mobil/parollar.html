@@ -3,17 +3,10 @@
 {% block tana %}
 <h1>Login va parollar</h1>
 {% for m in messages %}<p class="m-quti" role="status">{{ m }}</p>{% endfor %}
-{% if qulf %}<p class="m-ogoh m-parol-ogoh">Avval o'zingizning («{{ user.username }}») parolingizni almashtiring: hozir standart
-  parol turibdi, uni hamma biladi. Shundan keyin boshqa hisoblar ham ochiladi.</p>{% endif %}
-{% for q in qatorlar %}
-  {% if qulf and not forloop.first %}
-  <div class="m-quti m-parol-qulf">
-  {% else %}
-  <a class="m-quti m-havola" href="{% url 'mobil:parol' q.hisob.pk %}">
-  {% endif %}
-    <b>{{ q.hisob.username }}</b>
-    <p class="m-izoh">{% if forloop.first %}Telefondan kuzatuv (siz){% else %}Do'kon hisobi{% endif %}{% if qulf and not forloop.first %} · qulfda{% endif %}</p>
-    {% if q.standart %}<p class="m-izoh m-parol-standart">Standart parol turibdi</p>{% endif %}
-  {% if qulf and not forloop.first %}</div>{% else %}</a>{% endif %}
+{% for h in hisoblar %}
+  <a class="m-quti m-havola" href="{% url 'mobil:parol' h.pk %}">
+    <b>{{ h.username }}</b>
+    <p class="m-izoh">{% if forloop.first %}Telefondan kuzatuv (siz){% else %}Do'kon hisobi{% endif %}</p>
+  </a>
 {% endfor %}
 {% endblock %}

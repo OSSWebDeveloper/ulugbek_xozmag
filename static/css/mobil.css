@@ -204,8 +204,6 @@ body.mobil:not(.kunduzgi) #mavzu-richag path { fill: currentColor; }
 
 /* ---------- Login va parollar ---------- */
 .m-parol-ogoh { margin: 0 0 12px; }
-.m-parol-standart { color: var(--ogoh); }
-.m-parol-qulf { opacity: .55; }
 .m-parol label { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--matn-2); }
 .m-parol label:first-of-type { margin-top: 0; }
 .m-parol input:not([type=hidden]) {
