@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.47.0 — 2027-01-02
+
+Kirgan xodim to'g'ri Sotuvga tushadi. Standart parol haqidagi ogohlantirish endi ishni to'smaydi: parol almashguncha Bildirishnomalarda turadi
+
 ## 3.46.0 — 2026-12-31
 
 Tez skanerlashda tovar yo'qolmaydi, kassa sahifasi qarzdorlar ko'p bo'lsa ham tez ochiladi, chek tezroq chiqadi. Standart parolni almashtirish majburiy, saytni yangilashdan oldin baza nusxasi olinadi
