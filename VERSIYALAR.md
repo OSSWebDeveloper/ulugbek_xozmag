@@ -1,5 +1,9 @@
 # Versiyalar tarixi
 
+## 3.48.0 — 2027-01-02
+
+Mobil bo'limda «Login va parollar»: egasi telefondan server, kassa va mobil login-parolini almashtiradi
+
 ## 3.47.0 — 2027-01-02
 
 Kirgan xodim to'g'ri Sotuvga tushadi. Standart parol haqidagi ogohlantirish endi ishni to'smaydi: parol almashguncha Bildirishnomalarda turadi
