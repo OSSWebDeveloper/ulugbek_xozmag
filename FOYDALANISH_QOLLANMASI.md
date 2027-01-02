@@ -89,7 +89,7 @@ Yangi o'rnatilganda `python manage.py standart_akkauntlar` buyrug'i uchta hisobn
 | Server interfeysi | `server` | `server` |
 | Ikkinchi kassa | `kassa` | `kassa` |
 
-**Muhim:** bu parollar birinchi kirish uchun xolos. Ilk kirishda dastur login/parolni almashtirish sahifasiga yo'naltiradi; yangi parol Django xavfsizlik tekshiruvlaridan o'tishi kerak. `server` akkaunti Django superuser emas, dastur interfeysi uchun oddiy foydalanuvchi. Alohida admin panel huquqi kerak bo'lsa, administrator uni xavfsiz boshqarishi kerak.
+**Muhim:** bu parollar birinchi kirish uchun xolos. Almashtirilmaguncha «Bildirishnomalar»da ogohlantirish turadi, lekin ish to'silmaydi; yangi parol Django xavfsizlik tekshiruvlaridan o'tishi kerak. `server` akkaunti Django superuser emas, dastur interfeysi uchun oddiy foydalanuvchi. Alohida admin panel huquqi kerak bo'lsa, administrator uni xavfsiz boshqarishi kerak.
 
 - Kiritilgan yangi parol yoki login **qayta o'rnatishda tiklanmaydi**. `standart_akkauntlar` mavjud foydalanuvchilarga tegmaydi.
 - Keyinchalik yon menyudagi **Login / Parol** orqali login ham, parol ham almashtiriladi; amaldagi parol talab qilinadi.

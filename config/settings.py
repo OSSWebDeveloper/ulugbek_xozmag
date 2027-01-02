@@ -96,8 +96,6 @@ MIDDLEWARE = [
     "config.mobil_middleware.MobilMiddleware",
     # Barcha sahifa login talab qiladi (kirish sahifasidan tashqari)
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
-    # server/kassa standart parolda qolgan bo'lsa, avval uni almashtiradi
-    "config.akkaunt_middleware.StandartParolMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -175,7 +173,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Kirish / chiqish
 LOGIN_URL = "kirish"
-LOGIN_REDIRECT_URL = "/"
+LOGIN_REDIRECT_URL = "sotuv:boshlash"     # kirgan xodim to'g'ri kassaga tushadi
 LOGOUT_REDIRECT_URL = "kirish"
 # Brauzer yopilguncha seans saqlanadi; 12 soatdan keyin baribir tugaydi
 SESSION_COOKIE_AGE = 12 * 60 * 60

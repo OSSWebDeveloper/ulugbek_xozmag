@@ -31,10 +31,30 @@ class StandartParolTest(TestCase):
     def tekshiruvlar(self):
         return patch("config.akkaunt.parol_mos", return_value=True)
 
-    def test_sahifa_sozlamaga_yonaltiriladi_va_halqa_yoq(self):
-        javob = self.client.get(reverse("ombor:royxat"))
-        self.assertRedirects(javob, self.sozlama, fetch_redirect_response=False)
-        self.assertEqual(self.client.get(self.sozlama).status_code, 200)
+    def soni(self):
+        return self.client.get(reverse("xabar:soni")).json()["soni"]
+
+    def test_sahifalar_ochiq(self):
+        self.assertEqual(self.client.get(reverse("ombor:royxat")).status_code, 200)
+        self.assertContains(self.client.get(self.sozlama), ">Ortga<")
+
+    def test_kirgan_togri_sotuvga_tushadi(self):
+        for manzil in ("", "?next=/"):
+            javob = Client().post(reverse("kirish") + manzil, {"username": "kassa", "password": "kassa"})
+            self.assertRedirects(javob, reverse("sotuv:boshlash"), fetch_redirect_response=False)
+        ombor = reverse("ombor:royxat")
+        javob = Client().post(reverse("kirish") + "?next=" + ombor, {"username": "kassa", "password": "kassa"})
+        self.assertRedirects(javob, ombor, fetch_redirect_response=False)
+
+    def test_ogoh_bildirishnomada_parol_almashguncha_turadi(self):
+        self.assertEqual(self.soni(), 1)
+        self.assertEqual(self.client.get(reverse("xabar:soni")).json()["yangi"], [])      # oynacha chiqmaydi
+        self.assertContains(self.client.get(reverse("xabar:royxat")), "Standart parolni almashtiring")
+        self.assertEqual(self.soni(), 1)
+        self.client.post(self.sozlama, {"username": "kassa", "old_password": "kassa",
+                                        "new_password1": YANGI, "new_password2": YANGI})
+        self.assertEqual(self.soni(), 0)
+        self.assertNotContains(self.client.get(reverse("xabar:royxat")), "Standart parolni almashtiring")
 
     def test_parol_bir_marta_tekshiriladi(self):
         with self.tekshiruvlar() as tekshir:
@@ -45,36 +65,15 @@ class StandartParolTest(TestCase):
     def test_oddiy_hisobda_umuman_tekshirilmaydi(self):
         self.client.force_login(yarat("xodim"))
         with self.tekshiruvlar() as tekshir:
-            self.assertEqual(self.client.get(reverse("ombor:royxat")).status_code, 200)
+            self.assertEqual(self.soni(), 0)
         tekshir.assert_not_called()
 
-    def test_parol_almashgach_yol_ochiladi(self):
-        self.client.get(reverse("ombor:royxat"))
-        self.client.post(self.sozlama, {"username": "kassa", "old_password": "kassa",
-                                        "new_password1": YANGI, "new_password2": YANGI})
-        self.assertEqual(self.client.get(reverse("ombor:royxat")).status_code, 200)
-
-    def test_fon_va_json_sorovga_json_javob(self):
-        for sarlavha in ({"Accept": "application/json"}, {"Sec-Fetch-Dest": "empty"},
-                         {"X-Requested-With": "XMLHttpRequest"}):
-            javob = self.client.get(reverse("xabar:soni"), headers=sarlavha)
-            self.assertEqual(javob.status_code, 403, sarlavha)
-            self.assertIn("parol", javob.json()["xato"])
-
-    def test_chiqish_va_statik_ochiq(self):
-        self.assertNotEqual(self.client.get("/s/css/uslub.css").status_code, 302)
-        self.assertRedirects(self.client.post(reverse("chiqish")), reverse("kirish"),
-                             fetch_redirect_response=False)
-        self.assertNotIn("_auth_user_id", self.client.session)
-
-    def test_sozlamada_ortga_tugmasi_yoq(self):
-        self.assertNotContains(self.client.get(self.sozlama), ">Ortga<")
-
-    def test_mobil_hisob_qulflanmaydi(self):
+    def test_mobil_hisobga_ogoh_chiqmaydi(self):
         mobil = yarat("server", "server")
         mobil.groups.add(Group.objects.create(name=MOBIL_GURUH))
         self.client.force_login(mobil)
-        self.assertEqual(self.client.get("/mobil/").status_code, 200)
+        self.assertEqual(self.soni(), 0)
+        self.assertRedirects(self.client.get(reverse("kirish")), "/mobil/")
 
 
 @override_settings(HOST="")

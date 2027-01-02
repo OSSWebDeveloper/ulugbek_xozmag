@@ -3,7 +3,8 @@ from django.db.models import Count, Exists, OuterRef, Window
 from django.db.models.functions import Substr
 from django.utils import timezone
 
-from config.akkaunt import MOBIL_GURUH, SERVER_GURUH, mobil_boshqara_oladi, mobilmi  # noqa: F401
+from config.akkaunt import (MOBIL_GURUH, SERVER_GURUH, mobil_boshqara_oladi, mobilmi,  # noqa: F401
+                            standart_parolmi)
 
 from .models import Oqilgan, Xabar
 
@@ -40,7 +41,8 @@ def holat(request):
                     .annotate(boshi=Substr("matn", 1, MATN_BOSHI + 1), soni=Window(Count("pk")))
                     .order_by("daraja", "-pk").values("pk", "sarlavha", "boshi", "daraja", "vaqt", "soni")[:OYNACHA])
     return {
-        "soni": qatorlar[0]["soni"] if qatorlar else 0,
+        # Standart parol ogohi faqat raqamda va ro'yxatda: oynacha bo'lib kassaga xalaqit bermaydi
+        "soni": (qatorlar[0]["soni"] if qatorlar else 0) + standart_parolmi(request),
         "yangi": [{
             "id": x["pk"],
             # Baza zaxiradan tiklansa raqamlar qaytadan boshlanadi — brauzer vaqti bilan birga eslab qoladi

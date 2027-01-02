@@ -395,7 +395,7 @@ class KirishTest(TestCase):
     def test_togri_parol_bilan_kiradi(self):
         javob = self.client.post(reverse("kirish"),
                                  {"username": "reception", "password": self.parol})
-        self.assertRedirects(javob, "/")
+        self.assertRedirects(javob, reverse("sotuv:boshlash"), fetch_redirect_response=False)
         self.assertEqual(self.client.get(reverse("ombor:royxat")).status_code, 200)
 
     def test_chiqqandan_keyin_yana_sorolinadi(self):

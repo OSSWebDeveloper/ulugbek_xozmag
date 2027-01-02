@@ -7,6 +7,18 @@
     {% if yubora_oladi %}<a class="tugma asosiy kichik bx-ongga" href="{% url 'xabar:yuborish' %}">Xabar yuborish</a>{% endif %}
   </div>
 
+  {# Parol almashtirilguncha turadi: «Ko'rdim» bilan yopilmaydi #}
+  {% if standart_parol %}
+    <article class="bx-karta bx-yangi bx-muhim">
+      <div class="bx-bosh">
+        <h2>Standart parolni almashtiring</h2>
+        <span class="nishon ogoh">Muhim</span>
+      </div>
+      <div class="bx-matn">«{{ user.username }}» hisobi standart parolda turibdi, uni hamma biladi: begona odam ham kira oladi.</div>
+      <a class="tugma asosiy" href="{% url 'akkaunt_sozlamalar' %}">Parolni almashtirish</a>
+    </article>
+  {% endif %}
+
   {# Oddiy xabar ekranda ko'ringach o'qilgan bo'ladi, muhimi — «Ko'rdim» bosilganda (js/xabar.js) #}
   {% for x in sahifa %}
     <article class="bx-karta{% if x.yangi %} bx-yangi{% endif %}{% if x.daraja == 'muhim' %} bx-muhim{% endif %}"
@@ -23,7 +35,7 @@
       {% endif %}
     </article>
   {% empty %}
-    <div class="quti bosh-holat"><b>Hali xabar yo'q</b>Do'kon egasi yozgan xabarlar shu yerda ko'rinadi.</div>
+    {% if not standart_parol %}<div class="quti bosh-holat"><b>Hali xabar yo'q</b>Do'kon egasi yozgan xabarlar shu yerda ko'rinadi.</div>{% endif %}
   {% endfor %}
   {% include "xabar/_sahifalar.html" %}
 </div>

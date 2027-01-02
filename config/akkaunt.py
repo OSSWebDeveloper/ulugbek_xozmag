@@ -28,6 +28,7 @@ from .brend import KASSA_GURUH, MOBIL_GURUH, ORNATUVCHI_GURUH, ORNATUVCHI_LOGIN,
 MOBIL_BOSH = "/mobil/"
 MOBIL_SEANS = 30 * 24 * 60 * 60     # telefonda har kuni parol terilmasin
 STANDART_LOGINLAR = ("server", "kassa")     # paroli loginning o'zi bo'lib yaratiladi
+STANDART_SEANS = "standart_parol"
 
 # Parol taxmin qilishga qarshi. Hisoblagich keshda (bitta jarayon; qayta ishga tushsa nolga qaytadi).
 LOGIN_CHEGARA = 5       # bitta manzildan bitta login uchun noto'g'ri urinishlar
@@ -136,11 +137,28 @@ class Kirish(LoginView):
         self.request.session.set_expiry(MOBIL_SEANS)
         return redirect(MOBIL_BOSH)     # `next` boshqa sahifa bo'lsa ham
 
+    def get_redirect_url(self):
+        """Sayt manzili yozib kirilganda `next=/` keladi — bu ham Sotuvga (LOGIN_REDIRECT_URL) tushadi."""
+        manzil = super().get_redirect_url()
+        return "" if manzil == "/" else manzil
+
 
 def boshlangich_parol(user):
-    """Standart parol bilan kirgan hisob birinchi kirishda uni o'zgartirsin."""
+    """Hisob hali standart parolda (login bilan bir xil) turibdimi."""
     # `user.check_password` emas: u xeshni qayta yozib, seansni uzib qo'yishi mumkin
     return user.is_authenticated and user.username in STANDART_LOGINLAR and parol_mos(user.username, user.password)
+
+
+def standart_parolmi(request):
+    """Bildirishnomalardagi ogohlantirish uchun. Xesh tekshiruvi qimmat — natija seansda eslab qolinadi."""
+    user = request.user
+    if not user.is_authenticated or user.username not in STANDART_LOGINLAR or mobilmi(user):
+        return False
+    belgi = [user.username, user.get_session_auth_hash()]      # parol yoki login o'zgarsa qayta tekshiriladi
+    saqlangan = request.session.get(STANDART_SEANS)
+    if not saqlangan or saqlangan[:2] != belgi:
+        saqlangan = request.session[STANDART_SEANS] = [*belgi, boshlangich_parol(user)]
+    return saqlangan[2]
 
 
 class HisobForm(forms.Form):

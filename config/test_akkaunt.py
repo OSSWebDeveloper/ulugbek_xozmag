@@ -17,11 +17,9 @@ class StandartHisobTest(TestCase):
         call_command("standart_akkauntlar", verbosity=0)
         self.assertTrue(User.objects.get(username="server").check_password("AlreadyChangedSecure88!"))
 
-    def test_must_change_default_password_and_keep_session(self):
+    def test_change_default_password_and_keep_session(self):
         call_command("standart_akkauntlar", verbosity=0)
         self.client.login(username="server", password="server")
-        first = self.client.get(reverse("sotuv:boshlash"))
-        self.assertRedirects(first, reverse("akkaunt_sozlamalar"), fetch_redirect_response=False)
         response = self.client.post(reverse("akkaunt_sozlamalar"), {
             "username": "server_new", "old_password": "server",
             "new_password1": "UniqueSecurePassword987!",

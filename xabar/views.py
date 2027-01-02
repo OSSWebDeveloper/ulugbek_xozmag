@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .forms import XabarForm
 from .models import Oqilgan, Xabar
-from .xizmat import MOBIL_GURUH, SEANS_KALITI, holat, korinadigan, mobilmi, oqilmagan, xabar_yubora_oladi
+from .xizmat import MOBIL_GURUH, SEANS_KALITI, holat, korinadigan, mobilmi, oqilmagan, standart_parolmi, xabar_yubora_oladi
 
 
 @require_GET
@@ -28,6 +28,7 @@ def royxat(request):
         "asos": select_template(["mobil/asos.html", "base.html"] if mobil else ["base.html"]),
         "sahifa": sahifa,
         "yubora_oladi": xabar_yubora_oladi(request.user),
+        "standart_parol": standart_parolmi(request),
     })
 
 

@@ -5,7 +5,7 @@
   <div class="sarlavha">Login va parolni o'zgartirish</div>
   {% if majburiy %}
   <div class="xabar" style="margin-bottom:16px">
-    Standart parolni hamma biladi. Davom etish uchun yangi parol qo'ying.
+    Standart parolni hamma biladi. Yangi parol qo'ying.
   </div>
   {% endif %}
   {% if yordamchi_ulangan or yordamchi_uzilgan %}
@@ -39,7 +39,7 @@
     {% endfor %}
     <div class="qator">
       <button class="tugma yashil" type="submit">Login va parolni saqlash</button>
-      {% if not majburiy %}<a class="tugma tinch" href="{% url 'qarz:boshlash' %}">Ortga</a>{% endif %}
+      <a class="tugma tinch" href="{% url 'qarz:boshlash' %}">Ortga</a>
     </div>
   </form>
 </div>
